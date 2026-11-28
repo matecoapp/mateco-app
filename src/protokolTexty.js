@@ -74,6 +74,8 @@ export const PROTOKOL_EN = {
   "Typ / Názov": "Type / Model",
   "Nájomca": "Lessee",
   "Nájomná zmluva č.": "Rental agreement no.",
+  "Fakturačná adresa": "Billing address",
+  "ŠPZ vozidla": "Vehicle registration",
   "Miesto prenájmu": "Place of rental",
   "Objednaná doba prenájmu": "Booked rental period",
   "PREVZATIE": "HANDOVER",
