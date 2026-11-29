@@ -150,9 +150,12 @@ self.addEventListener("fetch", (event) => {
   const isNav = req.mode === "navigate";
   const key = isNav ? self.registration.scope : req;
 
+  // „Obnoviť teraz“ (?_v=…): čakať na novú verziu zo siete, nie pretekať sa so starou z cache (1.1.0, N-01).
+  const wantFresh = isNav && url.searchParams.has("_v");
+
   event.respondWith(
     caches.match(isNav ? key : req).then((cached) => {
-      const networkFetch = fetch(req)
+      const fresh = fetch(req)
         .then((res) => {
           // Len úspešné odpovede (404/503 sa neuložia a neponúknu namiesto živej).
           if (res.ok) {
@@ -164,8 +167,15 @@ self.addEventListener("fetch", (event) => {
             });
           }
           return res;
-        })
-        .catch(() => cached || (req.mode === "navigate" ? caches.match(self.registration.scope) : undefined));
+        });
+      const networkFetch = fresh.catch(() => cached || (req.mode === "navigate" ? caches.match(self.registration.scope) : undefined));
+      if (wantFresh && cached) {
+        // Bez siete (alebo po 60 s) stará kópia bez _v — platforma verziu nezapíše a ponuku obnovenia ukáže znova.
+        const noV = new URL(req.url);
+        noV.searchParams.delete("_v");
+        const tooLong = new Promise((resolve, reject) => setTimeout(reject, 60000));
+        return Promise.race([fresh, tooLong]).catch(() => Response.redirect(noV.href, 302));
+      }
 
       // Bez cache (úplne prvé načítanie) sa musí počkať na sieť — niet z čoho
       // vziať náhradu. Ak už cache niečo má, "preteká" sa so sieťou: pomalá
