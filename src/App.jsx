@@ -42277,7 +42277,7 @@ function GlobalStyle() {
       /* Pozadie (b): fotka flotily mateco Slovakia — načíta sa až po načítaní stránky (html[data-bg]), text vždy na plnom podklade. */
       .auth-page { position: relative; isolation: isolate; }
       .auth-page::before { content: ""; position: fixed; inset: 0; z-index: -2; background: center 55% / cover no-repeat; opacity: 0; transition: opacity .4s var(--ease-out); }
-      html[data-bg] .auth-page::before { background-image: url(/bg/flotila-pc.webp); opacity: 1; }
+      html[data-bg] .auth-page::before { background-image: url(./bg/flotila-pc.webp); opacity: 1; }
       .auth-page::after { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(255,255,255,.15), rgba(255,255,255,.35)); }
       body.dark .auth-page::after { background: linear-gradient(rgba(8,26,52,.5), rgba(6,18,36,.74)); } /* studenomodrý podľa oblohy */
       .auth-page .panel.auth-card { box-shadow: 0 16px 48px rgba(0,0,0,.2); }
@@ -42285,7 +42285,7 @@ function GlobalStyle() {
         .auth-page { align-items: flex-start; padding-top: 24vh; }
         .auth-page::before, .auth-page::after { inset: 0 0 auto; height: 40vh; }
         .auth-page::before { background-position: 64% 62%; }
-        html[data-bg] .auth-page::before { background-image: url(/bg/flotila-mobil.webp); }
+        html[data-bg] .auth-page::before { background-image: url(./bg/flotila-mobil.webp); }
         .auth-page::after { background: linear-gradient(rgba(255,255,255,0) 55%, #f0f0f0); }
         body.dark .auth-page::after { background: linear-gradient(rgba(8,26,52,.35), #14171a); }
         .auth-page .panel.auth-card { box-shadow: 0 16px 48px rgba(0,0,0,.18); }
@@ -42293,7 +42293,7 @@ function GlobalStyle() {
       .dnes-hero { --hero-photo: 45%; position: relative; isolation: isolate; overflow: hidden; border-radius: 14px; padding: 14px 14px 12px; background: var(--panel); border: 1px solid var(--border); }
       .dnes-hero::before, .dnes-hero::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; left: var(--hero-photo); pointer-events: none; }
       .dnes-hero::before { z-index: -2; background: center 35% / cover no-repeat; opacity: 0; transition: opacity .4s var(--ease-out); }
-      html[data-bg] .dnes-hero::before { background-image: url(/bg/flotila-pruh.webp); opacity: 1; }
+      html[data-bg] .dnes-hero::before { background-image: url(./bg/flotila-pruh.webp); opacity: 1; }
       .dnes-hero::after { z-index: -1; background: linear-gradient(90deg, var(--panel), rgba(255,255,255,0) 55%); }
       body.dark .dnes-hero::after { background: linear-gradient(90deg, var(--panel), rgba(10,24,46,.45) 50%, rgba(10,24,46,.25)); }
       .dnes-hero .dnes-sub { max-width: calc(var(--hero-photo) - 14px); } /* text nikdy cez fotku (kontrast ≥ 4,5 : 1) */
