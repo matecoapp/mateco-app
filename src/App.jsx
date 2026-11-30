@@ -47,6 +47,7 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Zákazka má nové pole „Rezervácia/Protokol č.“ (číslo z ERP) — v okne Nová zákazka / Upraviť zákazku a na karte zákazky. Protokol o odovzdaní, ktorý ešte číslo nemá, ho prevezme aj keď ho vypĺňa šofér v telefóne (aj bez signálu); vlastné číslo protokolu sa neprepíše. Import zákaziek má rovnomenný stĺpec, opakovaný import číslo doplní." },
     { roles: null, text: "Čísla v menu: pri Zákazkách rezervácie na schválenie, pri ERP podkladoch ukončené prenájmy na spracovanie, pri Servisných tiketoch aj externé a „Na uzavretie“ (rozpis nad záložkami), pri Pláne servisu depá bez checkera a práca neprítomného technika, pri Zamestnancoch účty čakajúce na rolu — každý vidí len to, čo môže vybaviť." },
     { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik", "admin"], text: "Plán servisu: technici zoradení podľa depa Zvolen, Bratislava, Nitra, Žilina, Prešov s oddeľovačom depa; rýchla udalosť (Dovolenka, PN…) už nerozbalí zbalené kontroly." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár požičovne sa otvára výrazne rýchlejšie, vzhľad sa nemení." },
@@ -3876,7 +3877,7 @@ const FIELD_LABELS = {
   startDate: "Začiatok", endDate: "Koniec", departureDate: "Dátum vývozu", pickupDate: "Dátum zvozu",
   notes: "Poznámka", note: "Poznámka", customer: "Zákazník", driverId: "Šofér vývozu", returnDriverId: "Šofér zvozu",
   machineId: "Stroj", fromDepo: "Depo", returnDepo: "Depo vrátenia", toLocation: "Miesto", contactPerson: "Kontaktná osoba",
-  customerPhone: "Telefón", cisloZmluvy: "Číslo zmluvy", status: "Stav", stav: "Stav", popis: "Popis", poznamkaDispecera: "Poznámka dispečera", dispatcherId: "Dispečer zákazky",
+  customerPhone: "Telefón", cisloZmluvy: "Číslo zmluvy", erpProtocolNumber: "Rezervácia/Protokol č.", status: "Stav", stav: "Stav", popis: "Popis", poznamkaDispecera: "Poznámka dispečera", dispatcherId: "Dispečer zákazky",
   technicianIds: "Technici", revizia: "Revízia ZZ", reviziaEZ: "Revízia EZ", uradnaSkuska: "Úradná skúška", depo: "Depo",
   protocolNumber: "Číslo protokolu", checklist: "Kontrolný zoznam",
   // karta zamestnanca a auta
@@ -3959,7 +3960,7 @@ function officeOffline(table, item, base, isDelete) {
 // Offline zmena termínu zákazky: ak kolega medzitým zmenil niektorý dátum, alebo by nové dátumy
 // kolidovali s inou zákazkou na stroji, platia dátumy z DB (a používateľ dostane hlášku).
 const JOB_FIELD_LABELS = { machineId: "Stroj", customer: "Zákazník", toLocation: "Miesto", startDate: "Začiatok", endDate: "Koniec", departureDate: "Dátum vývozu", pickupDate: "Dátum zvozu",
-  driverId: "Šofér (vývoz)", returnDriverId: "Šofér (zvoz)", obchodnik: "Obchodník", notes: "Poznámka", cisloZmluvy: "Číslo zmluvy", customerEmail: "E-mail zákazníka", customerPhone: "Telefón zákazníka",
+  driverId: "Šofér (vývoz)", returnDriverId: "Šofér (zvoz)", obchodnik: "Obchodník", notes: "Poznámka", cisloZmluvy: "Číslo zmluvy", erpProtocolNumber: "Rezervácia/Protokol č.", customerEmail: "E-mail zákazníka", customerPhone: "Telefón zákazníka",
   customerContactName: "Kontaktná osoba", fromDepo: "Depo", returnDepo: "Depo vrátenia", selfPickup: "Vlastná doprava (vývoz)", selfReturn: "Vlastná doprava (zvoz)", machineDisplayName: "Názov stroja",
   supplierPickup: "Doprava dodávateľa (vývoz)", supplierReturn: "Doprava dodávateľa (zvoz)" };
 const JOB_DATE_FIELDS = ["startDate", "departureDate", "endDate", "pickupDate"];
@@ -13359,6 +13360,9 @@ function DispatcherApp() {
         showNotice("Zákazka už má mesačnú fakturáciu — vyfakturované mesiace ostávajú, fakturant v ERP podkladoch uvidí len nevyfakturovaný zvyšok.");
       // Kontrolu pred vývozom riešiť len pri SKUTOČNEJ zmene (formulár posiela všetky polia).
       const changed = (k) => patch[k] !== undefined && patch[k] !== before[k];
+      // Číslo rezervácie/protokolu z ERP prejde do protokolu o odovzdaní, kým protokol číslo nemá — existujúce sa neprepíše (Rado 30. 11.).
+      if (changed("erpProtocolNumber") && merged.erpProtocolNumber && handoverProtocols.some((h) => h.jobId === id && !h.protocolNumber))
+        persistHandoverProtocols((list) => list.map((h) => (h.jobId === id && !h.protocolNumber ? { ...h, protocolNumber: merged.erpProtocolNumber } : h)));
       if (merged.status !== "completed" && (changed("fromDepo") || changed("startDate") || changed("selfPickup") || changed("supplierPickup") || changed("departureDate") || changed("machineId"))) {
         ensureCheckerAssignment(merged, depoCheckers, checkerSubstitutions, jobs.map((j) => (j.id === id ? merged : j)), changed("machineId") || changed("fromDepo"));
       }
@@ -15706,11 +15710,12 @@ function DispatcherApp() {
           salespeople={salespeople}
           user={effectiveUser}
           onClose={() => setShowImportJobs(false)}
-          onImport={(importedRows, customerUpserts, skipped, notes) => {
+          onImport={(importedRows, customerUpserts, skipped, notes, fills = []) => {
             // Dispečer zákazky ako v addJob (kto importuje, ak je dispečer); inak dispečer depa zákazky.
             const ownDispatcher = myEmployee && DISPATCHER_ROLES.includes(myEmployee.role) && !myEmployee.archived ? myEmployee.id : null;
             const rows = importedRows.map((j) => ({ dispatcherId: ownDispatcher || dsp.owner(j.fromDepo)?.id || null, ...j }));
-            if (persistJobs((jobs) => [...jobs, ...rows]) === false) return; // bez spojenia sa neuložilo — žiadna hláška o úspechu, okno ostane
+            const fillOf = (id) => fills.find((f) => f.jobId === id)?.erpProtocolNumber;
+            if (persistJobs((jobs) => [...jobs.map((j) => (fillOf(j.id) && !j.erpProtocolNumber ? { ...j, erpProtocolNumber: fillOf(j.id) } : j)), ...rows]) === false) return; // bez spojenia sa neuložilo — žiadna hláška o úspechu, okno ostane
             // Stroj z čakajúcej rezervácie obchodníka — dozvie sa to ako pri ručnom založení (kolo 32).
             rows.forEach((j) => reservations.filter((x) => x.machineId === j.machineId && x.status === "pending" && x.obchodnik
               && rangesOverlap(jobFrom(j), jobTo(j), x.expectedStart, x.expectedEnd || x.expectedStart)).forEach((x) => {
@@ -15743,9 +15748,12 @@ function DispatcherApp() {
                 handoverCustomerSignature: null,
                 handoverDriverSignature: null,
                 migratedWithoutHandover: true,
+                ...(j.erpProtocolNumber ? { protocolNumber: j.erpProtocolNumber } : {}),
               }));
-            if (migratedProtocols.length > 0) {
-              persistHandoverProtocols((handoverProtocols) => [...handoverProtocols, ...migratedProtocols]);
+            // Opakovaný import: doplnené číslo zákazky prejde aj do jej protokolu, ktorý číslo nemá.
+            const fillHp = (h) => (fillOf(h.jobId) && !h.protocolNumber ? { ...h, protocolNumber: fillOf(h.jobId) } : h);
+            if (migratedProtocols.length > 0 || handoverProtocols.some((h) => fillHp(h) !== h)) {
+              persistHandoverProtocols((handoverProtocols) => [...handoverProtocols.map(fillHp), ...migratedProtocols]);
             }
             // Zákazníkov zo zákaziek spáruje/založí rovnakým spôsobom, ako to
             // appka robí pri ručnom vytvorení zákazky (upsertCustomer) - takže
@@ -24518,7 +24526,9 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
   }, [portalLink, screen]);
   const startPhase = forcePhase || (existing && !existing.returnDone ? "vratenie" : "prevzatie");
   const [phase, setPhase] = useState(startPhase);
-  const [protocolNumber, setProtocolNumber] = useState(existing?.protocolNumber || "");
+  // Číslo z ERP zo zákazky, kým protokol číslo nemá — uloží sa aj za šoféra/checkera, ktorý pole nevidí. Uzavreté prevzatie DB terénu nepustí meniť; kancelárii ho doplní úprava zákazky.
+  const jobProtocolNumber = !existing?.protocolNumber && !existing?.handoverDone ? String(job?.erpProtocolNumber || "").trim() : "";
+  const [protocolNumber, setProtocolNumber] = useState(existing?.protocolNumber || jobProtocolNumber);
   const [checklist, setChecklist] = useState(
     existing?.checklist ||
       HANDOVER_CHECKLIST_ITEMS.map(() => ({ handoverStatus: null, handoverNote: "", returnStatus: null, returnNote: "" }))
@@ -24647,7 +24657,7 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
   const canSave = uploadingPhotos === 0 && checklistComplete && customerOk && (driverSigLocked || (driverSig ? !!driverName.trim() : isCorrection)) && !(plateRequired && !plate.trim());
 
   function handleSave() {
-    const patch = { protocolNumber: protocolNumber.trim(), checklist };
+    const patch = { protocolNumber: protocolNumber.trim() || jobProtocolNumber, checklist };
     const plateKey = isReturnPhase ? "returnPlate" : "handoverPlate";
     patch[plateKey] = normPlate(plate) || null; // kľúč vždy — DB vyžaduje ŠPZ externého šoféra len od platformy 879 (staršia ho neposiela)
     const isFirstHandover = !isReturnPhase && !existing?.handoverDone;
@@ -26520,6 +26530,7 @@ function JobDetailModal({ privNote, privNoteBy, onSavePrivNote, saleTicket, onOp
             {phone && <><dt>Telefón zákazníka</dt><dd className="tnum"><a href={`tel:${phone.v}`} style={phone.firm ? { color: "var(--text-dim)" } : undefined}>{phone.v}</a>{phone.firm && firmTag}</dd></>}
             {email && <><dt>Email zákazníka</dt><dd><a href={`mailto:${email.v}`} style={email.firm ? { color: "var(--text-dim)" } : undefined}>{email.v}</a>{email.firm && firmTag}</dd></>}
             {job.cisloZmluvy && <><dt>Číslo zmluvy</dt><dd>{job.cisloZmluvy}</dd></>}
+            {job.erpProtocolNumber && <><dt>Rezervácia/Protokol č.</dt><dd>{job.erpProtocolNumber}</dd></>}
             {missing.length > 0 && <><dt>Doplniť</dt><dd>{can(user, "job_edit") ? <button type="button" onClick={onEdit} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--text)", textDecoration: "underline", cursor: "pointer", textAlign: "left" }}>{missing.join(", ")}</button> : <span style={{ color: "var(--text-dim)" }}>{missing.join(", ")}</span>}</dd></>}
           </>;
         })()}
@@ -27026,6 +27037,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
   const [customerContactName, setCustomerContactName] = useState(init?.customerContactName || "");
   const [obchodnik, setObchodnik] = useState(init?.obchodnik || prefillReservation?.obchodnik || "");
   const [cisloZmluvy, setCisloZmluvy] = useState(init?.cisloZmluvy || "");
+  const [erpProtocolNumber, setErpProtocolNumber] = useState(init?.erpProtocolNumber || ""); // číslo rezervácie/protokolu z ERP — ide na protokol o odovzdaní (Rado 30. 11.)
   const [startDate, setStartDate] = useState(init?.startDate || prefillReservation?.expectedStart || prefillStartDate || todayISO());
   const [endDate, setEndDate] = useState(init?.endDate || prefillReservation?.expectedEnd || "");
   // Skutočný dátum vývozu/zvozu — nezávislý od zmluvného začiatku/konca nájmu
@@ -27266,6 +27278,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
           </Field>
           </div>
           <Field label="Číslo zmluvy"><input value={cisloZmluvy} onChange={(e) => setCisloZmluvy(e.target.value)} style={{ width: "100%" }} /></Field>
+          <Field label="Rezervácia/Protokol č."><input value={erpProtocolNumber} onChange={(e) => setErpProtocolNumber(e.target.value)} style={{ width: "100%" }} /></Field>
           <div>
             <Field label="Poznámka"><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} style={{ width: "100%" }} /></Field>
           </div>
@@ -27442,6 +27455,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
               customerContactName: customerContactName.trim(),
               obchodnik: obchodnik || null,
               cisloZmluvy: cisloZmluvy.trim(),
+              erpProtocolNumber: erpProtocolNumber.trim(),
               startDate,
               endDate: endDate || null,
               // doprava dodávateľa: prenájom ide podľa dátumov zákazky (dátum vývozu/zvozu je skrytý)
@@ -28354,6 +28368,7 @@ function ImportJobsModal({ machines, customers, jobs: existingJobs, reservations
   const [mapContact, setMapContact] = useState(""); // Kontakt pre technika z importu (Rado 4b)
   const [mapPhone, setMapPhone] = useState("");
   const [mapContract, setMapContract] = useState(""); // číslo nájomnej zmluvy z ERP (879)
+  const [mapProtocolNo, setMapProtocolNo] = useState(""); // Rezervácia/Protokol č. z ERP (Rado 30. 11.)
   const [fileName, setFileName] = useState("");
   const [includeEnded, setIncludeEnded] = useState(false); // zákazky s Dátumom do pred dneškom — predvolene vynechať
 
@@ -28388,6 +28403,7 @@ function ImportJobsModal({ machines, customers, jobs: existingJobs, reservations
         setMapContact(keep(/^(kontaktna osoba|kontakt)$/));
         setMapPhone(keep(/^(telefon|telefon kontaktu|tel)$/));
         setMapContract(keep(/^(cislo zmluvy|cislo najomnej zmluvy|zmluva|c zmluvy)$/));
+        setMapProtocolNo(keep(/^(rezervacia protokol c|rezervacia protokol cislo|cislo protokolu|protokol c)$/));
     });
   }
 
@@ -28411,7 +28427,8 @@ function ImportJobsModal({ machines, customers, jobs: existingJobs, reservations
     const endedSkipped = [];
     const jobs = [];
     const customerUpserts = [];
-    if (!canImport) return { skipped, notes: [], endedSkipped, jobs, customerUpserts };
+    const fills = []; // opakovaný import: existujúcej zákazke doplniť chýbajúce Rezervácia/Protokol č.
+    if (!canImport) return { skipped, notes: [], endedSkipped, jobs, customerUpserts, fills };
     const bare = (v) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
     // Nový zákazník viackrát v súbore = jeden zákazník (párovanie ako pri existujúcich: IČO, inak presný názov).
     const newByIco = {};
@@ -28435,6 +28452,9 @@ function ImportJobsModal({ machines, customers, jobs: existingJobs, reservations
       if (!includeEnded && (parseImportDate(endRaw) || startDate) < todayISO()) { endedSkipped.push(parseImportDate(endRaw) ? `${L}: ukončená zákazka (Dátum do pred dneškom)` : `${L}: chýba Dátum do — bežiaca zákazka potrebuje koniec`); return; }
       // Stroj je v tom čase už obsadený (existujúca zákazka, schválená rezervácia alebo skorší riadok súboru) — nevytvoriť dvojitý prenájom.
       const endDateRow = mapEnd ? parseImportDate(r[mapEnd]) || startDate : startDate;
+      // Tá istá zákazka z predošlého importu (stroj + Dátum od) — doplní sa len chýbajúce číslo, nová zákazka nevznikne.
+      const twin = impCell(r, mapProtocolNo) && (existingJobs || []).find((x) => x.machineId === machine.id && x.startDate === startDate && !x.notRealized);
+      if (twin && !twin.erpProtocolNumber && !fills.some((f) => f.jobId === twin.id)) { fills.push({ jobId: twin.id, erpProtocolNumber: impCell(r, mapProtocolNo) }); note(2, `${L}: zákazka už existuje — doplní sa Rezervácia/Protokol č. ${impCell(r, mapProtocolNo)}`); return; }
       if (findMachineConflict([...(existingJobs || []), ...jobs], reservations, machine.id, null, startDate, endDateRow)) { skipped.push(`${L}: ${fmtDate(startDate)} koliduje s inou zákazkou alebo rezerváciou stroja`); return; }
       // Stroj v príprave do požičovne — formulár zákazku blokuje, import tiež (nález 23. 10.).
       if ((damages || []).some((d) => d.machineId === machine.id && d.prepCheck && !d.resolved)) { skipped.push(`${L}: ${fmtDate(startDate)}, stroj v príprave do požičovne`); return; }
@@ -28484,6 +28504,7 @@ function ImportJobsModal({ machines, customers, jobs: existingJobs, reservations
         customerContactName: impCell(r, mapContact),
         customerPhone: impCell(r, mapPhone),
         cisloZmluvy: impCell(r, mapContract),
+        erpProtocolNumber: impCell(r, mapProtocolNo),
         startDate,
         endDate: mapEnd ? parseImportDate(r[mapEnd]) || startDate : startDate,
         obchodnik: ob ? ob.name : obRaw,
@@ -28493,11 +28514,11 @@ function ImportJobsModal({ machines, customers, jobs: existingJobs, reservations
     });
     const notes = ranked.sort((a, b) => a.rank - b.rank).map((x) => x.text); // stabilné triedenie — v rámci závažnosti podľa riadku
     if (old30) notes.push(`${plural(old30, "zákazka má", "zákazky majú", "zákaziek má")} začiatok viac ako 30 dní dozadu (bežné pri bežiacich prenájmoch)`);
-    return { skipped, notes, endedSkipped, jobs, customerUpserts };
+    return { skipped, notes, endedSkipped, jobs, customerUpserts, fills };
   })();
 
   function doImport() {
-    if (plan.jobs.length > 0) onImport(plan.jobs, plan.customerUpserts, [...plan.skipped, ...plan.endedSkipped].sort((a, b) => parseInt(a.slice(7), 10) - parseInt(b.slice(7), 10)), plan.notes); // podľa čísla riadku
+    if (plan.jobs.length > 0 || plan.fills.length > 0) onImport(plan.jobs, plan.customerUpserts, [...plan.skipped, ...plan.endedSkipped].sort((a, b) => parseInt(a.slice(7), 10) - parseInt(b.slice(7), 10)), plan.notes, plan.fills); // podľa čísla riadku
   }
 
   return (
@@ -28557,6 +28578,7 @@ function ImportJobsModal({ machines, customers, jobs: existingJobs, reservations
             </Field>
             <ImportFieldSelect label="Kontaktná osoba" value={mapContact} onChange={setMapContact} headers={headers} />
             <ImportFieldSelect label="Číslo zmluvy" value={mapContract} onChange={setMapContract} headers={headers} />
+            <ImportFieldSelect label="Rezervácia/Protokol č." value={mapProtocolNo} onChange={setMapProtocolNo} headers={headers} />
             <ImportFieldSelect label="Telefón kontaktu" value={mapPhone} onChange={setMapPhone} headers={headers} />
             <Field label="Obchodník">
               <select value={mapObchodnik} onChange={(e) => setMapObchodnik(e.target.value)} style={{ width: "100%" }}>
@@ -28592,8 +28614,8 @@ function ImportJobsModal({ machines, customers, jobs: existingJobs, reservations
         </div>
       )}
       <FormFoot>
-        <button className="btn btn-accent" disabled={!canImport || !plan.jobs.length} onClick={doImport}>
-          Importovať {canImport ? plural(plan.jobs.length, "zákazku", "zákazky", "zákaziek") : "zákazky"}
+        <button className="btn btn-accent" disabled={!canImport || (!plan.jobs.length && !plan.fills.length)} onClick={doImport}>
+          {canImport && !plan.jobs.length && plan.fills.length ? `Doplniť Rezervácia/Protokol č. (${plan.fills.length})` : <>Importovať {canImport ? plural(plan.jobs.length, "zákazku", "zákazky", "zákaziek") : "zákazky"}</>}
         </button>
       </FormFoot>
     </Modal>
