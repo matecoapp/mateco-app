@@ -19,6 +19,10 @@ const DEPO_OPTIONS = ["Bratislava", "Nitra", "Zvolen", "Žilina", "Prešov", "Ex
 // Dispečing požičovne — role, ktoré zakladajú zákazky (vedúci pre svoje depo) a dostávajú upozornenia k nim.
 const DISPATCHER_ROLES = ["dispecer_pozicovne", "veduci_pozicovne"];
 const DEPO_SHORT_LABELS = { Bratislava: "BA", Nitra: "NR", Zvolen: "ZV", Žilina: "ZA", Prešov: "PO", Externé: "EXT" };
+// Plán servisu: riadky technikov podľa depa ZV, BA, NR, ZA, PO (Rado, fix11); v depe doterajšie poradie, bez depa / iné depo na koniec.
+const PLAN_DEPO_ORDER = ["Zvolen", "Bratislava", "Nitra", "Žilina", "Prešov"];
+const byPlanDepo = (a, b) => ((PLAN_DEPO_ORDER.indexOf(a.depo) + 1) || 99) - ((PLAN_DEPO_ORDER.indexOf(b.depo) + 1) || 99);
+const planDepoGroup = (t) => (PLAN_DEPO_ORDER.includes(t.depo) ? t.depo : "Bez depa alebo iné depo");
 const MACHINE_OBJEKT_OPTIONS = ["Požičovňový stroj", "Externý stroj", "Príslušenstvo"];
 // Presné poradie, v akom sa majú kategórie zoraďovať v gantte — najprv podľa
 // kategórie v tomto poradí, až v rámci kategórie podľa výšky zdvihu.
@@ -43,6 +47,9 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
+    { roles: null, text: "Čísla v menu: pri Zákazkách rezervácie na schválenie, pri ERP podkladoch aj prenájmy na mesačnú fakturáciu, pri Servisných tiketoch aj externé a „Na uzavretie“ (rozpis nad záložkami), pri Pláne servisu depá bez checkera a práca neprítomného technika, pri Zamestnancoch účty čakajúce na rolu — každý vidí len to, čo môže vybaviť." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik", "admin"], text: "Plán servisu: technici zoradení podľa depa Zvolen, Bratislava, Nitra, Žilina, Prešov s oddeľovačom depa; rýchla udalosť (Dovolenka, PN…) už nerozbalí zbalené kontroly." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár požičovne sa otvára výrazne rýchlejšie, vzhľad sa nemení." },
     { roles: null, text: "Nový vzhľad: plynulé prechody medzi obrazovkami, označenie v menu, filtroch a prepínačoch sa presúva, panel Viac na mobile sa dá stiahnuť prstom. Na prihlásení a na Dnes je fotka flotily mateco Slovakia. Ak máte v zariadení obmedzený pohyb, platforma sa len jemne prelína." },
     { roles: null, text: "Systémové Späť (Android, prehliadač) zavrie otvorené okno — platforma sa už nezavrie. Pri rozpísaných údajoch sa opýta rovnako ako krížik." },
     { roles: null, text: "Lepšie ovládanie čítačkou obrazovky a klávesnicou (nadpisy, názvy tlačidiel, nápovedy pri poliach) a väčšie dotykové ciele na mobile a tablete. Na telefóne na šírku je viac miesta na obsah." },
@@ -14134,15 +14141,19 @@ function DispatcherApp() {
       + partHandovers.filter((x) => (phCanManage(effectiveUser) && x.status === "check") || (phCanBill(effectiveUser) && x.status === "billing")).length;
     const podklady = billing
       ? assignments.filter((a) => checkHoursForErp(a) && !a.erpProcessed).length + erpServiceProtocols(protocolLogs, allDamages).filter((x) => !x.erpProcessed).length : 0;
-    const erpPozicovna = isAdminUser(effectiveUser) || r === "fakturant_pozicovna" ? erpRentalRows(handoverProtocols, jobs).filter((h) => h.returnDone && !h.erpProcessed).length : 0;
-    // Príprava na predaj: vedúci požičovne žiadosti o stroj, servis nepridelené tikety.
-    const predaj = (can(effectiveUser, "sale_decide") ? saleTickets.filter((d) => d.saleStatus === "ziadost").length : 0)
-      + (can(effectiveUser, "damage_assign") ? saleTickets.filter((d) => d.saleStatus === "aktivny" && !d.resolved && !damageHasTech(d) && damageInDeposOf(effectiveUser, d, machineById)).length : 0); // vedúci technik BA len svoje depá (k73 admin D5)
-    return { dnes, prepravy, diely, podklady, erpPozicovna, predaj };
+    // ERP podklady požičovne: vrátené nespracované + „Na fakturáciu“ za aktuálny mesiac v Mesačnej fakturácii (obe čísla aj v záložkách).
+    const erpPozicovna = isAdminUser(effectiveUser) || r === "fakturant_pozicovna" ? erpPozCounts(handoverProtocols, jobs, today.slice(0, 7)).total : 0;
+    // Servisné tikety: nepridelené požičovne/externé, príprava na predaj, na uzavretie (rozpis aj nad záložkami tiketov).
+    const tikety = ticketNavCounts(effectiveUser, allDamages, saleTickets, () => ticketCloseReady(assignments, protocolLogs, today, hasServiceProtocol), machineById);
+    const rezervacie = can(effectiveUser, "reservation_convert") ? reservations.filter((x) => resPendingLive(x, today)).length : 0; // všetky depá — ako Zákazky
+    const planP = can(effectiveUser, "plan_assign") && r !== "fakturant_servis" ? planProblems(planAssignments, depoCheckers, technicians, today, hasServiceProtocol) : null;
+    const plan = planP ? planP.depos.length + planP.away.length : 0;
+    const ucty = isAdminUser(effectiveUser) ? accountsAwaitingRole(profiles, employees).length : 0;
+    return { dnes, prepravy, diely, podklady, erpPozicovna, tikety, rezervacie, plan, planP, ucty };
   })();
 
 
-  const navModules = buildNavModules(effectiveUser, damages.filter((d) => d.type !== "revizia" && d.type !== "uradnaSkuska" && d.type !== "externa" && !d.resolved && !damageHasTech(d)).length, myEmployee, navCounts);
+  const navModules = buildNavModules(effectiveUser, 0, myEmployee, navCounts);
   const navGo = async (m, v) => { if (_leaveGuard && !(await _leaveGuard())) return; setModule(m); setView(v); window.scrollTo(0, 0); }; // nová obrazovka od začiatku (nie posunutá ako predošlá)
   const navPickDoc = (m, st) => { if (!st.url) setModule(m); pickDocumentsSubView(st); };
   // R7: obchodník predaja má jedinú obrazovku s vlastným „+ Nová príprava na predaj“ — bez lišty, „+“ a „+ Nové ▾“
@@ -14653,6 +14664,25 @@ function DispatcherApp() {
               <button type="button" role="tab" aria-selected={planMode === "gantt"} className={`utab${planMode === "gantt" ? " active" : ""}`} onClick={() => setPlanMode("gantt")}>Kalendár</button>
               <button type="button" role="tab" aria-selected={planMode === "zoznam"} className={`utab${planMode === "zoznam" ? " active" : ""}`} onClick={() => setPlanMode("zoznam")}>Prehľad najbližších 5 dní</button>
             </div>
+            {navCounts.planP && (() => { // číslo „Plán servisu“ z menu (1.1.0, fix12): depá bez checkera (v kalendári sú červené nižšie) + úlohy neprítomných
+              const { depos, away, last } = navCounts.planP;
+              const techName = (id) => technicians.find((t) => t.id === id)?.name || "—";
+              const awayTxt = away.map((a) => `${techName(a.technicianId)} ${fmtDate(a.date)} — ${a.kind === "kontrolaStroja" ? `kontrola ${enrichedMachineById[a.machineId]?.code || "stroja"}` : `úloha${a.stroj || a.damageId ? ` ${a.stroj || allDamages.find((d) => d.id === a.damageId)?.code || ""}` : ""}`}`);
+              return (<>
+                {planMode !== "gantt" && depos.map(([d, p]) => <div key={d} className="fnote fnote-r" style={{ marginBottom: 8 }}>Depo {d}: {p}</div>)}
+                {away.length > 0 && (
+                  <div className="fnote fnote-r" role="status" style={{ marginBottom: 8 }}>
+                    Neprítomný technik bez zástupu do {fmtDate(last)} ({away.length}): {awayTxt.slice(0, 3).join(" · ")}. Nastavte zástup alebo úlohu preraďte.
+                    {awayTxt.length > 3 && ( /* prvé 3, zvyšok po kliku — na telefóne neodtlačí plán (1.1.0, fix13) */
+                      <details>
+                        <summary style={{ display: "inline-flex", alignItems: "center", minHeight: 44, cursor: "pointer", fontWeight: 600 }}>a ďalšie {awayTxt.length - 3}</summary>
+                        {awayTxt.slice(3).join(" · ")}.
+                      </details>
+                    )}
+                  </div>
+                )}
+              </>);
+            })()}
             {/* v1.0.805: v kalendári je výber technika v jednom riadku s depami (lišta TechnicianPlanner). */}
             {(() => { const techFilters = (<>
               <select
@@ -14730,7 +14760,11 @@ function DispatcherApp() {
           </div>
         )}
 
-        {module === "servis" && (view === "poskodenia" || view === "externe" || (view === "predaj" && SALE_VIEW_ROLES.includes(effectiveUser?.role))) && (
+        {module === "servis" && (view === "poskodenia" || view === "externe" || (view === "predaj" && SALE_VIEW_ROLES.includes(effectiveUser?.role))) && (<>
+          {(() => { // rozpis čísla „Servisné tikety“ z menu (1.1.0, fix12)
+            const t = navCounts.tikety, parts = [["Požičovňa", t.pozicovna], ["Externé", t.externe], ["Príprava", t.predaj], ["Na uzavretie", t.uzavretie]].filter(([, n]) => n > 0);
+            return parts.length > 0 && <div className="tnum" role="status" title="Nepridelené tikety a prípravy na predaj, tikety s hotovým protokolom na uzavretie" style={{ fontSize: 13, color: "var(--text-dim)", margin: "-4px 0 6px" }}>Čaká na vás: <b style={{ color: "var(--text)" }}>{parts.map(([l, n]) => `${l} ${n}`).join(" · ")}</b></div>;
+          })()}
           <TabSwitcher
             options={[
               ...(effectiveUser?.role === "obchodnik_predaja" ? [] : [
@@ -14821,7 +14855,7 @@ function DispatcherApp() {
               />
             )}
           </TabSwitcher>
-        )}
+        </>)}
 
         {module === "servis" && (view === "diely" || view === "vydaj") && (
           <TabSwitcher options={[{ id: "diely", label: "Objednávky dielov" }, { id: "vydaj", label: (() => { const n = phCanManage(effectiveUser) ? partHandovers.filter((p) => p.status === "check").length : phMineWaiting(partHandovers, myEmployee).length; return `Výdaj dielov${n ? ` (${n})` : ""}`; })() }]} active={view} onSelect={setView}>
@@ -18220,6 +18254,48 @@ function GlobalSearch({ searchIndex, onNavigate }) {
 // nech sa tabuľka záložiek nemusí udržiavať na dvoch miestach naraz.
 // Obrazovky s vlastným viditeľným nadpisom <h1> (ostatným ho dopĺňa obal obsahu ako skrytý text — 1.1.0, D-09).
 const OWN_H1_VIEWS = new Set(["dnes", "dokumenty", "erp_pozicovna", "kos", "zamestnanci", "auta", "modely", "checkeri", "audit", "stav"]);
+// ── Počty v menu (1.1.0, fix12) — ten istý výpočet ukazuje aj cieľová obrazovka (žiadne „ghost“ číslo). ──
+// Rezervácia čakajúca na schválenie, ktorá ešte neuplynula (Zákazky › „Rezervácie čakajúce na schválenie“).
+const resPendingLive = (r, today) => r.status === "pending" && (r.expectedEnd || r.expectedStart || "9999") >= today;
+// Tiket čaká už len na uzavretie: hotový protokol, nečaká na diely, žiadna dnešná/budúca otvorená úloha (Dnes „Na uzavretie“, RS-01).
+function ticketCloseReady(assignments, protocolLogs, today, hasServiceProtocol) {
+  const pendingTermIds = new Set((assignments || []).filter((a) => !a.kind && a.damageId && (a.date || "") >= today && !hasServiceProtocol(a)).map((a) => a.damageId));
+  return (d) => !d.resolved && (d.type === "poskodenie" || d.type === "externa") && d.stav !== "caka_diely" && !!doneProtocolOf(protocolLogs, d) && !pendingTermIds.has(d.id);
+}
+// Servisné tikety: nepridelené (požičovňa / externé, bez tých na uzavretie), príprava na predaj, na uzavretie — podľa práv roly.
+function ticketNavCounts(user, damages, saleTickets, mkCloseReady, machineById) {
+  const c = { pozicovna: 0, externe: 0, predaj: 0, uzavretie: 0 };
+  if (user?.role === "fakturant_servis") return c; // práva má ako dispečer (alias), ale tikety neprideľuje — číslo len dispečer/vedúci servisu a admin (Rado, fix12)
+  const asg = { poskodenie: can(user, "damage_assign"), externa: can(user, "external_assign") };
+  const st = { poskodenie: can(user, "damage_status"), externa: can(user, "external_status") };
+  const closeReady = (asg.poskodenie || asg.externa || st.poskodenie || st.externa) && mkCloseReady(); // len rolám, ktoré to vidia
+  if (closeReady) (damages || []).forEach((d) => {
+    if (d.resolved || (d.type !== "poskodenie" && d.type !== "externa")) return;
+    if (closeReady(d)) { if (st[d.type]) c.uzavretie++; return; }
+    if (asg[d.type] && !damageHasTech(d) && damageInDeposOf(user, d, machineById)) c[d.type === "externa" ? "externe" : "pozicovna"]++; // vedúci technik BA len svoje depá
+  });
+  // Príprava na predaj: vedúci požičovne žiadosti o stroj, servis nepridelené (vedúci technik BA len svoje depá, k73 admin D5).
+  c.predaj = (can(user, "sale_decide") ? (saleTickets || []).filter((d) => d.saleStatus === "ziadost").length : 0)
+    + (asg.poskodenie ? (saleTickets || []).filter((d) => d.saleStatus === "aktivny" && !d.resolved && !damageHasTech(d) && damageInDeposOf(user, d, machineById)).length : 0);
+  return c;
+}
+// Plán servisu: depá bez checkera (červené v pláne) a úlohy/kontroly neprítomného technika (dovolenka/PN) bez zástupu
+// v najbližších 7 dňoch — tie isté, ktoré plán značí „technik je na dovolenke/PN, úlohu presuňte“.
+const PLAN_AWAY_DAYS = 7;
+function planProblems(assignments, depoCheckers, technicians, today, hasServiceProtocol) {
+  const depos = TODAY_DEPOS.map((d) => [d, depoCheckerProblem(depoCheckers?.[d], technicians, _coCheckers[d])]).filter(([, p]) => p);
+  const last = addDaysISO(today, PLAN_AWAY_DAYS - 1);
+  const inRange = (a) => a.date && a.date >= today && a.date <= last;
+  const awayKeys = new Set((assignments || []).filter((a) => inRange(a) && (a.kind === "dovolenka" || a.kind === "pn")).map((a) => a.technicianId + "|" + a.date));
+  const away = !awayKeys.size ? [] : (assignments || []).filter((a) => inRange(a) && !a.cancelledAt && awayKeys.has(a.technicianId + "|" + a.date)
+    && (a.kind === "kontrolaStroja" ? !a.resolved && !a.skipped : !a.kind && !hasServiceProtocol(a))).sort(byKeys("date", "createdAt"));
+  return { depos, away, last };
+}
+// Účty čakajúce na rolu (aktívne, nezaradené) — nie účet archivovanej karty (archivácia ho tiež prepne na „nezaradený“).
+function accountsAwaitingRole(profiles, employees) {
+  const archivedLinks = new Set((employees || []).filter((e) => e.archived && e.linkedUserId).map((e) => e.linkedUserId));
+  return (profiles || []).filter((p) => p.role === "nezaradeny" && p.active !== false && !archivedLinks.has(p.id));
+}
 function buildNavModules(effectiveUser, damageAlertCount, myEmployee, counts = {}) {
   // Revízie EZ: dispečer/vedúci servisu (ez_measurement_view) len na dohľad,
   // EZ technik (employees.alsoEzTechnik — nie je to rola) navyše aj na
@@ -18268,7 +18344,9 @@ function buildNavModules(effectiveUser, damageAlertCount, myEmployee, counts = {
   const role = effectiveUser?.role;
   const pozTabIds = role === "externy_sofer" ? [] : role === "sofer" ? ["prepravy", "calendar", "dispeceri", "dokumenty"] : role === "technik" ? ["calendar", "dispeceri"] : null;
   // Počty pri záložkách (čo čaká na túto rolu); modul = súčet jeho záložiek.
-  const tabCount = { prepravy: counts.prepravy, diely: counts.diely, poskodenia: damageAlertCount + (counts.predaj || 0), [podkladySubs[0]]: counts.podklady, erp_pozicovna: counts.erpPozicovna };
+  const tk = counts.tikety || {};
+  const tabCount = { prepravy: counts.prepravy, diely: counts.diely, poskodenia: damageAlertCount + (tk.pozicovna || 0) + (tk.externe || 0) + (tk.predaj || 0) + (tk.uzavretie || 0), [podkladySubs[0]]: counts.podklady,
+    erp_pozicovna: counts.erpPozicovna, jobs: counts.rezervacie, plan: counts.plan, zamestnanci: counts.ucty };
   const withCounts = (m) => {
     const tabs = m.tabs.map((t) => ({ ...t, badge: tabCount[t.id] || 0 }));
     return { ...m, tabs, badge: tabs.reduce((n, t) => n + t.badge, 0), docs: (DOCUMENT_SUBTABS[m.id] || []).filter((st) => (!st.adminOnly || isAdminUser(effectiveUser)) && (!st.officeOnly || isAdminUser(effectiveUser) || DOC_OFFICE_ROLES.includes(effectiveUser?.role))) };
@@ -18285,7 +18363,7 @@ function buildNavModules(effectiveUser, damageAlertCount, myEmployee, counts = {
       badge: 0,
     }].map(withCounts)),
     ...(role !== "externy_sofer" && role !== "sofer" ? [withCounts({ id: "servis", label: "Servis", tabs: servisTabs })] : []),
-    ...(can(effectiveUser, "employee_manage") ? [{ id: "administrativa", label: "Administratíva", tabs: administrativaTabs, badge: 0 }] : []),
+    ...(can(effectiveUser, "employee_manage") ? [withCounts({ id: "administrativa", label: "Administratíva", tabs: administrativaTabs })] : []),
   ];
 }
 
@@ -20131,7 +20209,7 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
     return true;
   }
   const approvedReservations = (reservations || []).filter((r) => r.status === "approved" && matchesSearchAndDepoRes(r)).sort(byKeys((r) => r.expectedStart || r.startDate, "createdAt"));
-  const pendingReservations = (reservations || []).filter((r) => r.status === "pending" && matchesSearchAndDepoRes(r)).sort(byKeys((r) => r.expectedStart || r.startDate, "createdAt"));
+  const pendingReservations = (reservations || []).filter((r) => resPendingLive(r, today) && matchesSearchAndDepoRes(r)) /* uplynuté nie — ako číslo pri Zákazkách v menu */.sort(byKeys((r) => r.expectedStart || r.startDate, "createdAt"));
   const quickTiles = [
     { id: "pendingReservations", label: "Rezervácie čakajúce na schválenie", color: "var(--warn)", items: pendingReservations, isReservation: true },
     { id: "overdue", label: "Zákazka po termíne", color: "var(--warn)", items: overdueJobs },
@@ -21373,6 +21451,7 @@ function AdministrativaView({ employees, profiles, user, onAdd, onEdit, onArchiv
     if (!nameDisplay[key]) nameDisplay[key] = e.name.trim();
   });
   const duplicateKeys = Object.keys(nameCounts).filter((k) => nameCounts[k] > 1);
+  const awaiting = onOpenUser ? accountsAwaitingRole(profiles, employees) : []; // číslo pri Zamestnancoch v menu — len admin (Používatelia)
 
   return (
     <div>
@@ -21381,6 +21460,12 @@ function AdministrativaView({ employees, profiles, user, onAdd, onEdit, onArchiv
         Zoznam zamestnancov — odtiaľto platforma ťahá zoznamy technikov, šoférov a obchodníkov na
         ostatných miestach. Vidíte a spravujete len role z vlastnej oblasti.
       </p>
+      {awaiting.length > 0 && (
+        <div className="fnote fnote-y" role="status" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 10px" }}>
+          <span>Účty čakajúce na rolu ({awaiting.length}):</span>
+          {awaiting.map((p) => <button key={p.id} type="button" className="btn-link" style={{ minHeight: 44 }} title="Otvoriť v Používateľoch a prideliť rolu" onClick={() => onOpenUser(p)}>{p.name || p.email}</button>)}
+        </div>
+      )}
       {duplicateKeys.length > 0 && (
         <div className="fnote fnote-y">
           ⚠ Duplicitný záznam — {duplicateKeys.map((k) => `"${nameDisplay[k]}" (${nameCounts[k]}×)`).join(", ")}. Skontrolujte nižšie (označené) a {isAdminUser(user) ? "jeden zo záznamov zmažte" : "nahláste to administrátorovi"}.
@@ -28795,6 +28880,10 @@ const CalendarGrid = React.memo(function CalendarGrid({
   const visibleItems = visibleRowRange.endIdx >= visibleRowRange.startIdx
     ? layoutItems.items.slice(visibleRowRange.startIdx, visibleRowRange.endIdx + 1)
     : [];
+  // Dáta riadku stroja (zoradené zákazky, poruchy, pásy poruchy a „Na predaj“ po dňoch) nezávisia od výrezu — počítajú sa raz,
+  // nie pri každom prekreslení (posun, šírky pásov), ktorých je pri otvorení Kalendára niekoľko (výkon, k110-perf).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const rowCache = useMemo(() => new Map(), [jobsByMachine, damages, allDays, saleByMachine]);
 
   // Zákazka/rezervácia sa vykreslí len vtedy, keď jej rozsah dní ZASAHUJE do
   // viditeľného výrezu (aspoň čiastočne) — presne rovnaký princíp, ako pri
@@ -29095,44 +29184,50 @@ const CalendarGrid = React.memo(function CalendarGrid({
 
           const m = item.machine;
           const idx = item.idx;
-          // Nerealizovaná zákazka (stroj neodišiel) stroj neblokuje — kreslí sa prvá, nová zákazka v tom termíne ju prekryje (k110, bod 24).
-          const mJobs = (jobsByMachine[m.id] || []).slice().sort(byKeys((j) => (j.notRealized ? 0 : 1), "startDate", "createdAt"));
           const mReservations = reservationsByMachine[m.id] || [];
           const rowBg = idx % 2 === 1 ? "var(--panel-2)" : "transparent";
-          // Porucha: červený pás tam, kde stroj nie je v prenájme — vykreslený rovnako ako pás zákazky (aj uhlopriečka
-          // v deň opravy so začiatkom prenájmu / nahlásenia v posledný deň prenájmu). Prenájom počas poruchy má červený rámik.
-          const mBreaks = machineBreakdowns(damages, m.id);
-          const jobOn = (iso) => mJobs.find((j) => !j.notRealized && j.startDate <= iso && (!j.endDate || iso <= j.endDate));
-          const breakPieces = [];
-          mBreaks.forEach((b) => {
-            const lastIso = allDays[allDays.length - 1];
-            if (b.from > lastIso || (b.to && b.to < allDays[0])) return;
-            const endIso = b.to && b.to < lastIso ? b.to : lastIso;
-            let cur = null;
-            for (let iso = b.from < allDays[0] ? allDays[0] : b.from; iso <= endIso; iso = addDaysISO(iso, 1)) {
-              const j = jobOn(iso);
-              // Deň sa delí uhlopriečkou len pri viacdňovej zákazke — jednodňovú by dve uhlopriečky zmazali (nedalo by sa na ňu kliknúť).
-              const multi = j && j.endDate && j.endDate !== j.startDate;
-              const shareEnd = multi && j.startDate === iso && b.to === iso; // opravené ráno, odpoludnia prenájom
-              const shareStart = multi && j.endDate === iso && b.from === iso; // vrátený a nahlásený v ten istý deň
-              if (j && !shareEnd && !shareStart) { if (cur) { breakPieces.push(cur); cur = null; } continue; }
-              if (!cur) cur = { b, from: iso, to: iso, startTurn: !!shareStart, endTurn: false };
-              else cur.to = iso;
-              if (shareEnd) { cur.endTurn = true; breakPieces.push(cur); cur = null; }
-            }
-            if (cur) breakPieces.push(cur);
-          });
-          // Na predaj: pás od schválenia, otvorený doprava; dni bežiaceho nájmu ostávajú zákazke.
           const sale = saleByMachine?.[m.id];
-          const salePieces = [];
-          if (sale && sale.from <= allDays[allDays.length - 1]) {
-            let cur = null;
-            for (let iso = sale.from < allDays[0] ? allDays[0] : sale.from; iso <= allDays[allDays.length - 1]; iso = addDaysISO(iso, 1)) {
-              if (jobOn(iso)) { if (cur) { salePieces.push(cur); cur = null; } continue; }
-              if (!cur) cur = { from: iso, to: iso }; else cur.to = iso;
+          let rc = rowCache.get(m.id);
+          if (!rc) {
+            // Nerealizovaná zákazka (stroj neodišiel) stroj neblokuje — kreslí sa prvá, nová zákazka v tom termíne ju prekryje (k110, bod 24).
+            const mJobs = (jobsByMachine[m.id] || []).slice().sort(byKeys((j) => (j.notRealized ? 0 : 1), "startDate", "createdAt"));
+            // Porucha: červený pás tam, kde stroj nie je v prenájme — vykreslený rovnako ako pás zákazky (aj uhlopriečka
+            // v deň opravy so začiatkom prenájmu / nahlásenia v posledný deň prenájmu). Prenájom počas poruchy má červený rámik.
+            const mBreaks = machineBreakdowns(damages, m.id);
+            const jobOn = (iso) => mJobs.find((j) => !j.notRealized && j.startDate <= iso && (!j.endDate || iso <= j.endDate));
+            const breakPieces = [];
+            mBreaks.forEach((b) => {
+              const lastIso = allDays[allDays.length - 1];
+              if (b.from > lastIso || (b.to && b.to < allDays[0])) return;
+              const endIso = b.to && b.to < lastIso ? b.to : lastIso;
+              let cur = null;
+              for (let iso = b.from < allDays[0] ? allDays[0] : b.from; iso <= endIso; iso = addDaysISO(iso, 1)) {
+                const j = jobOn(iso);
+                // Deň sa delí uhlopriečkou len pri viacdňovej zákazke — jednodňovú by dve uhlopriečky zmazali (nedalo by sa na ňu kliknúť).
+                const multi = j && j.endDate && j.endDate !== j.startDate;
+                const shareEnd = multi && j.startDate === iso && b.to === iso; // opravené ráno, odpoludnia prenájom
+                const shareStart = multi && j.endDate === iso && b.from === iso; // vrátený a nahlásený v ten istý deň
+                if (j && !shareEnd && !shareStart) { if (cur) { breakPieces.push(cur); cur = null; } continue; }
+                if (!cur) cur = { b, from: iso, to: iso, startTurn: !!shareStart, endTurn: false };
+                else cur.to = iso;
+                if (shareEnd) { cur.endTurn = true; breakPieces.push(cur); cur = null; }
+              }
+              if (cur) breakPieces.push(cur);
+            });
+            // Na predaj: pás od schválenia, otvorený doprava; dni bežiaceho nájmu ostávajú zákazke.
+            const salePieces = [];
+            if (sale && sale.from <= allDays[allDays.length - 1]) {
+              let cur = null;
+              for (let iso = sale.from < allDays[0] ? allDays[0] : sale.from; iso <= allDays[allDays.length - 1]; iso = addDaysISO(iso, 1)) {
+                if (jobOn(iso)) { if (cur) { salePieces.push(cur); cur = null; } continue; }
+                if (!cur) cur = { from: iso, to: iso }; else cur.to = iso;
+              }
+              if (cur) salePieces.push(cur);
             }
-            if (cur) salePieces.push(cur);
+            rc = { mJobs, mBreaks, breakPieces, salePieces };
+            rowCache.set(m.id, rc);
           }
+          const { mJobs, mBreaks, breakPieces, salePieces } = rc;
 
           return (
             <div
@@ -30028,7 +30123,9 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
         scrollTop: container.scrollTop,
         scrollLeft: container.scrollLeft,
         clientWidth: container.clientWidth,
-        clientHeight: container.clientHeight,
+        // Pri otvorení, kým nie je zmeraná výška (availH), má kontajner výšku všetkých riadkov — bez stropu by sa raz vykreslili
+        // všetky stroje naraz (na objeme 555 riadkov). Viac než výška okna aj tak nie je vidieť (k110-perf).
+        clientHeight: Math.min(container.clientHeight, window.innerHeight),
       });
       const { dayColPx, nameColPx } = columnPxRef.current;
       const stepPx = dayColPx + 2; // +2 = grid gap
@@ -34321,6 +34418,26 @@ function erpRentalRows(handoverProtocols, jobs) {
   });
   return rows;
 }
+// Bežiace prenájmy pre Mesačnú fakturáciu (odovzdané, nevrátené) s dňom odovzdania.
+function erpMonthlyRunning(handoverProtocols, jobs) {
+  const jobById = new Map((jobs || []).map((j) => [j.id, j]));
+  return erpRentalRows(handoverProtocols, jobs).filter((h) => h.handoverDone && !h.returnDone).map((h) => {
+    const job = jobById.get(h.jobId);
+    return { h, job, out: String(h.handoverDate || "").slice(0, 10) || (job ? jobFrom(job) : "") };
+  }).filter((x) => isRealISODate(x.out));
+}
+// Počty ERP podkladov požičovne: Ukončené prenájmy (vrátené, nespracované) a Mesačná fakturácia „Na fakturáciu“ za mesiac.
+// Menu ich ráta pri každom vykreslení — posledný výsledok sa drží, kým sa nezmenia protokoly, zákazky ani mesiac.
+let _erpPozCache = null;
+function erpPozCounts(handoverProtocols, jobs, month) {
+  const c = _erpPozCache;
+  if (c && c.hp === handoverProtocols && c.jobs === jobs && c.month === month) return c.res;
+  const vratene = erpRentalRows(handoverProtocols, jobs).filter((h) => h.returnDone && !h.erpProcessed).length;
+  const mesacne = erpMonthlyRunning(handoverProtocols, jobs).filter((x) => { const p = erpMonthlyPeriod(x.h, x.out, month); return !p.entry && p.days > 0; }).length;
+  const res = { vratene, mesacne, total: vratene + mesacne };
+  _erpPozCache = { hp: handoverProtocols, jobs, month, res };
+  return res;
+}
 // Zrušiť sa dá len posledné vyúčtovanie — ďalšie obdobie naň nadväzuje.
 const erpMonthlyUndoable = (h, entry) => !entry._foreign && !erpMonthlyList(h).some((e) => !e.skip && e.month > entry.month);
 
@@ -34340,10 +34457,7 @@ function ErpMonthlyView({ handoverProtocols, jobById, machineById, onMonthly, on
   const [search, setSearch] = useState("");
   const [billPrompt, setBillPrompt] = useState(null); // { rows, all }
   const [confirmAll, setConfirmAll] = useState(null);
-  const running = useMemo(() => erpRentalRows(handoverProtocols, Object.values(jobById)).filter((h) => h.handoverDone && !h.returnDone).map((h) => {
-    const job = jobById[h.jobId];
-    return { h, job, machine: machineById[h.machineId], out: String(h.handoverDate || "").slice(0, 10) || (job ? jobFrom(job) : "") };
-  }).filter((x) => isRealISODate(x.out)), [handoverProtocols, jobById, machineById]);
+  const running = useMemo(() => erpMonthlyRunning(handoverProtocols, Object.values(jobById)).map((x) => ({ ...x, machine: machineById[x.h.machineId] })), [handoverProtocols, jobById, machineById]);
   const monthOpts = useMemo(() => {
     const first = running.reduce((m, x) => (x.out.slice(0, 7) < m ? x.out.slice(0, 7) : m), curMonth);
     const opts = [];
@@ -34533,11 +34647,12 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
     mth: (x) => { const [a, b] = jobMthPair(assignments, x.h.jobId, x.h); return a != null && b != null ? b - a : null; },
     faktura: (x) => x.h.erpOrderNumber, spracovane: (x) => x.h.erpProcessedAt,
   }), [rows, ls.sort, assignments]);
+  const tabN = erpPozCounts(handoverProtocols, jobs, todayISO().slice(0, 7)); // to isté číslo ako v menu (nespracované, Na fakturáciu za tento mesiac)
   const head = (<>
     <h1 className="page-h1" style={{ marginBottom: 14 }}>ERP podklady</h1>
     <div className="seg" role="group" aria-label="Druh podkladu" style={{ marginBottom: 12 }}>
       {[["vratene", "Ukončené prenájmy"], ["mesacne", "Mesačná fakturácia"]].map(([id, label]) => (
-        <button key={id} type="button" className={tab === id ? "on" : ""} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}</button>
+        <button key={id} type="button" className={tab === id ? "on" : ""} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}{tabN[id] > 0 && <span className="seg-n">{tabN[id]}</span>}</button>
       ))}
     </div>
   </>);
@@ -35370,7 +35485,7 @@ function TechniciansOverview({ technicians, assignments, machines, damages, week
     );
   }
 
-  let visibleTechnicians = technicians.filter((t) => !t.archived);
+  let visibleTechnicians = technicians.filter((t) => !t.archived).sort(byPlanDepo);
   if (technicianFilter) visibleTechnicians = visibleTechnicians.filter((t) => t.id === technicianFilter);
   if (depoFilter) visibleTechnicians = visibleTechnicians.filter((t) => (t.depo || "").toLowerCase() === depoFilter.toLowerCase());
 
@@ -35519,7 +35634,7 @@ function TechnicianPlanner({ hasServiceProtocol, onAssignDamage, extraFilters, t
     { id: "sluzba", label: "Služba na telefóne", color: "#6b7280", weekly: true },
   ];
   const depoOptions = DEPO_OPTIONS;
-  let visibleTechnicians = showArchived ? technicians : technicians.filter((t) => !t.archived);
+  let visibleTechnicians = (showArchived ? [...technicians] : technicians.filter((t) => !t.archived)).sort(byPlanDepo);
   if (technicianFilter) {
     visibleTechnicians = visibleTechnicians.filter((t) => t.id === technicianFilter);
   }
@@ -35844,9 +35959,17 @@ function TechnicianPlanner({ hasServiceProtocol, onAssignDamage, extraFilters, t
               })}
             </div>
 
-            {visibleTechnicians.map((t) => (
+            {visibleTechnicians.map((t, i) => (
+              <React.Fragment key={t.id}>
+              {(i === 0 || planDepoGroup(t) !== planDepoGroup(visibleTechnicians[i - 1])) && (
+                // Oddeľovač depa — štýl ako oddeľovač kategórie v Gantte požičovne (CalendarGrid).
+                <div className="plan-depo-divider" style={{ height: 24, marginBottom: 3, background: "var(--accent-soft, rgba(227,6,19,.10))", borderRadius: 4, borderBottom: "1px solid var(--border)", boxSizing: "border-box" }}>
+                  <div style={{ position: "sticky", left: 0, width: "fit-content", height: "100%", display: "flex", alignItems: "center", padding: "0 10px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".06em", color: "var(--accent-dark)", borderLeft: "3px solid var(--accent)", whiteSpace: "nowrap", willChange: "transform" }}>
+                    {planDepoGroup(t)}
+                  </div>
+                </div>
+              )}
               <div
-                key={t.id}
                 style={{
                   display: "grid",
                   gridTemplateColumns: `var(--gantt-name-col) repeat(${allDays.length}, var(--gantt-plan-day-col))`,
@@ -35947,14 +36070,14 @@ function TechnicianPlanner({ hasServiceProtocol, onAssignDamage, extraFilters, t
                         // 3+ kontrol stroja v jednej bunke → jeden štítok „🔍 počet“ (klik = zoznam), nech sa riadok neroztiahne.
                         (() => {
                           const checks = dayAssignments.filter((a) => a.kind === "kontrolaStroja");
-                          if (quickMode || checks.length < 3) return dayAssignments;
+                          if (checks.length < 3) return dayAssignments; // aj počas rýchlej udalosti ostane zbalené (fix11) — klik na štítok je vtedy klik na bunku
                           return [...dayAssignments.filter((a) => a.kind !== "kontrolaStroja"), { id: "checks-" + t.id + iso, __checks: checks }];
                         })().map((a) => {
                           if (a.__checks) {
                             const done = a.__checks.filter((x) => x.resolved || x.skipped).length;
                             const late = a.__checks.some((x) => !x.resolved && !x.skipped && x.date < today);
                             return (
-                              <div key={a.id} className="gantt-cell" onClick={() => setChecksDay({ technician: t, date: iso, ids: a.__checks.map((x) => x.id) })}
+                              <div key={a.id} className="gantt-cell" onClick={quickMode ? handleClick : () => setChecksDay({ technician: t, date: iso, ids: a.__checks.map((x) => x.id) })}
                                 title={`Kontroly stroja (${done}/${a.__checks.length} hotové): ${a.__checks.map((x) => machineById[x.machineId]?.code || "—").join(", ")}`}
                                 style={{ height: 22, borderRadius: 4, background: "#6d28d9", color: "#fff", fontSize: 9, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", cursor: "pointer", padding: "0 4px",
                                   opacity: done === a.__checks.length ? 0.9 : 1, outline: late ? "2px solid var(--danger)" : undefined }}>
@@ -36053,6 +36176,7 @@ function TechnicianPlanner({ hasServiceProtocol, onAssignDamage, extraFilters, t
                   );
                 })}
               </div>
+              </React.Fragment>
             ))}
           </div>
         </div>
@@ -39346,6 +39470,7 @@ function todayOfficeModel({ user, myEmployee, today, tomorrow, jobs, reservation
     const portal = (portalRequests || []).filter((r) => r.type !== "problem" && r.status === "pending" && jobById[r.jobId] && !jobById[r.jobId].notRealized && isMyJob(jobById[r.jobId])).sort(byKeys("createdAt"));
     const ending = mine.filter((j) => j.status !== "completed" && !j.notRealized && j.endDate && j.endDate <= nextWd).sort(byKeys("endDate", "createdAt")); // aj dávno po konci — zabudnuté neukončené
     const resv = (reservations || []).filter((r) => r.status === "pending" && isMyJob({ fromDepo: machineById[r.machineId]?.depo || r.depo })).sort(byKeys("expectedStart", "createdAt"));
+    const resvLive = resv.filter((r) => resPendingLive(r, today)); // uplynuté ostanú ako riadok (dajú sa zamietnuť), do dlaždice sa nerátajú
     const todayT = transports.filter((t) => t.date === today).sort(byKeys("type", (t) => t.j.createdAt));
     const lateT = transports.filter((t) => t.driverId && t.date < today && t.date >= addDaysISO(today, -14)) /* ako Prepravy (14 dní) */.sort(byKeys("date", "type", (t) => t.j.createdAt)); // so šoférom, ale bez protokolu
     const issues = mine.filter((j) => j.transportIssueNote && !hpByJob[j.id]?.returnDone).sort(byKeys((j) => j.departureDate || j.startDate, "createdAt")); // po protokole o vrátení už nie (rozhodnutie 23. 10.)
@@ -39356,7 +39481,7 @@ function todayOfficeModel({ user, myEmployee, today, tomorrow, jobs, reservation
       { n: mismatch.length, label: "Nesúlad depa pri zvoze", tone: "red", onClick: () => scrollToRow(mismatch[0]?.id) },
       { n: portal.length, label: "Žiadosti z portálu", tone: "warn", onClick: () => scrollToRow(portal[0]?.id) },
       { n: ending.length, label: "Končia / po konci", tone: ending.some((j) => j.endDate < today) ? "warn" : "info", onClick: () => onGo({ module: "poziciovna", view: "jobs" }) },
-      { n: resv.length, label: "Rezervácie na schválenie", tone: "info", onClick: () => scrollToRow(resv[0]?.id) },
+      { n: resvLive.length, label: "Rezervácie na schválenie", tone: "info", onClick: () => scrollToRow(resvLive[0]?.id) }, // uplynuté nie — ako číslo pri Zákazkách v menu
       { n: todayT.length, label: "Prepravy dnes", tone: "ok", always: true, onClick: () => onGo({ module: "poziciovna", view: "prepravy" }) },
     );
     issues.forEach((j) => rows.push({ key: j.id + "-issue", tag: "PROBLÉM S PREPRAVOU", tone: "red", alert: true,
@@ -39377,7 +39502,7 @@ function todayOfficeModel({ user, myEmployee, today, tomorrow, jobs, reservation
         ? <> · zvoz: {driverById[j.returnDriverId]?.name || "—"} · {nbDates(fmtDate(j.pickupDate || j.endDate))}</> /* stav zvozu ako pri obchodníkovom „KONČÍ“ (návrh k34) */
         : <> · <span style={{ color: "var(--danger-text)", fontWeight: 600 }}>zvoz bez šoféra</span></>)}</>,
       actions: [can(user, "job_complete") && { label: "Ukončiť zákazku", onClick: () => onCompleteJob(j) }, { label: "Otvoriť", onClick: () => onOpenJob(j) }] }));
-    resv.forEach((r) => rows.push({ key: r.id, tag: r.requestedAsJob ? "ŽIADOSŤ O ZÁKAZKU" : "REZERVÁCIA", tone: "info", title: `${r.customer || "—"} · ${isModelPiece(r) ? r.model : mcode(r.machineId)} od ${fmtDate(r.expectedStart)}`, sub: r.createdBy ? `zadal ${r.createdBy}` : "", actions: [{ label: "Otvoriť", onClick: () => onOpenReservation(r) }] }));
+    resv.forEach((r) => rows.push({ key: r.id, tag: r.requestedAsJob ? "ŽIADOSŤ O ZÁKAZKU" : "REZERVÁCIA", tone: "info", title: `${r.customer || "—"} · ${isModelPiece(r) ? r.model : mcode(r.machineId)} od ${fmtDate(r.expectedStart)}`, sub: !resPendingLive(r, today) ? <><span style={{ color: "var(--danger-text)", fontWeight: 600 }}>uplynulá</span>{r.createdBy ? ` · zadal ${r.createdBy}` : ""}</> : r.createdBy ? `zadal ${r.createdBy}` : "", actions: [{ label: "Otvoriť", onClick: () => onOpenReservation(r) }] }));
     // Revízia/ÚS stroja vyprší ešte počas prenájmu (rovnaké pravidlo ako upozornenie a „Teraz treba“, step97).
     const isoD = isRealISODate;
     const revExp = [];
@@ -39428,9 +39553,9 @@ function todayOfficeModel({ user, myEmployee, today, tomorrow, jobs, reservation
     const openTaskIds = (pred) => new Set((assignments || []).filter((a) => !a.kind && a.damageId && pred(a.date || "") && !hasServiceProtocol(a)).map((a) => a.damageId));
     const lateOpenIds = openTaskIds((dt) => dt && dt < today);
     // Hotový protokol technika (aj dnešný) a žiadna ďalšia otvorená úloha — tiket nečaká na termín, ale na uzavretie (1.1.0, R-02 servis).
-    const pendingTermIds = openTaskIds((dt) => dt >= today);
     // Hotová práca čaká na uzavretie aj bez technika na tikete (napr. technik medzitým odišiel z firmy) — nie je „nepridelená“ (kolo 1.1.0c RS-01).
-    const closeReady = (d) => open(d) && d.stav !== "caka_diely" && doneProtocolOf(protocolLogs, d) && !pendingTermIds.has(d.id);
+    const closeReady = ticketCloseReady(assignments, protocolLogs, today, hasServiceProtocol); // ten istý výpočet ráta číslo v menu
+    
     // Externá zákazka bez depa sa ráta pri každom depe — rovnako ako v Pláne servisu (nestratí sa).
     const unassigned = (damages || []).filter((d) => (inDepo(dDepo(d)) || (d.type === "externa" && !d.assignedDepo)) && open(d) && !d.technicianId && !(d.technicianIds || []).length && !closeReady(d)).sort(byKeys("dateReported", "createdAt"));
     const noTerm = (damages || []).filter((d) => (inDepo(dDepo(d)) || (d.type === "externa" && !d.assignedDepo)) && open(d) && d.stav !== "caka_diely" && (d.technicianId || (d.technicianIds || []).length)
@@ -42292,10 +42417,10 @@ function GlobalStyle() {
       }
       .dnes-hero { --hero-photo: 45%; position: relative; isolation: isolate; overflow: hidden; border-radius: 14px; padding: 14px 14px 12px; background: var(--panel); border: 1px solid var(--border); }
       .dnes-hero::before, .dnes-hero::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; left: var(--hero-photo); pointer-events: none; }
-      .dnes-hero::before { z-index: -2; background: center 35% / cover no-repeat; opacity: 0; transition: opacity .4s var(--ease-out); }
+      .dnes-hero::before { z-index: -2; background: center 22% / cover no-repeat; opacity: 0; transition: opacity .4s var(--ease-out); }
       html[data-bg] .dnes-hero::before { background-image: url(./bg/flotila-pruh.webp); opacity: 1; }
-      .dnes-hero::after { z-index: -1; background: linear-gradient(90deg, var(--panel), rgba(255,255,255,0) 55%); }
-      body.dark .dnes-hero::after { background: linear-gradient(90deg, var(--panel), rgba(10,24,46,.45) 50%, rgba(10,24,46,.25)); }
+      .dnes-hero::after { z-index: -1; background: linear-gradient(90deg, var(--panel), rgba(255,255,255,0) 25%); }
+      body.dark .dnes-hero::after { background: linear-gradient(90deg, var(--panel), rgba(10,24,46,.25) 18%, rgba(10,24,46,0) 40%); }
       .dnes-hero .dnes-sub { max-width: calc(var(--hero-photo) - 14px); } /* text nikdy cez fotku (kontrast ≥ 4,5 : 1) */
       .dnes-hero .btn { background: var(--panel); }
       @media (max-width: 720px) { /* telefón: fotka len vedľa nadpisu, podnadpis pod ňou na celú šírku — v jednom riadku ako v 880 (DZ-03) */
