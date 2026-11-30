@@ -47,7 +47,7 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
-    { roles: null, text: "Čísla v menu: pri Zákazkách rezervácie na schválenie, pri ERP podkladoch aj prenájmy na mesačnú fakturáciu, pri Servisných tiketoch aj externé a „Na uzavretie“ (rozpis nad záložkami), pri Pláne servisu depá bez checkera a práca neprítomného technika, pri Zamestnancoch účty čakajúce na rolu — každý vidí len to, čo môže vybaviť." },
+    { roles: null, text: "Čísla v menu: pri Zákazkách rezervácie na schválenie, pri ERP podkladoch ukončené prenájmy na spracovanie, pri Servisných tiketoch aj externé a „Na uzavretie“ (rozpis nad záložkami), pri Pláne servisu depá bez checkera a práca neprítomného technika, pri Zamestnancoch účty čakajúce na rolu — každý vidí len to, čo môže vybaviť." },
     { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik", "admin"], text: "Plán servisu: technici zoradení podľa depa Zvolen, Bratislava, Nitra, Žilina, Prešov s oddeľovačom depa; rýchla udalosť (Dovolenka, PN…) už nerozbalí zbalené kontroly." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár požičovne sa otvára výrazne rýchlejšie, vzhľad sa nemení." },
     { roles: null, text: "Nový vzhľad: plynulé prechody medzi obrazovkami, označenie v menu, filtroch a prepínačoch sa presúva, panel Viac na mobile sa dá stiahnuť prstom. Na prihlásení a na Dnes je fotka flotily mateco Slovakia. Ak máte v zariadení obmedzený pohyb, platforma sa len jemne prelína." },
@@ -14142,7 +14142,7 @@ function DispatcherApp() {
     const podklady = billing
       ? assignments.filter((a) => checkHoursForErp(a) && !a.erpProcessed).length + erpServiceProtocols(protocolLogs, allDamages).filter((x) => !x.erpProcessed).length : 0;
     // ERP podklady požičovne: vrátené nespracované + „Na fakturáciu“ za aktuálny mesiac v Mesačnej fakturácii (obe čísla aj v záložkách).
-    const erpPozicovna = isAdminUser(effectiveUser) || r === "fakturant_pozicovna" ? erpPozCounts(handoverProtocols, jobs, today.slice(0, 7)).total : 0;
+    const erpPozicovna = isAdminUser(effectiveUser) || r === "fakturant_pozicovna" ? erpPozCounts(handoverProtocols, jobs, today.slice(0, 7)).vratene : 0; // len ukončené prenájmy (Rado 30. 11.)
     // Servisné tikety: nepridelené požičovne/externé, príprava na predaj, na uzavretie (rozpis aj nad záložkami tiketov).
     const tikety = ticketNavCounts(effectiveUser, allDamages, saleTickets, () => ticketCloseReady(assignments, protocolLogs, today, hasServiceProtocol), machineById);
     const rezervacie = can(effectiveUser, "reservation_convert") ? reservations.filter((x) => resPendingLive(x, today)).length : 0; // všetky depá — ako Zákazky
@@ -30141,7 +30141,7 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
   // prepočítať výrez nanovo, nielen pri samotnom scrolle.
   useLayoutEffect(() => {
     handleCalendarScroll();
-  }, [handleCalendarScroll, layoutItems.totalHeight, gridColumnsTemplate]);
+  }, [handleCalendarScroll, layoutItems.totalHeight, gridColumnsTemplate, availH]); // availH: zväčšenie okna len na výšku / otočenie telefónu (KD-01)
 
   const visibleRowRange = useMemo(() => {
     const items = layoutItems.items;
@@ -34652,7 +34652,7 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
     <h1 className="page-h1" style={{ marginBottom: 14 }}>ERP podklady</h1>
     <div className="seg" role="group" aria-label="Druh podkladu" style={{ marginBottom: 12 }}>
       {[["vratene", "Ukončené prenájmy"], ["mesacne", "Mesačná fakturácia"]].map(([id, label]) => (
-        <button key={id} type="button" className={tab === id ? "on" : ""} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}{tabN[id] > 0 && <span className="seg-n">{tabN[id]}</span>}</button>
+        <button key={id} type="button" className={tab === id ? "on" : ""} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}{id === "vratene" && tabN[id] > 0 && <span className="seg-n">{tabN[id]}</span>}</button>
       ))}
     </div>
   </>);
