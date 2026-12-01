@@ -67,8 +67,11 @@ self.addEventListener("push", (event) => {
   // Podrobný diagnostický výpis — nech vidíme presne, čo service worker
   // skutočne dostal pri OZAJSTNEJ (nie testovacej z DevTools) push správe.
   console.log("[sw] push event prijatý, event.data existuje:", !!event.data);
+  // Každý push MUSÍ zobraziť upozornenie — iPhone (aj Chrome) inak berie push ako „tichý“
+  // a po niekoľkých takých zariadeniu odber/povolenie zruší (Rado 1. 12.: povolenie sa samo vypína).
   if (!event.data) {
     console.log("[sw] event.data je prázdne — správa prišla bez obsahu.");
+    event.waitUntil(self.registration.showNotification("mateco", { body: "Nové upozornenie v platforme.", icon: `${self.registration.scope}icon-192.png`, badge: `${self.registration.scope}icon-192.png`, data: { link: null, notificationId: null } }));
     return;
   }
   let payload;
@@ -101,6 +104,7 @@ self.addEventListener("push", (event) => {
       })
       .catch((e) => {
         console.error("[sw] showNotification zlyhalo", e);
+        return self.registration.showNotification(title, options); // náhradné — bez zlučovania podľa tagu, ale nikdy nie „tichý“ push
       })
   );
 });

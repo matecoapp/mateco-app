@@ -47,6 +47,11 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
+    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Servisný protokol: ak pri „externom stroji“ zapíšete sériové číslo stroja z našej flotily, platforma protokol priradí k tomuto stroju (pôjde do ERP podkladov), nie medzi externé." },
+    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Externé zákazky: „Ostatné externé protokoly“ (vypísané bez zákazky) sú navrchu zoznamu, kým je medzi nimi nevyfakturovaný. Keď ostane len história, sekcia je zase dole." },
+    { roles: null, text: "Upozornenia do telefónu a počítača: každá správa sa zobrazí (iPhone inak po čase upozornenia sám vypol) a keď prehliadač odber zahodí, platforma ho pri otvorení obnoví." },
+    { roles: null, text: "iPhone a iPad: „Tlačiť / uložiť ako PDF“ v náhľade protokolu pripraví PDF a ponúkne Zdieľať (Tlačiť, Uložiť do Súborov, Mail). Text v náhľade protokolu sa na iPhone už nezväčšuje." },
+    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "veduci_technik_ba", "technik"], text: "Náhradné diely: objednané od najnovšieho. Pri „Všetko“, vlastnom rozsahu a hľadaní sa ukáže prvých 200 riadkov, ďalšie tlačidlom „Zobraziť ďalších“ — tabuľka sa otvorí hneď aj pri 10 000 dieloch." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Zákazka má nové pole „Rezervácia/Protokol č.“ (číslo z ERP) — v okne Nová zákazka / Upraviť zákazku a na karte zákazky. Protokol o odovzdaní, ktorý ešte číslo nemá, ho prevezme aj keď ho vypĺňa šofér v telefóne (aj bez signálu); vlastné číslo protokolu sa neprepíše. Import zákaziek má rovnomenný stĺpec, opakovaný import číslo doplní." },
     { roles: null, text: "Čísla v menu: pri Zákazkách rezervácie na schválenie, pri ERP podkladoch ukončené prenájmy na spracovanie, pri Servisných tiketoch aj externé a „Na uzavretie“ (rozpis nad záložkami), pri Pláne servisu depá bez checkera a práca neprítomného technika, pri Zamestnancoch účty čakajúce na rolu — každý vidí len to, čo môže vybaviť." },
     { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik", "admin"], text: "Plán servisu: technici zoradení podľa depa Zvolen, Bratislava, Nitra, Žilina, Prešov s oddeľovačom depa; rýchla udalosť (Dovolenka, PN…) už nerozbalí zbalené kontroly." },
@@ -7991,9 +7996,16 @@ function DispatcherApp() {
     navigator.serviceWorker.ready
       .then((reg) => reg.pushManager.getSubscription())
       .then(async (sub) => {
+        // Povolenie ostalo, ale prehliadač odber zahodil (vypršal, zmena siete/kľúča, server ho po chybe zmazal) —
+        // obnoviť potichu, nech človek nemusí upozornenia zapínať znova (Rado 1. 12.). Kde to prehliadač bez ťuknutia nedovolí, ostane vypnuté ako doteraz.
+        if (!sub && Notification.permission === "granted" && localStorage.getItem("mateco_push_on") === currentUser.id) {
+          const reg = await navigator.serviceWorker.ready;
+          sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) }).catch(() => null);
+        }
         if (!sub) return setPushEnabled(false);
+        const on = () => { try { localStorage.setItem("mateco_push_on", currentUser.id); } catch { /* súkromné okno */ } setPushEnabled(true); };
         const { data } = await supabase.from("push_subscriptions").select("endpoint").eq("endpoint", sub.endpoint).maybeSingle();
-        if (data) return setPushEnabled(true);
+        if (data) return on();
         // Odber zariadenia patrí inému (predchodca sa neodhlásil) a povolenie je udelené —
         // prevezme ho prihlásený, inak by sem chodili cudzie upozornenia.
         if (Notification.permission === "granted") {
@@ -8001,7 +8013,7 @@ function DispatcherApp() {
           const r = await supabase.rpc("claim_push_subscription", { p_endpoint: json.endpoint, p_p256dh: json.keys?.p256dh, p_auth: json.keys?.auth, p_user_agent: navigator.userAgent });
           // Účet bez prístupu odber neprevezme — zariadenie sa odhlási, nech sem nechodia cudzie upozornenia.
           if (!r.error && r.data === false) sub.unsubscribe().catch(() => {});
-          return setPushEnabled(!r.error && r.data !== false);
+          return !r.error && r.data !== false ? on() : setPushEnabled(false);
         }
         setPushEnabled(false);
       })
@@ -8058,6 +8070,7 @@ function DispatcherApp() {
         ({ error } = await save(sub));
       }
       if (error) throw error;
+      try { localStorage.setItem("mateco_push_on", currentUser.id); } catch { /* súkromné okno */ }
       setPushEnabled(true);
     } catch (e) {
       console.error("Zapnutie push notifikácií zlyhalo", e);
@@ -8072,6 +8085,7 @@ function DispatcherApp() {
       if (!("serviceWorker" in navigator)) return;
       const reg = await navigator.serviceWorker.getRegistration();
       const sub = await reg?.pushManager.getSubscription();
+      try { localStorage.removeItem("mateco_push_on"); } catch { /* súkromné okno */ }
       if (sub) {
         await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
         await sub.unsubscribe();
@@ -10491,6 +10505,15 @@ function DispatcherApp() {
       try { await idbPut("outbox", `protocol:${queueId}`, { kind: "protocolSubmission", queueId, data: { ...data, _queueId: queueId } }); refreshOutboxCount(); } catch (e) { console.error("[protokol] zápis do fronty zlyhal", e); }
     }
     try {
+      // Technik omylom vybral „externý stroj“, ale sériové číslo je jedného nášho stroja — protokol patrí k nemu (do ERP podkladov), nie medzi externé (Rado 1. 12.).
+      if (!data.machineId && !data.damageId && data.machineSerial) {
+        const sk = String(data.machineSerial).replace(/\s+/g, "").toUpperCase();
+        const hits = Object.values(machineById).filter((m) => String(m.code || "").replace(/\s+/g, "").toUpperCase() === sk);
+        if (hits.length === 1) {
+          data = { ...data, machineId: hits[0].id };
+          showNotice(`Stroj ${hits[0].code} je v našej flotile — protokol je priradený k nemu, nie medzi externé.`);
+        }
+      }
       const machine = data.machineId ? machineById[data.machineId] : null;
       // Bez fotky (offline a chýbajúca/zlyhaná html2canvas knižnica na "odfotenie")
       // sa protokol aj tak uloží — samotný záznam je dôležitejší než jeho snímka.
@@ -19869,7 +19892,8 @@ function PhotoLightboxModal({ src: src0, list, onClose }) {
 
 // Ovládacia lišta tlačového náhľadu (v1.0.794): „✕ Zavrieť“ a názov ležia nad ľavou časťou
 // panela s akciami dokumentu (ten sa sem len preštýluje) — samotný dokument sa nemení.
-const PRINT_BAR_CSS = `.toolbar{display:flex!important;justify-content:flex-end!important;align-items:center;text-align:right!important;gap:8px!important;flex-wrap:wrap;margin:0 0 10px!important;padding:10px 16px 10px min(46vw,520px)!important;min-height:64px;background:#fff!important;border-bottom:1px solid #E2E2E2;box-shadow:none!important}
+const PRINT_BAR_CSS = `html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.toolbar{display:flex!important;justify-content:flex-end!important;align-items:center;text-align:right!important;gap:8px!important;flex-wrap:wrap;margin:0 0 10px!important;padding:10px 16px 10px min(46vw,520px)!important;min-height:64px;background:#fff!important;border-bottom:1px solid #E2E2E2;box-shadow:none!important}
 .toolbar .btn{min-height:44px;font-size:14px;border-radius:8px;padding:0 14px}
 .toolbar .btn-ghost{border-color:#CFCFCF;color:#1A1A1A}
 @media (max-width:720px){.toolbar{padding:8px 10px 8px 52vw!important;min-height:60px}}
@@ -19896,7 +19920,56 @@ function skDateInPreview(doc) {
   sync();
   new MutationObserver(sync).observe(doc.body, { attributes: true, attributeFilter: ["class"] }); // koniec/zrušenie úpravy
 }
+// iPhone/iPad: tlač z platformy pridanej na plochu Safari nepodporuje — „Tlačiť / uložiť ako PDF“ tam vytvorí PDF
+// (strany .page ako obrázok) a ponúkne ho cez Zdieľať (Tlačiť, Uložiť do Súborov, Mail). Rado 1. 12.
+function jpegsToPdf(imgs) {
+  const enc = new TextEncoder(), parts = [], offs = [];
+  let len = 0;
+  const put = (x) => { const b = typeof x === "string" ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const obj = (n, body, stream) => { offs[n] = len; put(`${n} 0 obj\n${body}\n`); if (stream) { put("stream\n"); put(stream); put("\nendstream\n"); } put("endobj\n"); };
+  const W = 595.28, H = 841.89; // A4 v bodoch
+  put("%PDF-1.4\n");
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2, `<< /Type /Pages /Count ${imgs.length} /Kids [${imgs.map((_, i) => `${3 + i * 3} 0 R`).join(" ")}] >>`);
+  imgs.forEach((im, i) => {
+    const n = 3 + i * 3, h = Math.min(H, (W * im.h) / im.w);
+    const cs = enc.encode(`q ${W} 0 0 ${h.toFixed(2)} 0 ${(H - h).toFixed(2)} cm /Im0 Do Q`);
+    obj(n, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${n + 2} 0 R >> >> /Contents ${n + 1} 0 R >>`);
+    obj(n + 1, `<< /Length ${cs.length} >>`, cs);
+    obj(n + 2, `<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.data.length} >>`, im.data);
+  });
+  const xref = len, size = 3 + imgs.length * 3;
+  put(`xref\n0 ${size}\n0000000000 65535 f \n${offs.slice(1).map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}`);
+  put(`trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type: "application/pdf" });
+}
+let _h2c = null;
+const loadHtml2canvas = () => (_h2c ||= new Promise((res, rej) => {
+  if (window.html2canvas) return res(window.html2canvas);
+  const sc = document.createElement("script");
+  sc.src = "./html2canvas.min.js";
+  sc.onload = () => res(window.html2canvas);
+  sc.onerror = () => { _h2c = null; rej(new Error("html2canvas sa nenačítal")); };
+  document.head.appendChild(sc);
+}));
+async function protocolPdf(doc) {
+  const h2c = await loadHtml2canvas();
+  const imgs = [];
+  for (const el of doc.querySelectorAll(".page")) {
+    const z = el.style.zoom;
+    el.style.zoom = ""; // FIT_PAGE_JS stranu na mobile zmenšuje — do PDF plná A4
+    try {
+      const c = await h2c(el, { scale: 2, backgroundColor: "#ffffff", logging: false });
+      const b64 = c.toDataURL("image/jpeg", 0.9).split(",")[1];
+      imgs.push({ w: c.width, h: c.height, data: Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)) });
+    } finally { el.style.zoom = z; }
+  }
+  if (!imgs.length) throw new Error("protokol nemá stranu");
+  return jpegsToPdf(imgs);
+}
 function PrintProtocolModal({ html, onClose }) {
+  const [pdf, setPdf] = useState(null); // null | "busy" | File — iPhone/iPad
+
   const rootRef = useRef(null);
   const askingRef = useRef(false);
   // Rozpísaná úprava v náhľade (body.editing) — Späť, ✕ aj Esc sa najprv opýtajú, zmeny sa nezahodia potichu (kolo 1.1.0c TC-04).
@@ -19943,11 +20016,39 @@ function PrintProtocolModal({ html, onClose }) {
         <iframe
           title="Servisný protokol"
           srcDoc={doc}
-          onLoad={(e) => { e.currentTarget.contentWindow?.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeRef.current(); }); skDateInPreview(e.currentTarget.contentDocument); }}
+          onLoad={(e) => {
+            const w = e.currentTarget.contentWindow;
+            w?.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeRef.current(); });
+            skDateInPreview(e.currentTarget.contentDocument);
+            if (w && isIOSDevice()) w.print = () => {
+              if (w.document.body.classList.contains("editing")) { showNotice("Najprv uložte alebo zrušte úpravu protokolu."); return; }
+              setPdf("busy");
+              protocolPdf(w.document)
+                .then((b) => setPdf(new File([b], `${title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "protokol"}.pdf`, { type: "application/pdf" })))
+                .catch((err) => { console.error("[protokol] PDF", err); setPdf(null); showNotice("PDF sa nepodarilo vytvoriť. Skúste to znova alebo protokol otvorte na počítači."); });
+            };
+          }}
           sandbox="allow-scripts allow-forms allow-modals allow-downloads allow-same-origin allow-popups"
           style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: "none" }}
         />
       </div>
+      {pdf && (
+        <div className="protocol-pdf-bar" role="status" style={{ position: "absolute", left: 12, right: 12, bottom: "calc(12px + env(safe-area-inset-bottom))", zIndex: 3, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "12px 14px", background: "var(--panel, #fff)", border: "1px solid var(--border, #E2E2E2)", borderRadius: 12, boxShadow: "0 4px 18px rgba(0,0,0,.18)" }}>
+          {pdf === "busy" ? <span>Pripravujem PDF…</span> : (
+            <>
+              <span style={{ flex: "1 1 160px" }}>PDF je pripravené.</span>
+              <button className="btn btn-accent" style={{ minHeight: 44 }} onClick={async () => {
+                // Zdieľať musí ísť z ťuknutia — preto druhé tlačidlo (príprava PDF trvá niekoľko sekúnd).
+                try {
+                  if (navigator.canShare?.({ files: [pdf] })) await navigator.share({ files: [pdf], title });
+                  else { const a = document.createElement("a"); a.href = URL.createObjectURL(pdf); a.download = pdf.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+                } catch (err) { if (err?.name !== "AbortError") showNotice("PDF sa nepodarilo otvoriť."); }
+              }}>Zdieľať / tlačiť PDF</button>
+              <button className="btn btn-outline" style={{ minHeight: 44 }} onClick={() => setPdf(null)}>Zavrieť</button>
+            </>
+          )}
+        </div>
+      )}
       <div className="print-bar-x">
         <button ref={xRef} className="btn btn-outline" title="Zavrieť protokol" onClick={() => closeRef.current()}>✕<span className="print-bar-long"> Zavrieť</span></button>
         <span className="print-bar-title">{title}</span>
@@ -32359,77 +32460,10 @@ function ExternalServiceView({ damages, protocolLogs, technicians, user, onAdd, 
     });
   }
 
-  return (
-    <div>
-      <div className="tbar">
-        <SearchInput placeholder="Hľadať stroj, zákazníka, popis…" value={search} onChange={setSearch} style={{ minWidth: 300 }} />
-        <div className="depo-seg-wrap" title="Filter podľa depa, ktoré má zákazku na starosti (odkiaľ pôjde technik)."><DepoSeg value={depoFilter} onChange={setDepoFilter} options={depoOptions} /></div>
-        <SortSelect ls={ls} cols={[["datum", "Dátum nahlásenia"], ["zakaznik", "Zákazník"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />
-        <div style={{ flex: 1 }} />
-        {onOpenSummary && (
-          <button className="btn btn-outline" onClick={onOpenSummary}>
-            <NavIcon id="protokol" size={16} /> Zhrnutie
-          </button>
-        )}
-        <KebabMenu label="⋯" name="Ďalšie akcie" btnClass="btn btn-outline" btnStyle={{ minWidth: 40, minHeight: 40, padding: "0 10px", fontSize: 18, lineHeight: 1, borderColor: "var(--field-line)" }} actions={[
-          onImport && can(user, "external_import_csv") && { label: "Import CSV", onClick: onImport },
-          can(user, "external_clear_all") && { label: "Vymazať všetky externé zákazky", danger: true, onClick: onClearAll },
-        ]} />
-      </div>
-      {/* v1.0.806: čipy so ✓ ako v Poškodeniach (Na fakturáciu / Vyfakturované ostávajú samostatné pohľady). */}
-      <div className="fchips chip-scroll" role="group" aria-label="Stav" style={{ marginBottom: 14 }}>
-        {filterButtons.map((f) => {
-          const isActive = f.bucket ? bucketView === f.id : !bucketView && activeFilters.has(f.id);
-          return (
-            <button key={f.id} type="button" className={`fchip${isActive ? " on" : ""}`} aria-pressed={isActive} onClick={() => toggleFilter(f.id)}>
-              {isActive && "✓ "}{f.label}
-              {!!f.badge && <span className="tnum" style={{ marginLeft: 6, fontWeight: 700 }}>{f.badge}</span>}
-            </button>
-          );
-        })}
-      </div>
-      {canBulkAssign && sorted.some((d) => selectedIds.has(d.id)) && (
-        <div className="bulk-bar" style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, padding: "8px 12px", background: "linear-gradient(var(--accent-light), var(--accent-light)), var(--panel)", border: "1px solid var(--accent)", borderRadius: 6, position: "sticky", top: "calc(var(--header-h, 62px) + 8px)", zIndex: 5 }}>
-          <span style={{ fontSize: 12.5, fontWeight: 600 }}>Vybraných: {sorted.filter((d) => selectedIds.has(d.id) && !d.resolved).length}</span>
-          <button className="btn btn-accent" style={{ fontSize: 12 }} onClick={() => setShowBulkAssign(true)}>
-            Prideliť vybrané →
-          </button>
-          <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => setSelectedIds(new Set())}>
-            Zrušiť výber
-          </button>
-        </div>
-      )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {sorted.length === 0 && (
-          <div className="panel" style={{ padding: 30, textAlign: "center", color: "var(--text-dim)" }}>
-            {!bucketView && activeFilters.size === 0
-              ? "Vyberte aspoň jeden filter."
-              : "Žiadne externé servisné zákazky v tomto filtri. Nahláste novú tlačidlom vyššie."}
-          </div>
-        )}
-        {sorted.map((d) => (
-          <ServiceEventCard key={d.id} d={d} technicianById={technicianById} user={user} onAssign={onAssign} onDelete={onDelete} onOpenDetail={onOpenDetail} onComplete={onComplete} onProtocol={onProtocol} onMarkInvoiced={onMarkInvoiced ? setInvoiceTarget : null} onUnmarkInvoiced={onUnmarkInvoiced ? (id) => setUnmarkAsk({ id, fn: onUnmarkInvoiced }) : null} doneProtocol={doneProtocolOf(protocolLogs, d)} locationLabel={locationLabel(d)} highlighted={d.id === highlightDamageId} variant="externa" selectable={canBulkAssign && !d.resolved} selected={selectedIds.has(d.id)} onToggleSelect={toggleSelect} />
-        ))}
-      </div>
-      {showBulkAssign && (
-        <BulkAssignModal
-          damages={sorted.filter((d) => selectedIds.has(d.id))}
-          technicians={technicians}
-          assignments={assignments}
-          user={user}
-          today={today}
-          onClose={() => setShowBulkAssign(false)}
-          onSave={(technicianIds, date) => {
-            // Len to, čo je v zozname práve viditeľné (skryté filtrom/vyhľadávaním sa nepriradí).
-            if (onBulkAssign(sorted.filter((d) => selectedIds.has(d.id) && !d.resolved).map((d) => d.id), technicianIds, date) === false) return; // bez signálu — výber ostáva
-            setSelectedIds(new Set());
-            setShowBulkAssign(false);
-          }}
-        />
-      )}
-
-      {onAssignProtocol && (
-        <div style={{ marginTop: 28 }}>
+  // Nevyfakturované protokoly bez zákazky navrchu — dole sa strácali (Rado 1. 12.); bez nich (len história) ostáva sekcia dole.
+  const unassignedOnTop = unassignedProtocols.some((p) => !p.invoiced);
+  const otherProtocolsBlock = (
+    <div style={unassignedOnTop ? { marginBottom: 28 } : { marginTop: 28 }}>
           <h2 className="today-sec" style={{ marginBottom: 2 }}>Ostatné externé protokoly · {unassignedProtocols.length}</h2>
           <p className="page-intro" style={{ marginBottom: 10 }}>Vypísané bez založenej zákazky</p>
           <div className="tbar" style={{ justifyContent: "space-between" }}>
@@ -32486,7 +32520,78 @@ function ExternalServiceView({ damages, protocolLogs, technicians, user, onAdd, 
             ))}
           </div>
         </div>
+  );
+  return (
+    <div>
+      <div className="tbar">
+        <SearchInput placeholder="Hľadať stroj, zákazníka, popis…" value={search} onChange={setSearch} style={{ minWidth: 300 }} />
+        <div className="depo-seg-wrap" title="Filter podľa depa, ktoré má zákazku na starosti (odkiaľ pôjde technik)."><DepoSeg value={depoFilter} onChange={setDepoFilter} options={depoOptions} /></div>
+        <SortSelect ls={ls} cols={[["datum", "Dátum nahlásenia"], ["zakaznik", "Zákazník"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />
+        <div style={{ flex: 1 }} />
+        {onOpenSummary && (
+          <button className="btn btn-outline" onClick={onOpenSummary}>
+            <NavIcon id="protokol" size={16} /> Zhrnutie
+          </button>
+        )}
+        <KebabMenu label="⋯" name="Ďalšie akcie" btnClass="btn btn-outline" btnStyle={{ minWidth: 40, minHeight: 40, padding: "0 10px", fontSize: 18, lineHeight: 1, borderColor: "var(--field-line)" }} actions={[
+          onImport && can(user, "external_import_csv") && { label: "Import CSV", onClick: onImport },
+          can(user, "external_clear_all") && { label: "Vymazať všetky externé zákazky", danger: true, onClick: onClearAll },
+        ]} />
+      </div>
+      {onAssignProtocol && unassignedOnTop && otherProtocolsBlock}
+      {/* v1.0.806: čipy so ✓ ako v Poškodeniach (Na fakturáciu / Vyfakturované ostávajú samostatné pohľady). */}
+      <div className="fchips chip-scroll" role="group" aria-label="Stav" style={{ marginBottom: 14 }}>
+        {filterButtons.map((f) => {
+          const isActive = f.bucket ? bucketView === f.id : !bucketView && activeFilters.has(f.id);
+          return (
+            <button key={f.id} type="button" className={`fchip${isActive ? " on" : ""}`} aria-pressed={isActive} onClick={() => toggleFilter(f.id)}>
+              {isActive && "✓ "}{f.label}
+              {!!f.badge && <span className="tnum" style={{ marginLeft: 6, fontWeight: 700 }}>{f.badge}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {canBulkAssign && sorted.some((d) => selectedIds.has(d.id)) && (
+        <div className="bulk-bar" style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, padding: "8px 12px", background: "linear-gradient(var(--accent-light), var(--accent-light)), var(--panel)", border: "1px solid var(--accent)", borderRadius: 6, position: "sticky", top: "calc(var(--header-h, 62px) + 8px)", zIndex: 5 }}>
+          <span style={{ fontSize: 12.5, fontWeight: 600 }}>Vybraných: {sorted.filter((d) => selectedIds.has(d.id) && !d.resolved).length}</span>
+          <button className="btn btn-accent" style={{ fontSize: 12 }} onClick={() => setShowBulkAssign(true)}>
+            Prideliť vybrané →
+          </button>
+          <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => setSelectedIds(new Set())}>
+            Zrušiť výber
+          </button>
+        </div>
       )}
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {sorted.length === 0 && (
+          <div className="panel" style={{ padding: 30, textAlign: "center", color: "var(--text-dim)" }}>
+            {!bucketView && activeFilters.size === 0
+              ? "Vyberte aspoň jeden filter."
+              : "Žiadne externé servisné zákazky v tomto filtri. Nahláste novú tlačidlom vyššie."}
+          </div>
+        )}
+        {sorted.map((d) => (
+          <ServiceEventCard key={d.id} d={d} technicianById={technicianById} user={user} onAssign={onAssign} onDelete={onDelete} onOpenDetail={onOpenDetail} onComplete={onComplete} onProtocol={onProtocol} onMarkInvoiced={onMarkInvoiced ? setInvoiceTarget : null} onUnmarkInvoiced={onUnmarkInvoiced ? (id) => setUnmarkAsk({ id, fn: onUnmarkInvoiced }) : null} doneProtocol={doneProtocolOf(protocolLogs, d)} locationLabel={locationLabel(d)} highlighted={d.id === highlightDamageId} variant="externa" selectable={canBulkAssign && !d.resolved} selected={selectedIds.has(d.id)} onToggleSelect={toggleSelect} />
+        ))}
+      </div>
+      {showBulkAssign && (
+        <BulkAssignModal
+          damages={sorted.filter((d) => selectedIds.has(d.id))}
+          technicians={technicians}
+          assignments={assignments}
+          user={user}
+          today={today}
+          onClose={() => setShowBulkAssign(false)}
+          onSave={(technicianIds, date) => {
+            // Len to, čo je v zozname práve viditeľné (skryté filtrom/vyhľadávaním sa nepriradí).
+            if (onBulkAssign(sorted.filter((d) => selectedIds.has(d.id) && !d.resolved).map((d) => d.id), technicianIds, date) === false) return; // bez signálu — výber ostáva
+            setSelectedIds(new Set());
+            setShowBulkAssign(false);
+          }}
+        />
+      )}
+
+      {onAssignProtocol && !unassignedOnTop && otherProtocolsBlock}
 
       {assignPickerFor && (
         <AssignProtocolToExternalModal
@@ -40481,6 +40586,7 @@ function exportSparePartsCSV(rows, filename) {
   URL.revokeObjectURL(url);
 }
 
+const SP_PAGE = 200;
 function SparePartsView({ spareParts, machines, myEmployee, user, today, targetDepo, onTargetDepoConsumed, onAdd, onApprove, onApproveBulk, onReject, onRestore, onUpdate, onDelete, onImport }) {
   const canManage = can(user, "sparepart_manage");
   const myDepo = myEmployee?.depo || "";
@@ -40499,6 +40605,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
   const [uncheckedPendingIds, setUncheckedPendingIds] = useState(() => new Set()); // pri hromadnom schválení — odškrtnuté id sa vynechajú
   const [confirmMessage, setConfirmMessage] = useState(null); // krátky zatvárateľný pás po odoslaní požiadavky
   const [searchQuery, setSearchQuery] = useState(""); // vyhľadávanie histórie naprieč všetkými depami a celým časom
+  const [pageState, setPageState] = useState({ key: "", n: SP_PAGE }); // koľko riadkov ukázať pri „Všetko“ / hľadaní
   const [showImport, setShowImport] = useState(false);
 
   // Prišli sme sem kliknutím na notifikáciu o konkrétnom diele — prepneme
@@ -40528,10 +40635,10 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
 
   const pending = rows.filter((p) => p.stav === SPAREPART_STAV.CAKA_NA_SCHVALENIE).sort(byKeys((p) => p.requestedAt || p.createdAt));
   const zamietnute = rows.filter((p) => p.stav === SPAREPART_STAV.ZAMIETNUTE).sort(byKeys([(p) => p.requestedAt || p.createdAt, -1]));
-  // Objednané hore, zoradené podľa čísla nákupnej objednávky (od najmenšieho).
+  // Objednané hore, od najnovšieho (dátum objednania, potom číslo nákupnej objednávky) — Rado 1. 12.
   const objednane = rows
     .filter((p) => p.stav === SPAREPART_STAV.OBJEDNANE)
-    .sort(byKeys("nakupnaObjednavka", "-datumObjednania", "-createdAt"));
+    .sort(byKeys("-datumObjednania", "-nakupnaObjednavka", "-createdAt"));
   // Čaká na objednanie pod tým, zoradené podľa dodávateľa — nech sa dá kopírovať
   // dodávateľ po dodávateľovi bez miešania s už objednanými vecami.
   const ls = useListSort("nahradne_diely");
@@ -40560,9 +40667,20 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
   const searchResults = q
     ? applyListSort(searchScope
         .filter((p) => searchTerms(q).some((t) => (p.cisloDielu || "").toLowerCase().includes(t) || (p.popisDielu || "").toLowerCase().includes(t)))
-        .sort(byKeys([(p) => p.requestedAt || p.createdAt, -1])), ls.sort, spSort)
+        .sort(byKeys([(p) => p.datumObjednania || p.requestedAt || p.createdAt, -1])), ls.sort, spSort) // od najnovšieho; import má rovnaký čas zadania, preto dátum objednania
     : [];
 
+  // „Všetko“, vlastný rozsah a hľadanie: prvých SP_PAGE riadkov, ďalšie na tlačidlo — 10 000 riadkov s poľami sa vykresľuje ~12 s (Rado 1. 12.).
+  // „Tento mesiac“ (sem vedú aj upozornenia na konkrétny diel) ostáva celý. Kopírovanie stĺpca a export berú všetky riadky.
+  const pageKey = `${depo}|${periodMode}|${customStart}|${customEnd}|${q}`;
+  const shown = periodMode === "month" && !q ? Infinity : pageState.key === pageKey ? pageState.n : SP_PAGE;
+  const moreRows = (total) => total > shown && (
+    <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "8px 0 0", flexWrap: "wrap" }}>
+      <span style={{ color: "var(--text-dim)", fontSize: 13 }}>Zobrazených {shown} z {total}</span>
+      <button className="btn btn-outline" onClick={() => setPageState({ key: pageKey, n: shown + SP_PAGE })}>Zobraziť ďalších {Math.min(SP_PAGE, total - shown)}</button>
+      <button className="btn btn-ghost" onClick={() => setPageState({ key: pageKey, n: total })}>Zobraziť všetky</button>
+    </div>
+  );
   // Kopírovanie stĺpca — malá sivá ikona priamo pri názve stĺpca.
   const CP_BTN = { minHeight: 0, padding: "0 4px", fontSize: 13, border: "none", background: "transparent", color: "var(--text-dim)", fontWeight: 400 };
   function renderGroupTable(groupRows, groupLabel, groupColor, showDodavatelFilter) {
@@ -40615,7 +40733,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
               {groupRows.length === 0 ? (
                 <tr><td className="td-plain" colSpan={columns.length + 3 + (showDate ? 1 : 0) + (canManage ? 1 : 0)} style={{ color: "var(--text-dim)" }}>Žiadne položky nezodpovedajú filtru.</td></tr>
               ) : (
-                groupRows.map((p) => (
+                groupRows.slice(0, shown).map((p) => (
                   <tr key={p.id} id={`sp-${p.id}`}>
                     {columns.map((c) =>
                       canManage ? (
@@ -40686,6 +40804,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
             </tbody>
           </table>
         </div>
+        {moreRows(groupRows.length)}
       </div>
     );
   }
@@ -40773,7 +40892,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                 {searchResults.length === 0 ? (
                   <tr><td className="td-plain" colSpan={9} style={{ color: "var(--text-dim)" }}>Nič sa nenašlo.</td></tr>
                 ) : (
-                  searchResults.map((p) => (
+                  searchResults.slice(0, shown).map((p) => (
                     <tr key={p.id} id={`sp-${p.id}`}>
                       <td data-label="Depo">{p.depo}</td>
                       <td style={{ whiteSpace: "nowrap" }} data-label="Určenie">{urcenieLabel(p.urcenie)}</td>
@@ -40794,6 +40913,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
               </tbody>
             </table>
           </div>
+          {moreRows(searchResults.length)}
         </div>
       ) : (
       <>
