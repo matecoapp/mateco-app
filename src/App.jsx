@@ -24,6 +24,8 @@ const PLAN_DEPO_ORDER = ["Zvolen", "Bratislava", "Nitra", "Žilina", "Prešov"];
 const byPlanDepo = (a, b) => ((PLAN_DEPO_ORDER.indexOf(a.depo) + 1) || 99) - ((PLAN_DEPO_ORDER.indexOf(b.depo) + 1) || 99);
 const planDepoGroup = (t) => (PLAN_DEPO_ORDER.includes(t.depo) ? t.depo : "Bez depa alebo iné depo");
 const MACHINE_OBJEKT_OPTIONS = ["Požičovňový stroj", "Externý stroj", "Príslušenstvo"];
+// Revízie ZZ/EZ a úradná skúška sa sledujú pri požičovňových strojoch aj príslušenstve (Rado 1. 12.), nie pri externých.
+const tracksRevisions = (objekt) => (objekt || "Požičovňový stroj") !== "Externý stroj";
 // Presné poradie, v akom sa majú kategórie zoraďovať v gantte — najprv podľa
 // kategórie v tomto poradí, až v rámci kategórie podľa výšky zdvihu.
 const MACHINE_CATEGORY_OPTIONS = [
@@ -47,6 +49,7 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
+    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "veduci_technik_ba", "technik", "veduci_pozicovne", "dispecer_pozicovne"], text: "Príslušenstvo má revízie ZZ/EZ a úradnú skúšku ako požičovňový stroj — pri sledovanom vzniká tiket revízie. Kde revízia nie je potrebná, zrušte v údajoch „Sledovať“." },
     { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Servisný protokol: ak pri „externom stroji“ zapíšete sériové číslo stroja z našej flotily, platforma protokol priradí k tomuto stroju (pôjde do ERP podkladov), nie medzi externé." },
     { roles: ["admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Externé zákazky: „Ostatné externé protokoly“ (vypísané bez zákazky) sú navrchu zoznamu, kým je medzi nimi nevyfakturovaný. Keď ostane len história, sekcia je zase dole." },
     { roles: null, text: "Upozornenia do telefónu a počítača: každá správa sa zobrazí (iPhone inak po čase upozornenia sám vypol) a keď prehliadač odber zahodí, platforma ho pri otvorení obnoví." },
@@ -9977,7 +9980,7 @@ function DispatcherApp() {
     machines.forEach((m) => {
       // Archivované stroje nové tikety nedostávajú (existujúce sa zavrú pri archivácii).
       if (m.archived) return;
-      const isStroj = !m.objekt || m.objekt === "Požičovňový stroj";
+      const isStroj = tracksRevisions(m.objekt);
       const zzOn = isStroj && m.trackRevisions !== false;
       const ezOn = isStroj && m.trackRevisionsEZ !== false;
       const zzMissing = zzOn && !m.revizia;
@@ -23108,6 +23111,7 @@ function AddMachineModal({ existing, machineModels, machines, onClose, onSave, o
 
   const isStroj = objekt === "Požičovňový stroj";
   const isExterny = objekt === "Externý stroj";
+  const hasRev = tracksRevisions(objekt);
   const similarModel = creatingNewModel && type.trim() ? machineModels.find((mm) => machineModelKey(mm.name) === machineModelKey(type)) : null;
   const manufacturers = useMemo(() => [...new Set((machines || []).map((m) => (m.manufacturer || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, "sk")), [machines]);
   const negModel = creatingNewModel && [newModelLiftHeight, newModelOutreach, newModelWidth, newModelCapacity, newModelWeight].some((v) => Number(v) < 0);
@@ -23129,13 +23133,15 @@ function AddMachineModal({ existing, machineModels, machines, onClose, onSave, o
       depo: depo.trim(),
     };
     if (manufacturer.trim() || existing?.manufacturer) patch.manufacturer = manufacturer.trim();
-    if (isStroj) {
+    if (hasRev) {
       patch.revizia = revizia;
       patch.reviziaEZ = reviziaEZ;
       patch.uradnaSkuska = uradnaSkuska;
       patch.trackRevisions = trackRevisions;
       patch.trackRevisionsEZ = trackRevisionsEZ;
       patch.trackUradnaSkuska = trackUradnaSkuska;
+    }
+    if (isStroj) {
       if (creatingNewModel && type.trim()) {
         patch.type = onCreateModel({
           name: type.trim(),
@@ -23148,8 +23154,9 @@ function AddMachineModal({ existing, machineModels, machines, onClose, onSave, o
           weight: newModelWeight,
         }) || patch.type;
       }
-    } else {
-      // Externý stroj a Príslušenstvo nemajú revízie/skúšky — vyprázdni pole,
+    }
+    if (!hasRev) {
+      // Externý stroj nemá revízie/skúšky — vyprázdni pole,
       // nech pri prepnutí Objektu na existujúcom zázname nezostane nič zabudnuté.
       patch.revizia = "";
       patch.reviziaEZ = "";
@@ -23162,7 +23169,7 @@ function AddMachineModal({ existing, machineModels, machines, onClose, onSave, o
   }
 
   return (
-    <Modal title={existing ? "Upraviť údaje stroja" : "Pridať stroj"} onClose={onClose} xwide={(isStroj || (!existing && !isExterny))}>
+    <Modal title={existing ? "Upraviť údaje stroja" : "Pridať stroj"} onClose={onClose} xwide={(hasRev || (!existing && !isExterny))}>
       <div className="job-form-cols">
         <fieldset>
           <legend>STROJ</legend>
@@ -23176,7 +23183,7 @@ function AddMachineModal({ existing, machineModels, machines, onClose, onSave, o
         </div>
       )}
       <Field label="Objekt *">
-        <select value={objekt} onChange={(e) => { setObjekt(e.target.value); setPrepareForRental(e.target.value === "Požičovňový stroj"); }} style={{ width: "100%" }}>
+        <select value={objekt} onChange={(e) => { setObjekt(e.target.value); setPrepareForRental(e.target.value === "Požičovňový stroj"); if (!existing && e.target.value === "Príslušenstvo") { setTrackRevisions(false); setTrackRevisionsEZ(false); setTrackUradnaSkuska(false); } }} style={{ width: "100%" }}>
           {MACHINE_OBJEKT_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
         </select>
       </Field>
@@ -23260,9 +23267,9 @@ function AddMachineModal({ existing, machineModels, machines, onClose, onSave, o
       {depoLocked && <div style={{ fontSize: 12, color: "var(--text-dim)", marginTop: -8, marginBottom: 12 }}>Depo stroja mení požičovňa (prevoz, protokol o vrátení).</div>}
       <Field label="Poznámka"><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Voliteľné, napr. VOLVO nie" style={{ width: "100%" }} /></Field>
         </fieldset>
-        {(isStroj || (!existing && !isExterny)) && (
+        {(hasRev || (!existing && !isExterny)) && (
         <fieldset>
-          {isStroj && (
+          {hasRev && (
             <>
             <legend>TERMÍNY REVÍZIÍ</legend>
             <div className="fgrid2">
@@ -26528,7 +26535,7 @@ function JobDetailModal({ privNote, privNoteBy, onSavePrivNote, saleTicket, onOp
             { text: job.endDate < today ? <>Prenájom skončil {fmtDate(job.endDate)} (po termíne)</> : <>Prenájom končí {relDay(job.endDate, today)}</>, // k78 dizajn D8
               actions: [can(user, "job_complete") ? { label: "Ukončiť zákazku", onClick: onComplete } : job.customerPhone && { label: "Zavolať zákazníkovi", href: `tel:${job.customerPhone}` }] },
           // Revízia / úradná skúška vyprší pred koncom prenájmu (14 dní vopred) — rovnaké pravidlo ako upozornenie v DB (step97).
-          ...(machine && !machine.archived && (!machine.objekt || machine.objekt === "Požičovňový stroj") && job.status !== "completed" && !job.notRealized && (!isRealISODate(job.endDate) || job.endDate >= today) // bez konca = stroj u zákazníka aj v deň vypršania (k66 S3)
+          ...(machine && !machine.archived && tracksRevisions(machine.objekt) && job.status !== "completed" && !job.notRealized && (!isRealISODate(job.endDate) || job.endDate >= today) // bez konca = stroj u zákazníka aj v deň vypršania (k66 S3)
             ? [["revizia", "trackRevisions", "Revízia ZZ"], ["reviziaEZ", "trackRevisionsEZ", "Revízia EZ"], ["uradnaSkuska", "trackUradnaSkuska", "Úradná skúška"]]
               .filter(([f, t]) => machine[t] !== false && isRealISODate(machine[f]) && (!isRealISODate(job.endDate) || machine[f] < job.endDate) && machine[f] <= addDaysISO(today, 14))
               .map(([f, , lbl]) => ({ tone: "warn", text: <>{lbl} stroja {machine[f] < today ? "platila do" : "vyprší"} {nbDates(fmtDate(machine[f]))} — {isRealISODate(job.endDate) ? <>pred koncom prenájmu ({nbDates(fmtDate(job.endDate))})</> : "počas prenájmu bez určeného konca"}</>,
@@ -27220,7 +27227,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
   // Otvorená porucha zákazku neblokuje (stroj môže byť do vývozu opravený) — len upozorní.
   const openBreakdown = machineId && !pendingPrep ? (damages || []).find((d) => d.machineId === machineId && d.type === "poskodenie" && !d.resolved) : null;
   // Revízia/ÚS vyprší pred koncom prenájmu (bez konca: do 14 dní, stroj je u zákazníka aj v deň vypršania — k66 S3) — len upozorní, rovnaké pravidlo ako panel na Dnes.
-  const revWarn = machine && (machine.objekt || "Požičovňový stroj") === "Požičovňový stroj" && isRealISODate(endDate || startDate)
+  const revWarn = machine && tracksRevisions(machine.objekt) && isRealISODate(endDate || startDate)
     ? [["revizia", "trackRevisions", "revízia ZZ"], ["reviziaEZ", "trackRevisionsEZ", "revízia EZ"], ["uradnaSkuska", "trackUradnaSkuska", "úradná skúška"]]
       .filter(([f, tr]) => machine[tr] !== false && machine[tr] !== "false" && isRealISODate(machine[f]) && machine[f] < (endDate || [startDate, addDaysISO(todayISO(), 15)].sort()[1]))
       .map(([f, , lbl]) => `${lbl} ${machine[f] < todayISO() ? "platila" : "platí"} do ${fmtDate(machine[f])}`)
@@ -28323,7 +28330,7 @@ function ImportModal({ machines, archiveBlock, onClose, onImport }) {
       const track = (col, key) => { const v = parseAnoNie(col, r); return v !== undefined ? v : prev?.[key] !== false; };
       // Neplatný dátum: stroj si ponechá doterajší, inak ostane prázdny — a so sledovaním hneď vznikne tiket „chýba dátum“.
       const date = (col, label, key, trackCol, trackKey) => {
-        const raw = objekt === "Požičovňový stroj" && col ? (r[col] || "").toString().trim() : "";
+        const raw = tracksRevisions(objekt) && col ? (r[col] || "").toString().trim() : "";
         if (raw && !parseImportDate(raw)) notes.push(`${L} (${code}): neplatný dátum ${label} „${raw}“ — ${prev?.[key] ? `ostane doterajší ${fmtDate(prev[key])}` : track(trackCol, trackKey) ? "ostane prázdny a vznikne tiket „chýba dátum“" : "ostane prázdny"}`);
         return parseImportDate(raw);
       };
@@ -30585,14 +30592,14 @@ function machineStateBadge(m, { jobs, reservations, damages, excludeJobId, exclu
 }
 // Revízia/ÚS, ktorá vyprší najneskôr v deň `until` (napr. koniec prenájmu).
 function machineRevDueBy(m, until) {
-  if (!m || !isRealISODate(until) || (m.objekt || "Požičovňový stroj") !== "Požičovňový stroj") return null;
+  if (!m || !isRealISODate(until) || !tracksRevisions(m.objekt)) return null;
   return [["revizia", "trackRevisions", "Revízia ZZ"], ["reviziaEZ", "trackRevisionsEZ", "Revízia EZ"], ["uradnaSkuska", "trackUradnaSkuska", "Úradná skúška"]]
     .filter(([f, tr]) => m[tr] !== false && m[tr] !== "false" && isRealISODate(m[f]) && m[f] <= until)
     .map(([f, , lbl]) => ({ lbl, due: m[f] })).sort((a, b) => a.due.localeCompare(b.due))[0] || null;
 }
 // Kalendár (návrh 8): najbližší termín revízie ZZ/EZ alebo úradnej skúšky — farba prúžku pri stroji a text do bubliny.
 function machineRevState(m) {
-  if (!m || (m.objekt || "Požičovňový stroj") !== "Požičovňový stroj") return null;
+  if (!m || !tracksRevisions(m.objekt)) return null;
   const t = todayISO();
   const list = [["revizia", "trackRevisions", "revízia ZZ"], ["reviziaEZ", "trackRevisionsEZ", "revízia EZ"], ["uradnaSkuska", "trackUradnaSkuska", "úradná skúška"]]
     .filter(([, tr]) => m[tr] !== false && m[tr] !== "false")
@@ -37930,7 +37937,7 @@ function ServisStatistiky({ machines, technicians, formerTechnicians = [], proto
   // strojov, čo majú revíziu po termíne alebo bez dátumu (rovnaké pravidlo ako
   // pri automatickom zakladaní revíznych zákaziek).
   const revToday = todayISO();
-  const revMachines = (machines || []).filter((m) => !m.archived && (!m.objekt || m.objekt === "Požičovňový stroj"));
+  const revMachines = (machines || []).filter((m) => !m.archived && tracksRevisions(m.objekt));
   const isLate = (m, field) => !m[field] || daysBetween(revToday, m[field]) < 0;
   const revStat = (rows) => ({ total: rows.length, late: rows.filter((r) => r.late).length, pct: rows.length ? Math.round((rows.filter((r) => r.late).length / rows.length) * 100) : 0 });
   const revZz = revStat(revMachines.filter((m) => m.trackRevisions !== false).map((m) => ({ late: isLate(m, "revizia") })));
@@ -39637,7 +39644,7 @@ function todayOfficeModel({ user, myEmployee, today, tomorrow, jobs, reservation
       const end = isoD(j.endDate) ? j.endDate : "9999-12-31"; // bez konca = stroj u zákazníka aj v deň vypršania (k66 S3)
       if (j.status === "completed" || j.notRealized || end < addDaysISO(today, -60)) return; // aj po termíne — stroj je ešte u zákazníka
       const m = machineById[j.machineId];
-      if (!m || m.archived === true || m.archived === "true" || (m.objekt || "Požičovňový stroj") !== "Požičovňový stroj") return;
+      if (!m || m.archived === true || m.archived === "true" || !tracksRevisions(m.objekt)) return;
       [["revizia", "trackRevisions", "revízia ZZ"], ["reviziaEZ", "trackRevisionsEZ", "revízia EZ"], ["uradnaSkuska", "trackUradnaSkuska", "úradná skúška"]].forEach(([f, tr, lbl]) => {
         const due = m[f];
         if (m[tr] === false || m[tr] === "false" || !isoD(due) || (end >= today && due >= end) || due > addDaysISO(today, 14)) return;
