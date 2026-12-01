@@ -38813,7 +38813,7 @@ const MAILTO_SEP = typeof navigator !== "undefined" && /Android|iPhone|iPad/i.te
 function copyColumn(rows, key, label, e) {
   const text = rows.map((r) => r[key] || "").join("\n");
   const btn = e?.currentTarget;
-  const done = () => { if (!btn) return; const t = (btn.dataset.label ||= btn.textContent); btn.textContent = "✓"; btn.style.opacity = 1; setTimeout(() => { btn.textContent = t; btn.style.opacity = ""; }, 1500); };
+  const done = () => { if (!btn || btn.textContent === "✓") return; const t = (btn.dataset.label ||= btn.textContent); btn.textContent = "✓"; btn.style.opacity = 1; setTimeout(() => { btn.textContent = t; btn.style.opacity = ""; }, 1500); };
   const fallback = () => {
     const ta = document.createElement("textarea");
     ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none";
@@ -38822,7 +38822,8 @@ function copyColumn(rows, key, label, e) {
     ta.remove(); btn?.focus();
     if (copied) done(); else showNotice(`Kopírovanie zlyhalo — skopírujte stĺpec „${label}“ ručne.`);
   };
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+  // ✓ hneď po kliknutí — zápis do schránky v prehliadači môže trvať aj sekundy (Rado 1. 12.); pri zlyhaní náhradné kopírovanie, inak hláška.
+  if (navigator.clipboard?.writeText) { done(); navigator.clipboard.writeText(text).catch(fallback); } else fallback();
 }
 
 /* ---------------------------------------------------------
@@ -40644,24 +40645,26 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
     ? depoRows
     : depoRows.filter((p) => p.stav !== SPAREPART_STAV.OBJEDNANE || !p.datumObjednania || (p.datumObjednania >= start && p.datumObjednania <= end));
 
-  const dodavatelOptions = [...new Set(periodFiltered.map((p) => p.dodavatel || ""))].sort();
+  // Filter dodávateľa platí len pre „Čaká na objednanie“ — ostatné tabuľky sú samostatné (Rado 1. 12.).
+  const dodavatelOptions = [...new Set(periodFiltered.filter((p) => p.stav === SPAREPART_STAV.CAKA_NA_OBJEDNANIE).map((p) => p.dodavatel || ""))].sort();
   const selectedDodavatelia = dodavatelFilter || new Set(dodavatelOptions);
-  const rows = periodFiltered.filter((p) => selectedDodavatelia.has(p.dodavatel || ""));
+  const rows = periodFiltered;
 
   const pending = rows.filter((p) => p.stav === SPAREPART_STAV.CAKA_NA_SCHVALENIE).sort(byKeys((p) => p.requestedAt || p.createdAt));
   const zamietnute = rows.filter((p) => p.stav === SPAREPART_STAV.ZAMIETNUTE).sort(byKeys([(p) => p.requestedAt || p.createdAt, -1]));
-  // Objednané hore, od najnovšieho (dátum objednania, potom číslo nákupnej objednávky) — Rado 1. 12.
+  // Objednané pod „Čaká na objednanie“, od najnovšieho (dátum objednania, potom číslo nákupnej objednávky), vlastné zoradenie — Rado 1. 12.
   const objednane = rows
     .filter((p) => p.stav === SPAREPART_STAV.OBJEDNANE)
     .sort(byKeys("-datumObjednania", "-nakupnaObjednavka", "-createdAt"));
   // Čaká na objednanie pod tým, zoradené podľa dodávateľa — nech sa dá kopírovať
   // dodávateľ po dodávateľovi bez miešania s už objednanými vecami.
   const ls = useListSort("nahradne_diely");
+  const lsObj = useListSort("nahradne_diely_objednane");
   const spSort = { depo: (p) => p.depo, dodavatel: (p) => p.dodavatel, cisloPolozky: (p) => p.cisloPolozky, pocetKusov: (p) => _num(p.pocetKusov), cisloDielu: (p) => p.cisloDielu, popisDielu: (p) => p.popisDielu, poznamka: (p) => p.poznamka,
     urcenie: (p) => (p.urcenie !== undefined ? urcenieLabel(p.urcenie) : ""), stav: (p) => p.stav, datum: (p) => p.datumObjednania, nakupna: (p) => p.nakupnaObjednavka };
-  const objednaneShown = applyListSort(objednane, ls.sort, spSort);
+  const objednaneShown = applyListSort(objednane, lsObj.sort, spSort);
   const cakaNaObjednanie = applyListSort(rows
-    .filter((p) => p.stav === SPAREPART_STAV.CAKA_NA_OBJEDNANIE)
+    .filter((p) => p.stav === SPAREPART_STAV.CAKA_NA_OBJEDNANIE && selectedDodavatelia.has(p.dodavatel || ""))
     .sort(byKeys("dodavatel")), ls.sort, spSort);
 
   const columns = [
@@ -40698,7 +40701,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
   );
   // Kopírovanie stĺpca — malá sivá ikona priamo pri názve stĺpca.
   const CP_BTN = { minHeight: 0, padding: "0 4px", fontSize: 13, border: "none", background: "transparent", color: "var(--text-dim)", fontWeight: 400 };
-  function renderGroupTable(groupRows, groupLabel, groupColor, showDodavatelFilter) {
+  function renderGroupTable(groupRows, groupLabel, groupColor, showDodavatelFilter, gls) {
     // Dátum objednania len ak ho niektorý riadok má/potrebuje — tabuľka sa tak zmestí na 1360 px.
     const showDate = [...objednane, ...cakaNaObjednanie].some((p) => p.stav === SPAREPART_STAV.OBJEDNANE || p.datumObjednania); // obe tabuľky rovnaké stĺpce (k36)
     return (
@@ -40722,8 +40725,8 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
             <thead>
               <tr>
                 {columns.map((c) => (
-                  <th key={c.key} className={`spc-${c.key}`} style={{ whiteSpace: "normal" }} aria-sort={sortAria(ls, c.key)}>
-                    <SortBtn ls={ls} k={c.key}>{c.label}</SortBtn>
+                  <th key={c.key} className={`spc-${c.key}`} style={{ whiteSpace: "normal" }} aria-sort={sortAria(gls, c.key)}>
+                    <SortBtn ls={gls} k={c.key}>{c.label}</SortBtn>
                     {c.key === "dodavatel" && showDodavatelFilter && (
                       <ColumnFilterButton label="Dodávateľ" options={dodavatelOptions} selected={selectedDodavatelia} onChange={setDodavatelFilter} />
                     )}
@@ -40731,14 +40734,14 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                     <button className="btn sp-cp" style={CP_BTN} title={`Kopírovať stĺpec ${c.label}`} onClick={(e) => copyColumn(groupRows, c.key, c.label, e)}>⧉</button>
                   </th>
                 ))}
-                <th className="spc-urcenie" style={{ whiteSpace: "nowrap" }} aria-sort={sortAria(ls, "urcenie")}>
-                  <SortBtn ls={ls} k="urcenie">Určenie</SortBtn>{" "}
+                <th className="spc-urcenie" style={{ whiteSpace: "nowrap" }} aria-sort={sortAria(gls, "urcenie")}>
+                  <SortBtn ls={gls} k="urcenie">Určenie</SortBtn>{" "}
                   <button className="btn sp-cp" style={CP_BTN} title="Kopírovať stĺpec Určenie" onClick={(e) => copyColumn(groupRows.map((p) => ({ urcenieText: urcenieLabel(p.urcenie) })), "urcenieText", "Určenie", e)}>⧉</button>
                 </th>
-                <SortTh ls={ls} k="stav" className="spc-stav" style={{ whiteSpace: "normal" }}>Stav objednania</SortTh>
-                {showDate && <SortTh ls={ls} k="datum" className="spc-datum" style={{ whiteSpace: "normal" }}>Dátum objednania</SortTh>}
-                <th className="spc-nakup" style={{ whiteSpace: "normal" }} aria-sort={sortAria(ls, "nakupna")}>
-                  <SortBtn ls={ls} k="nakupna">Nákupná objednávka</SortBtn>{"\u00a0"}
+                <SortTh ls={gls} k="stav" className="spc-stav" style={{ whiteSpace: "normal" }}>Stav objednania</SortTh>
+                {showDate && <SortTh ls={gls} k="datum" className="spc-datum" style={{ whiteSpace: "normal" }}>Dátum objednania</SortTh>}
+                <th className="spc-nakup" style={{ whiteSpace: "normal" }} aria-sort={sortAria(gls, "nakupna")}>
+                  <SortBtn ls={gls} k="nakupna">Nákupná objednávka</SortBtn>{"\u00a0"}
                   <button className="btn sp-cp" style={CP_BTN} title="Kopírovať stĺpec Nákupná objednávka" onClick={(e) => copyColumn(groupRows, "nakupnaObjednavka", "Nákupná objednávka", e)}>⧉</button>
                 </th>
                 {canManage && <th className="spc-del"></th>}
@@ -40748,10 +40751,10 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
               {groupRows.length === 0 ? (
                 <tr><td className="td-plain" colSpan={columns.length + 3 + (showDate ? 1 : 0) + (canManage ? 1 : 0)} style={{ color: "var(--text-dim)" }}>Žiadne položky nezodpovedajú filtru.</td></tr>
               ) : (
-                groupRows.slice(0, shown).map((p) => (
+                groupRows.slice(0, shown).map((p) => { const edit = canManage && p.stav !== SPAREPART_STAV.OBJEDNANE; return ( // objednaný diel je zamknutý — upraviť sa dá až po vrátení do „Čaká na objednanie“ (Rado 1. 12.)
                   <tr key={p.id} id={`sp-${p.id}`}>
                     {columns.map((c) =>
-                      canManage ? (
+                      edit ? (
                         <td key={c.key} data-label={c.label}>
                           <BlurInput
                             type={c.key === "pocetKusov" ? "number" : "text"}
@@ -40772,8 +40775,13 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                         <select
                           aria-label="Stav objednania"
                           value={p.stav}
-                          onChange={(e) => {
+                          onChange={async (e) => {
                             const newStav = e.target.value;
+                            if (p.stav === SPAREPART_STAV.OBJEDNANE) {
+                              if (!(await askConfirm({ title: "Vrátiť do objednania?", message: `Diel ${p.cisloDielu || p.popisDielu || ""}${p.nakupnaObjednavka ? ` (objednávka ${p.nakupnaObjednavka})` : ""} sa presunie späť do „Čaká na objednanie“ a dá sa znova upravovať.`, confirmLabel: "Vrátiť do objednania" }))) return;
+                              onUpdate(p.id, { stav: newStav });
+                              return;
+                            }
                             // Objednané len s dodávateľom a číslom objednávky (rozhodnutie 23. 10.).
                             if (newStav === SPAREPART_STAV.OBJEDNANE && (!String(p.dodavatel || "").trim() || !String(p.nakupnaObjednavka || "").trim())) {
                               showNotice(`Pred označením „Objednané“ doplňte ${[!String(p.dodavatel || "").trim() && "dodávateľa", !String(p.nakupnaObjednavka || "").trim() && "číslo nákupnej objednávky"].filter(Boolean).join(" a ")}.`);
@@ -40795,14 +40803,14 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                       )}
                     </td>
                     {showDate && <td data-label="Dátum objednania">
-                      {canManage ? (
+                      {edit ? (
                         <input type="date" aria-label="Dátum objednania" value={p.datumObjednania || ""} onChange={(e) => onUpdate(p.id, { datumObjednania: e.target.value })} style={{ fontSize: 12 }} />
                       ) : (
                         <span className="tnum">{p.datumObjednania ? fmtDate(p.datumObjednania) : "—"}</span>
                       )}
                     </td>}
                     <td data-label="Nákupná objednávka">
-                      {canManage ? (
+                      {edit ? (
                         <BlurInput value={p.nakupnaObjednavka || ""} aria-label="Nákupná objednávka" onCommit={(v) => onUpdate(p.id, { nakupnaObjednavka: v })} style={{ fontSize: 12, width: "100%", minWidth: 80, maxWidth: 110 }} />
                       ) : (
                         <span className="tnum">{p.nakupnaObjednavka || "—"}</span>
@@ -40810,11 +40818,11 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                     </td>
                     {canManage && (
                       <td className="td-actions">
-                        <button className="btn btn-ghost" style={{ padding: "2px 8px", color: "var(--danger)" }} title="Vymazať riadok" aria-label="Vymazať riadok" onClick={() => onDelete(p.id)}><NavIcon id="kos" size={16} /></button>
+                        {edit && <button className="btn btn-ghost" style={{ padding: "2px 8px", color: "var(--danger)" }} title="Vymazať riadok" aria-label="Vymazať riadok" onClick={() => onDelete(p.id)}><NavIcon id="kos" size={16} /></button>}
                       </td>
                     )}
                   </tr>
-                ))
+                ); })
               )}
             </tbody>
           </table>
@@ -41011,8 +41019,8 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
         </div>
       )}
 
-      {renderGroupTable(objednaneShown, "Objednané", "var(--ok)", false)}
-      {renderGroupTable(cakaNaObjednanie, "Čaká na objednanie", "var(--warn)", true)}
+      {renderGroupTable(cakaNaObjednanie, "Čaká na objednanie", "var(--warn)", true, ls)}
+      {renderGroupTable(objednaneShown, "Objednané", "var(--ok)", false, lsObj)}
       {zamietnute.length > 0 && (
         <div style={{ marginBottom: 20 }}>
           <h2 className="today-sec red" style={{ margin: "16px 0 8px" }}>
@@ -42743,9 +42751,10 @@ function GlobalStyle() {
         .sp-fixed .th-sort-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
         .sp-fixed .th-sort > [aria-hidden] { flex: none; white-space: pre; }
         .sp-fixed th:has(.sp-cp) .th-sort { max-width: calc(100% - 26px); } /* miesto pre ⧉, nech pri prechode myšou neprekryje šípku */
+        .sp-fixed th.spc-dodavatel:has(.sp-cp) .th-sort { max-width: calc(100% - 50px); } /* + tlačidlo filtra — ⧉ ho nesmie prekryť, inak klik na filter kopíruje (Rado 1. 12.) */
         .sp-fixed td :is(input, select) { min-width: 0 !important; max-width: 100% !important; }
         .sp-fixed td:last-child, .sp-fixed th:last-child { padding-right: 8px; }
-        .sp-fixed .spc-vyber { width: 40px; } .sp-fixed .spc-dodavatel { width: 10%; } .sp-fixed .spc-cisloPolozky { width: 8.6%; } .sp-fixed .spc-pocetKusov { width: 7.6%; }
+        .sp-fixed .spc-vyber { width: 40px; } .sp-fixed .spc-dodavatel { width: 12%; } .sp-fixed .spc-cisloPolozky { width: 8.6%; } .sp-fixed .spc-pocetKusov { width: 7.6%; }
         .sp-fixed .spc-cisloDielu { width: 7.4%; } .sp-fixed .spc-popisDielu { width: 8.4%; } .sp-fixed .spc-poznamka { width: 6.4%; } .sp-fixed .spc-urcenie { width: 10.5%; } .sp-fixed .spc-stav { width: 13.5%; } /* Určenie (stroj · model) sa zalamuje, Stav nezaberá zvyšok (Rado 1. 12.) */
         .sp-fixed .spc-datum { width: 12%; } .sp-fixed .spc-nakup { width: 12.5%; } .sp-fixed .spc-del { width: 5.5%; } .sp-fixed .spc-akcie { width: 42.8%; }
       }
