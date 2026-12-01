@@ -6145,7 +6145,7 @@ function Modal({ title, eyebrow, onClose, onBack, children, wide, xwide, headerE
         onClick={(e) => e.stopPropagation()}
         onInput={markDirty}
         onChange={markDirty}
-        style={{ width: side ? "clamp(580px, 60vw, 980px)" : xwide ? 980 : wide ? 640 : 460, maxWidth: "100%", padding: side ? 0 : 20 }} /* karty sprava jednotne 60 % obrazovky, max 980 px — šírka neskáče pri prepínaní záložiek (879, Rado b) */
+        style={{ width: side ? "clamp(580px, 60vw, 980px)" : xwide ? (typeof xwide === "number" ? xwide : 980) : wide ? 640 : 460, maxWidth: "100%", padding: side ? 0 : 20 }} /* karty sprava jednotne 60 % obrazovky, max 980 px — šírka neskáče pri prepínaní záložiek (879, Rado b) */
       >
         {side ? (
           <>
@@ -31832,7 +31832,7 @@ function DamagesSummaryModal({ title, damages, machineById, isExterna, onClose, 
   }
 
   return (
-    <Modal eyebrow="Zhrnutie" title={<>{title} <span className="tnum" style={{ color: "var(--text-dim)", fontWeight: 500 }}>({filtered.length})</span></>} onClose={onClose} xwide>
+    <Modal eyebrow="Zhrnutie" title={<>{title} <span className="tnum" style={{ color: "var(--text-dim)", fontWeight: 500 }}>({filtered.length})</span></>} onClose={onClose} xwide={1400 /* celý text bez orezania (Rado 1. 12.) */}>
       <div style={{ marginBottom: 14 }}><DepoSeg value={depoFilter || null} onChange={(d) => setDepoFilter(d || "")} options={depoOptions} /></div>
       <div style={{ overflowX: "auto", maxHeight: "65vh", border: "1px solid var(--border)", borderRadius: 8 }}>
         <table className="ftable tnum" style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -31859,9 +31859,9 @@ function DamagesSummaryModal({ title, damages, machineById, isExterna, onClose, 
                 <td style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{r.stroj}</td>
                 <td style={{ whiteSpace: "nowrap" }}>{r.dateReported ? fmtDate(r.dateReported) : "—"}</td>
                 <td style={{ whiteSpace: "nowrap" }}>{r.depo}</td>
-                <td style={{ maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.popis}>{r.popis}</td>
+                <td style={{ minWidth: 220, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{r.popis}</td>
                 <td style={{ whiteSpace: "nowrap" }}>{r.servisSort ? r.servisDisplay : <span className="spill spill-wait">{r.servisDisplay}</span>}</td>
-                <td style={{ maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.poznamka}>{r.poznamka || "—"}</td>
+                <td style={{ minWidth: 200, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{r.poznamka || "—"}</td>
               </tr>
             ))}
           </tbody>
@@ -38809,12 +38809,20 @@ function copyWithFeedback(e, text) {
 }
 // Oddeľovač adresátov v mailto: Outlook na PC berie „;“, Outlook v mobile (iOS/Android) len čiarku.
 const MAILTO_SEP = typeof navigator !== "undefined" && /Android|iPhone|iPad/i.test(navigator.userAgent) ? "," : "; ";
-function copyColumn(rows, key, label) {
+// ⧉ v hlavičke: po skopírovaní sa na chvíľu zmení na ✓; bez Clipboard API (blokované prehliadačom/sieťou) náhradné kopírovanie cez označený text (Rado 1. 12.).
+function copyColumn(rows, key, label, e) {
   const text = rows.map((r) => r[key] || "").join("\n");
-  navigator.clipboard.writeText(text).then(
-    () => {},
-    () => showNotice(`Kopírovanie zlyhalo — skopírujte stĺpec „${label}“ ručne.`)
-  );
+  const btn = e?.currentTarget;
+  const done = () => { if (!btn) return; const t = (btn.dataset.label ||= btn.textContent); btn.textContent = "✓"; btn.style.opacity = 1; setTimeout(() => { btn.textContent = t; btn.style.opacity = ""; }, 1500); };
+  const fallback = () => {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none";
+    document.body.appendChild(ta); ta.select();
+    let copied = false; try { copied = document.execCommand("copy"); } catch { copied = false; }
+    ta.remove(); btn?.focus();
+    if (copied) done(); else showNotice(`Kopírovanie zlyhalo — skopírujte stĺpec „${label}“ ručne.`);
+  };
+  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
 }
 
 /* ---------------------------------------------------------
@@ -40720,18 +40728,18 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                       <ColumnFilterButton label="Dodávateľ" options={dodavatelOptions} selected={selectedDodavatelia} onChange={setDodavatelFilter} />
                     )}
                     {"\u00a0"}
-                    <button className="btn sp-cp" style={CP_BTN} title={`Kopírovať stĺpec ${c.label}`} onClick={() => copyColumn(groupRows, c.key, c.label)}>⧉</button>
+                    <button className="btn sp-cp" style={CP_BTN} title={`Kopírovať stĺpec ${c.label}`} onClick={(e) => copyColumn(groupRows, c.key, c.label, e)}>⧉</button>
                   </th>
                 ))}
                 <th className="spc-urcenie" style={{ whiteSpace: "nowrap" }} aria-sort={sortAria(ls, "urcenie")}>
                   <SortBtn ls={ls} k="urcenie">Určenie</SortBtn>{" "}
-                  <button className="btn sp-cp" style={CP_BTN} title="Kopírovať stĺpec Určenie" onClick={() => copyColumn(groupRows.map((p) => ({ urcenieText: urcenieLabel(p.urcenie) })), "urcenieText", "Určenie")}>⧉</button>
+                  <button className="btn sp-cp" style={CP_BTN} title="Kopírovať stĺpec Určenie" onClick={(e) => copyColumn(groupRows.map((p) => ({ urcenieText: urcenieLabel(p.urcenie) })), "urcenieText", "Určenie", e)}>⧉</button>
                 </th>
                 <SortTh ls={ls} k="stav" className="spc-stav" style={{ whiteSpace: "normal" }}>Stav objednania</SortTh>
                 {showDate && <SortTh ls={ls} k="datum" className="spc-datum" style={{ whiteSpace: "normal" }}>Dátum objednania</SortTh>}
                 <th className="spc-nakup" style={{ whiteSpace: "normal" }} aria-sort={sortAria(ls, "nakupna")}>
                   <SortBtn ls={ls} k="nakupna">Nákupná objednávka</SortBtn>{"\u00a0"}
-                  <button className="btn sp-cp" style={CP_BTN} title="Kopírovať stĺpec Nákupná objednávka" onClick={() => copyColumn(groupRows, "nakupnaObjednavka", "Nákupná objednávka")}>⧉</button>
+                  <button className="btn sp-cp" style={CP_BTN} title="Kopírovať stĺpec Nákupná objednávka" onClick={(e) => copyColumn(groupRows, "nakupnaObjednavka", "Nákupná objednávka", e)}>⧉</button>
                 </th>
                 {canManage && <th className="spc-del"></th>}
               </tr>
@@ -40758,7 +40766,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                         <td key={c.key} data-label={c.label}>{p[c.key] || "—"}</td>
                       )
                     )}
-                    <td style={{ whiteSpace: "nowrap" }} data-label="Určenie">{urcenieLabel(p.urcenie)}</td>
+                    <td style={{ whiteSpace: "normal", overflowWrap: "break-word", minWidth: 110 }} data-label="Určenie">{urcenieLabel(p.urcenie)}</td>
                     <td data-label="Stav objednania">
                       {canManage ? (
                         <select
@@ -40902,7 +40910,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                   searchResults.slice(0, shown).map((p) => (
                     <tr key={p.id} id={`sp-${p.id}`}>
                       <td data-label="Depo">{p.depo}</td>
-                      <td style={{ whiteSpace: "nowrap" }} data-label="Určenie">{urcenieLabel(p.urcenie)}</td>
+                      <td style={{ whiteSpace: "normal", overflowWrap: "break-word", minWidth: 110 }} data-label="Určenie">{urcenieLabel(p.urcenie)}</td>
                       <td data-label="Stav">
                         <span className={`spill ${p.stav === SPAREPART_STAV.OBJEDNANE ? "spill-done" : p.stav === SPAREPART_STAV.ZAMIETNUTE ? "spill-problem" : "spill-wait"}`}>
                           {p.stav}
@@ -40990,7 +40998,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                       <div className="cell-sub">{p.dodavatel || "—"} · diel <b style={{ color: "var(--text)" }}>{p.cisloDielu || "—"}</b>{p.urcenie ? ` · ${urcenieLabel(p.urcenie)}` : ""}</div>
                     </td>
                     {columns.map((c) => <td key={c.key} className="who-hide-mobile" data-label={c.label}>{c.key === "cisloDielu" && p[c.key] ? <b>{p[c.key]}</b> : p[c.key] || "—"}</td>)}
-                    <td className="who-hide-mobile" style={{ whiteSpace: "nowrap" }} data-label="Určenie">{urcenieLabel(p.urcenie)}</td>
+                    <td className="who-hide-mobile" style={{ whiteSpace: "normal", overflowWrap: "break-word", minWidth: 110 }} data-label="Určenie">{urcenieLabel(p.urcenie)}</td>
                     <td style={{ whiteSpace: "nowrap" }} className="td-actions">
                       <button className="btn btn-outline" onClick={() => onApprove(p.id)}>Schváliť</button>{" "}
                       <button className="btn btn-ghost" style={{ color: "var(--danger)", borderColor: "var(--danger)" }} onClick={() => setRejectingId(p.id)}>Zamietnuť</button>
@@ -41024,7 +41032,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                 {zamietnute.map((p) => (
                   <tr key={p.id} id={`sp-${p.id}`}>
                     {columns.map((c) => <td key={c.key} data-label={c.label}>{p[c.key] || "—"}</td>)}
-                    <td style={{ whiteSpace: "nowrap" }} data-label="Určenie">{urcenieLabel(p.urcenie)}</td>
+                    <td style={{ whiteSpace: "normal", overflowWrap: "break-word", minWidth: 110 }} data-label="Určenie">{urcenieLabel(p.urcenie)}</td>
                     <td style={{ color: "var(--danger-text)" }} data-label="Dôvod">{p.rejectionReason}</td>
                     {canManage && (
                       <td style={{ whiteSpace: "nowrap" }} className="td-actions">
@@ -42738,7 +42746,7 @@ function GlobalStyle() {
         .sp-fixed td :is(input, select) { min-width: 0 !important; max-width: 100% !important; }
         .sp-fixed td:last-child, .sp-fixed th:last-child { padding-right: 8px; }
         .sp-fixed .spc-vyber { width: 40px; } .sp-fixed .spc-dodavatel { width: 10%; } .sp-fixed .spc-cisloPolozky { width: 8.6%; } .sp-fixed .spc-pocetKusov { width: 7.6%; }
-        .sp-fixed .spc-cisloDielu { width: 7.4%; } .sp-fixed .spc-popisDielu { width: 8.4%; } .sp-fixed .spc-poznamka { width: 6.4%; } .sp-fixed .spc-urcenie { width: 6.4%; }
+        .sp-fixed .spc-cisloDielu { width: 7.4%; } .sp-fixed .spc-popisDielu { width: 8.4%; } .sp-fixed .spc-poznamka { width: 6.4%; } .sp-fixed .spc-urcenie { width: 10.5%; } .sp-fixed .spc-stav { width: 13.5%; } /* Určenie (stroj · model) sa zalamuje, Stav nezaberá zvyšok (Rado 1. 12.) */
         .sp-fixed .spc-datum { width: 12%; } .sp-fixed .spc-nakup { width: 12.5%; } .sp-fixed .spc-del { width: 5.5%; } .sp-fixed .spc-akcie { width: 42.8%; }
       }
       @media (hover: hover) {
