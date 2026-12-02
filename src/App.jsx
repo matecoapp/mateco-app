@@ -49,6 +49,7 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
+    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: ak má stroj otvorenú REVÍZIU alebo ÚRADNÚ SKÚŠKU, žltý rámik ju tak aj nazve a „Prejsť na zákazku“ sa najprv opýta, či ju naozaj robíte. Otvorená porucha má pred revíziou prednosť." },
     { roles: ["admin", "veduci_servisu", "dispecer_servisu", "veduci_technik_ba", "technik", "veduci_pozicovne", "dispecer_pozicovne"], text: "Príslušenstvo má revízie ZZ/EZ a úradnú skúšku ako požičovňový stroj — pri sledovanom vzniká tiket revízie. Kde revízia nie je potrebná, zrušte v údajoch „Sledovať“." },
     { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Servisný protokol: ak pri „externom stroji“ zapíšete sériové číslo stroja z našej flotily, platforma protokol priradí k tomuto stroju (pôjde do ERP podkladov), nie medzi externé." },
     { roles: ["admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Externé zákazky: „Ostatné externé protokoly“ (vypísané bez zákazky) sú navrchu zoznamu, kým je medzi nimi nevyfakturovaný. Keď ostane len história, sekcia je zase dole." },
@@ -7264,13 +7265,17 @@ function DispatcherApp() {
       if (d.resolved) return;
       if (!PROTOCOL_PAIRABLE_DAMAGE_TYPES.includes(d.type)) return;
       if (!d.machineId) return;
-      if (openTicketByMachine[d.machineId]) return;
+      // Porucha / externá zákazka má v žltom upozornení protokolu prednosť pred revíziou a úradnou skúškou (Rado 2. 12.).
+      const prev = openTicketByMachine[d.machineId];
+      const isRev = (t) => t === "revizia" || t === "uradnaSkuska";
+      if (prev && !(isRev(prev.type) && !isRev(d.type))) return;
       const techIds = d.technicianIds && d.technicianIds.length ? d.technicianIds : (d.technicianId ? [d.technicianId] : []);
       const technicianNames = techIds.map((id) => technicianByIdTop[id]?.name).filter(Boolean);
       openTicketByMachine[d.machineId] = {
         damageId: d.id,
         code: d.code,
         type: d.type,
+        revizeType: d.revizeType || "",
         assignedDate: d.assignedDate || null,
         technicianNames,
       };
@@ -19561,8 +19566,12 @@ function ProtocolModal({ html, params, onClose, user, assignments, protocolLogs 
       </div>
       {openTicket && (
         <div className="fnote fnote-y" role="status">
-          Na tento stroj je už otvorená zákazka ({openTicket.type === "externa" ? "Externá servisná zákazka" : "Servisný tiket požičovne"} {openTicket.code}{openTicket.technicianNames?.length ? ` — pridelená: ${openTicket.technicianNames.join(", ")}` : " — zatiaľ nepridelená"}). Ak riešite práve toto, vypíšte protokol priamo odtiaľ.
-          <div><button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={() => { doneRef.current = true; if (draftKey) dropHpDraft(draftKey); /* koncept tohto (prázdneho) protokolu netreba — 879, servis N3 */ window.postMessage({ type: "mateco_switch_to_ticket_protocol", damageId: openTicket.damageId }, window.location.origin); }}>Prejsť na zákazku</button></div>
+          Na tento stroj je už otvorená zákazka ({openTicket.type === "externa" ? "Externá servisná zákazka" : openTicket.type === "revizia" ? <b>REVÍZIA{openTicket.revizeType ? ` ${openTicket.revizeType}` : ""}</b> : openTicket.type === "uradnaSkuska" ? <b>ÚRADNÁ SKÚŠKA</b> : "Servisný tiket požičovne"} {openTicket.code}{openTicket.technicianNames?.length ? ` — pridelená: ${openTicket.technicianNames.join(", ")}` : " — zatiaľ nepridelená"}). Ak riešite práve toto, vypíšte protokol priamo odtiaľ.
+          <div><button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={async () => {
+            // Revízia / úradná skúška nie je porucha — technici na ňu omylom prepínali protokol z opravy (Rado 2. 12.).
+            const rev = openTicket.type === "revizia" ? `REVÍZIA${openTicket.revizeType ? ` ${openTicket.revizeType}` : ""}` : openTicket.type === "uradnaSkuska" ? "ÚRADNÁ SKÚŠKA" : "";
+            if (rev && !(await askConfirm({ title: `Otvorený tiket je ${rev}`, message: `Stroj ${openTicket.code || ""} nemá otvorenú poruchu — otvorený tiket je ${rev}.\n\nProtokol k nemu priraďte len vtedy, ak robíte práve ${openTicket.type === "revizia" ? "revíziu" : "úradnú skúšku"}. Pri oprave alebo inej práci ostaňte pri tomto protokole.`, confirmLabel: openTicket.type === "revizia" ? "Robím revíziu" : "Robím úradnú skúšku", cancelLabel: "Ostať pri tomto protokole" }))) return;
+            doneRef.current = true; if (draftKey) dropHpDraft(draftKey); /* koncept tohto (prázdneho) protokolu netreba — 879, servis N3 */ window.postMessage({ type: "mateco_switch_to_ticket_protocol", damageId: openTicket.damageId }, window.location.origin); }}>Prejsť na zákazku</button></div>
         </div>
       )}
       <SpField id="sp-mth" label="Počet MTH" req miss={missMsg("mth")} hint={lastMth ? `Naposledy ${fmtMth(lastMth.v)} MTH · ${lastMth.src} ${fmtDate(lastMth.d)}` : null}>
