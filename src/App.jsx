@@ -49,7 +49,8 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin", "dispecer_servisu", "veduci_servisu"], text: "Nový zákazník v zákazke, rezervácii alebo externej zákazke: hneď sa dá zadať IČO a fakturačná adresa (idú do ERP podkladov a na protokol)." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin", "dispecer_servisu", "veduci_servisu"], text: "Výber kontaktnej osoby ukazuje aj telefón — rovnaké priezviská vo firme sa dajú rozlíšiť." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin", "dispecer_servisu", "veduci_servisu"], text: "Nový zákazník v zákazke, rezervácii alebo externej zákazke: IČO a fakturačná adresa sú povinné (idú do ERP podkladov a na protokol)." },
     { roles: ["admin", "veduci_pozicovne", "dispecer_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zákazníci: upozornenie na firmy bez IČO alebo fakturačnej adresy a tlačidlo „Zobraziť len ich“." },
     { roles: ["obchodnik_predaja"], text: "„+ Nové“ má aj Nahlásiť poruchu — rovnako ako ostatní (stroj z flotily, neznáme sériové číslo, externý stroj)." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár: klik na deň stroja ponúkne aj „Nezáväzná rezervácia“ — stroj a dátum sa predvyplnia." },
@@ -21713,8 +21714,8 @@ function NewCustomerFields({ ico, addr, onIco, onAddr }) {
     <div style={{ marginTop: 8 }}>
       <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 6 }}>Nový zákazník — IČO a fakturačná adresa idú do ERP podkladov a na protokol o odovzdaní.</div>
       <div className="fgrid2">
-        <Field label="IČO"><input aria-label="IČO nového zákazníka" value={ico} inputMode="numeric" maxLength={20} placeholder="napr. 36123456" onChange={(e) => onIco(e.target.value)} style={{ width: "100%" }} /></Field>
-        <Field label="Fakturačná adresa"><input aria-label="Fakturačná adresa nového zákazníka" value={addr} maxLength={300} placeholder="ulica, PSČ, mesto" onChange={(e) => onAddr(e.target.value)} style={{ width: "100%" }} /></Field>
+        <Field label="IČO *"><input aria-label="IČO nového zákazníka" value={ico} inputMode="numeric" maxLength={20} placeholder="napr. 36123456" onChange={(e) => onIco(e.target.value)} style={{ width: "100%" }} /></Field>
+        <Field label="Fakturačná adresa *"><input aria-label="Fakturačná adresa nového zákazníka" value={addr} maxLength={300} placeholder="ulica, PSČ, mesto" onChange={(e) => onAddr(e.target.value)} style={{ width: "100%" }} /></Field>
       </div>
     </div>
   );
@@ -26812,7 +26813,8 @@ function AddReservationModal({ machines, jobs, reservations, damages, salespeopl
   // Predpokladaný koniec logicky nemôže byť pred predpokladaným začiatkom.
   const dateOrderInvalid = expectedEnd && expectedEnd < expectedStart;
 
-  const canSave = (byModel ? itemsOk : machineId) && customer.trim() && toLocation.trim() && obchodnik && expectedStart && !conflict && !dateOrderInvalid;
+  const newCustMiss = isNewCustomer && saveCustomer ? [!newIco.trim() && "IČO", !newAddr.trim() && "fakturačná adresa"].filter(Boolean) : []; // nový zákazník: IČO a adresa povinné (Rado 2. 12.)
+  const canSave = (byModel ? itemsOk : machineId) && customer.trim() && toLocation.trim() && obchodnik && expectedStart && !conflict && !dateOrderInvalid && !newCustMiss.length;
 
   return (
     <Modal title={existing ? "Upraviť nezáväznú rezerváciu" : "Nezáväzná rezervácia stroja"} onClose={onClose} xwide>
@@ -26963,7 +26965,7 @@ function AddReservationModal({ machines, jobs, reservations, damages, salespeopl
           <span>Uložiť/aktualizovať tohto zákazníka v databáze zákazníkov</span>
         </label>
       )}
-      <FormFoot missing={[...(byModel ? [!depo && "depo", !items.every((it) => it.model) && "model"] : [!machineId && "stroj"]), !customer.trim() && "zákazník", !obchodnik && "obchodník", !toLocation.trim() && "kam", !expectedStart && "začiatok"].filter(Boolean)}>
+      <FormFoot missing={[...(byModel ? [!depo && "depo", !items.every((it) => it.model) && "model"] : [!machineId && "stroj"]), !customer.trim() && "zákazník", ...newCustMiss, !obchodnik && "obchodník", !toLocation.trim() && "kam", !expectedStart && "začiatok"].filter(Boolean)}>
       <button
         className="btn btn-accent"
         disabled={!canSave}
@@ -27302,14 +27304,16 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
   const dateOrderInvalid = (endDate && endDate < startDate) || (endDate && pickupDate && pickupDate < endDate) || departureAfterEnd;
 
   const supOut = isExt && supplierPickup, supBack = isExt && supplierReturn;
+  const newCustMiss = isNewCustomer && saveCustomer ? [!newIco.trim() && "IČO", !newAddr.trim() && "fakturačná adresa"].filter(Boolean) : []; // nový zákazník: IČO a adresa povinné (Rado 2. 12.)
   const missingFields = [
     !machineId && "stroj", isExt && !machineDisplayName.trim() && "názov stroja", !customer.trim() && "zákazník", !obchodnik && "obchodník", !startDate && "začiatok",
     !fromDepo.trim() && "odkiaľ (depo)", !selfPickup && !toLocation.trim() && "kam",
     existing?.status === "completed" && !existing.notRealized && !endDate && "koniec",
+    ...newCustMiss,
   ].filter(Boolean);
   // Ukončená (realizovaná) zákazka musí mať koniec — bez neho zmizne zvoz z Prepráv a stroj ostane obsadený navždy.
   const endRequired = existing?.status === "completed" && !existing.notRealized;
-  const canSave = machineId && (!isExt || machineDisplayName.trim()) && fromDepo.trim() && (selfPickup || toLocation.trim()) && customer.trim() && obchodnik && startDate && (!endRequired || endDate) && !conflict && !pendingPrep && !dateOrderInvalid;
+  const canSave = machineId && (!isExt || machineDisplayName.trim()) && fromDepo.trim() && (selfPickup || toLocation.trim()) && customer.trim() && obchodnik && startDate && (!endRequired || endDate) && !conflict && !pendingPrep && !dateOrderInvalid && !newCustMiss.length;
   const lastPickedRef = useRef(init?.customerId || null);
   const pickCustomer = (c) => {
     // Iná firma: kontakt, ktorý pochádzal z predošlej firmy (kartotéka), sa nahradí — inak by e-mail s portálom a „Zavolať“ išli inej firme (k78 požičovňa S1).
@@ -27757,7 +27761,7 @@ function ContactPicker({ contacts, onSelect, onAddNew, onAddingChange, label = "
         {onAddNew && <option value="__new__" style={{ color: "var(--accent)", fontWeight: 700 }}>+ Nová kontaktná osoba</option>}
         {(contacts || []).map((k) => (
           <option key={k.id} value={k.id}>
-            {k.name}{k.role ? ` (${k.role})` : ""}
+            {k.name}{k.role ? ` (${k.role})` : ""}{k.phone ? ` · ${k.phone}` : ""}{/* rovnaké priezviská vo firme — telefón ich rozlíši (dispečing, Rado 2. 12.) */}
           </option>
         ))}
       </select>
@@ -33177,7 +33181,8 @@ function ReportExternalServiceModal({ existing, customers, blacklist, onSaveCust
   const [newAddr, setNewAddr] = useState("");
   const isNewCustomer = !!customer.trim() && !selectedCustomerId && !(customers || []).some((c) => (c.firma || "").trim().toLowerCase() === customer.trim().toLowerCase());
   const [saveCustomer, setSaveCustomer] = useState(!existing);
-  const canSave = customer.trim() && location.trim() && model.trim() && serialNumber.trim() && popis.trim(); // depo nepovinné (rozhodnutie 2. 11.) — bez depa ho vidia všetky depá
+  const newCustMiss = isNewCustomer && saveCustomer && !existing ? [!newIco.trim() && "IČO", !newAddr.trim() && "fakturačná adresa"].filter(Boolean) : []; // nový zákazník: IČO a adresa povinné (Rado 2. 12.)
+  const canSave = customer.trim() && location.trim() && model.trim() && serialNumber.trim() && popis.trim() && !newCustMiss.length; // depo nepovinné (rozhodnutie 2. 11.) — bez depa ho vidia všetky depá
 
   return (
     <Modal eyebrow="Externá servisná zákazka" title={existing ? "Upraviť externú servisnú zákazku" : "Nahlásiť externú servisnú zákazku"} onClose={onClose} wide form={!!existing}>
@@ -33248,7 +33253,7 @@ function ReportExternalServiceModal({ existing, customers, blacklist, onSaveCust
           <span>Uložiť tohto zákazníka v databáze zákazníkov</span>
         </label>
       )}
-      <FormFoot missing={[!customer.trim() && "zákazník", !location.trim() && "miesto", !model.trim() && "model", !serialNumber.trim() && "sériové číslo", !popis.trim() && "popis"].filter(Boolean)}>
+      <FormFoot missing={[!customer.trim() && "zákazník", ...newCustMiss, !location.trim() && "miesto", !model.trim() && "model", !serialNumber.trim() && "sériové číslo", !popis.trim() && "popis"].filter(Boolean)}>
         <button
           className="btn btn-accent"
           disabled={!canSave}
