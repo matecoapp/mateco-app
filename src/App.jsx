@@ -49,6 +49,9 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár: klik na deň stroja ponúkne aj „Nezáväzná rezervácia“ — stroj a dátum sa predvyplnia." },
+    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Zamestnanci: externí šoféri sú v samostatnej tabuľke s firmou dopravcu." },
+    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "technik", "veduci_technik_ba"], text: "Náhradné diely: hľadanie platí pre zvolené depo (pri „Všetky“ všade) a výsledky ukazujú poznámku." },
     { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: ak má stroj otvorenú REVÍZIU alebo ÚRADNÚ SKÚŠKU, žltý rámik ju tak aj nazve a „Prejsť na zákazku“ sa najprv opýta, či ju naozaj robíte. Otvorená porucha má pred revíziou prednosť." },
     { roles: ["admin", "veduci_servisu", "dispecer_servisu", "veduci_technik_ba", "technik", "veduci_pozicovne", "dispecer_pozicovne"], text: "Príslušenstvo má revízie ZZ/EZ a úradnú skúšku ako požičovňový stroj — pri sledovanom vzniká tiket revízie. Kde revízia nie je potrebná, zrušte v údajoch „Sledovať“." },
     { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Servisný protokol: ak pri „externom stroji“ zapíšete sériové číslo stroja z našej flotily, platforma protokol priradí k tomuto stroju (pôjde do ERP podkladov), nie medzi externé." },
@@ -14574,6 +14577,7 @@ function DispatcherApp() {
             // tu; bez neho onAddJob vôbec nepošleme, bunka tak nemá click
             // handler (rovnaký vzor ako pri tlačidle vyššie).
             onAddJob={can(effectiveUser, "job_add") ? (machineId, startDate) => setShowAddJob({ machineId, startDate }) : undefined}
+            onAddReservation={can(effectiveUser, "reservation_add") && can(effectiveUser, "job_add") /* obchodník rezervuje cez + Nové (model, nie stroj) — Rado 2. 12. */ ? (machineId, startDate) => setShowAddReservation({ machineId, startDate }) : undefined}
             onUpdateJob={updateJob}
             onUpdateReservation={updateReservation}
             departedJobIds={departedJobIds}
@@ -15532,6 +15536,7 @@ function DispatcherApp() {
           onSaveCustomer={upsertCustomer}
           onAddNewContact={addCustomerContact}
           prefillMachineId={showAddReservation.machineId}
+          prefillStart={showAddReservation.startDate}
           existing={showAddReservation.existing}
           draft={showAddReservation.draft}
           currentUser={currentUser}
@@ -21574,6 +21579,81 @@ function AdministrativaView({ employees, profiles, user, onAdd, onEdit, onArchiv
   const duplicateKeys = Object.keys(nameCounts).filter((k) => nameCounts[k] > 1);
   const awaiting = onOpenUser ? accountsAwaitingRole(profiles, employees) : []; // číslo pri Zamestnancoch v menu — len admin (Používatelia)
 
+  // Naši zamestnanci a externí šoféri v dvoch tabuľkách — nemiešajú sa (Rado 2. 12.).
+  const ours = visible.filter((e) => e.role !== "externy_sofer");
+  const externals = visible.filter((e) => e.role === "externy_sofer").sort(byKeys((e) => (e.carrierName || "").toLowerCase(), "name"));
+  const table = (list, ext) => (
+      <div className="panel jobs-wrap" style={{ boxShadow: "none", borderRadius: 12 }}>
+        <table className="table-cards jobs-table dense">
+          <thead>
+            <tr>
+              <th>Meno</th>
+              <th>Rola</th>
+              <th>{ext ? "Firma" : "Depo"}</th>
+              <th>Telefón</th>
+              <th>Email</th>
+              <th>Prepojený účet</th>
+              {showArchived && <th>Stav</th>}
+              <th><span className="sr-only">Akcie</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.length === 0 && (
+              <tr><td className="td-plain" colSpan={showArchived ? 8 : 7} style={{ textAlign: "center", padding: 30, color: "var(--text-dim)" }}>{roleFilter || depoFilter || terms.length ? "Žiadny zamestnanec nezodpovedá filtru." : "Zatiaľ žiadni zamestnanci."}</td></tr>
+            )}
+            {list.map((e) => {
+              const linkedProfile = e.linkedUserId ? profileById[e.linkedUserId] : null;
+              const isDuplicate = !e.archived && duplicateKeys.includes(e.name.trim().toLowerCase());
+              const statusPill = e.archived ? <span className="spill">Archivovaný</span> : <span className="spill spill-done">Aktívny</span>;
+              return (
+                <tr key={e.id} id={"emp-row-" + e.id} style={isDuplicate ? { background: "var(--warn-bg)", color: "var(--text)" } : undefined}>
+                  <td className="td-plain">
+                    <span style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "space-between" }}>
+                      <span style={{ fontWeight: 600 }}>
+                        {e.name}
+                        {isDuplicate && (
+                          <span style={{ marginLeft: 6, fontSize: 13, fontWeight: 700, color: "var(--warn)" }} title="Rovnaké meno má aj iný aktívny záznam">
+                            ⚠ duplicita
+                          </span>
+                        )}
+                      </span>
+                      {showArchived && <span className="m-only">{statusPill}</span>}
+                    </span>
+                    <div className="cell-sub m-only">{[roleLabel(e.role), ext ? e.carrierName : e.depo].filter(Boolean).join(" · ")}</div>
+                    {!e.archived && accountRoleDiffers(linkedProfile, e) && <span className="spill spill-warn m-only" style={{ marginLeft: 6 }}>rola účtu: {roleLabel(linkedProfile.role)}</span>}
+                  </td>
+                  <td data-label="Rola" className="who-hide-mobile">{roleLabel(e.role)}{e.alsoObchodnik && <span className="spill spill-active" style={{ marginLeft: 6 }}>aj obchodník</span>}{e.alsoEzTechnik && <span className="spill spill-active" style={{ marginLeft: 6 }}>EZ technik</span>}{e.alsoVeduciDispecer && <span className="spill spill-active" style={{ marginLeft: 6 }}>vedúci dispečer</span>}</td>
+                  <td data-label={ext ? "Firma" : "Depo"} className="who-hide-mobile">{(ext ? e.carrierName : e.depo) || "—"}</td>
+                  <td data-label="Telefón" className="tnum" style={{ whiteSpace: "nowrap" }}>{e.phone || <span style={{ color: "var(--text-dim)" }}>—</span>}</td>
+                  <td data-label="Email" className="who-hide-mobile">{e.email || <span style={{ color: "var(--text-dim)" }}>—</span>}</td>
+                  <td data-label="Prepojený účet" className="who-hide-mobile">
+                    {linkedProfile ? (
+                      onOpenUser ? <button type="button" className="btn-link" title="Otvoriť v Správe používateľov" onClick={() => onOpenUser(linkedProfile)}>✓ {linkedProfile.name}</button> : <span>✓ {linkedProfile.name}</span>
+                    ) : (
+                      <span className="spill spill-wait">Nepriradený</span>
+                    )}
+                    {!e.archived && accountRoleDiffers(linkedProfile, e) && <span className="spill spill-warn" style={{ marginLeft: 6 }} title="Rola prihlasovacieho účtu sa líši od roly tejto karty">rola účtu: {roleLabel(linkedProfile.role)}</span>}
+                  </td>
+                  {showArchived && <td data-label="Stav" className="who-hide-mobile">{statusPill}</td>}
+                  <td className="td-actions" style={{ textAlign: "right" }}>
+                    <KebabMenu
+                      label="⋯"
+                      name="Ďalšie akcie"
+                      actions={[
+                        { label: "Upraviť", onClick: () => onEdit(e) },
+                        { label: e.archived ? "Aktivovať" : "Archivovať", onClick: () => onArchive(e) },
+                        onReassignSales && (e.role === "obchodnik" || e.alsoObchodnik) && { label: "Preradiť zákazky a rezervácie", onClick: () => onReassignSales(e) },
+                        isAdminUser(user) && { label: "Zmazať", onClick: () => onDelete(e.id), danger: true },
+                      ]}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        </div>
+    );
   return (
     <div>
       <h1 className="page-h1">Zamestnanci</h1>
@@ -21605,76 +21685,13 @@ function AdministrativaView({ employees, profiles, user, onAdd, onEdit, onArchiv
         <DepoSeg value={depoFilter || null} onChange={(d) => setDepoFilter(d || "")} options={depoOptions} />
         <button className="btn btn-accent" style={{ marginLeft: "auto" }} onClick={onAdd}>+ Pridať zamestnanca</button>
       </div>
-      <div className="panel jobs-wrap" style={{ boxShadow: "none", borderRadius: 12 }}>
-      <table className="table-cards jobs-table dense">
-        <thead>
-          <tr>
-            <th>Meno</th>
-            <th>Rola</th>
-            <th>Depo</th>
-            <th>Telefón</th>
-            <th>Email</th>
-            <th>Prepojený účet</th>
-            {showArchived && <th>Stav</th>}
-            <th><span className="sr-only">Akcie</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {visible.length === 0 && (
-            <tr><td className="td-plain" colSpan={showArchived ? 8 : 7} style={{ textAlign: "center", padding: 30, color: "var(--text-dim)" }}>{roleFilter || depoFilter || terms.length ? "Žiadny zamestnanec nezodpovedá filtru." : "Zatiaľ žiadni zamestnanci."}</td></tr>
-          )}
-          {visible.map((e) => {
-            const linkedProfile = e.linkedUserId ? profileById[e.linkedUserId] : null;
-            const isDuplicate = !e.archived && duplicateKeys.includes(e.name.trim().toLowerCase());
-            const statusPill = e.archived ? <span className="spill">Archivovaný</span> : <span className="spill spill-done">Aktívny</span>;
-            return (
-              <tr key={e.id} id={"emp-row-" + e.id} style={isDuplicate ? { background: "var(--warn-bg)", color: "var(--text)" } : undefined}>
-                <td className="td-plain">
-                  <span style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "space-between" }}>
-                    <span style={{ fontWeight: 600 }}>
-                      {e.name}
-                      {isDuplicate && (
-                        <span style={{ marginLeft: 6, fontSize: 13, fontWeight: 700, color: "var(--warn)" }} title="Rovnaké meno má aj iný aktívny záznam">
-                          ⚠ duplicita
-                        </span>
-                      )}
-                    </span>
-                    {showArchived && <span className="m-only">{statusPill}</span>}
-                  </span>
-                  <div className="cell-sub m-only">{[roleLabel(e.role), e.depo].filter(Boolean).join(" · ")}</div>
-                  {!e.archived && accountRoleDiffers(linkedProfile, e) && <span className="spill spill-warn m-only" style={{ marginLeft: 6 }}>rola účtu: {roleLabel(linkedProfile.role)}</span>}
-                </td>
-                <td data-label="Rola" className="who-hide-mobile">{roleLabel(e.role)}{e.alsoObchodnik && <span className="spill spill-active" style={{ marginLeft: 6 }}>aj obchodník</span>}{e.alsoEzTechnik && <span className="spill spill-active" style={{ marginLeft: 6 }}>EZ technik</span>}{e.alsoVeduciDispecer && <span className="spill spill-active" style={{ marginLeft: 6 }}>vedúci dispečer</span>}</td>
-                <td data-label="Depo" className="who-hide-mobile">{e.depo || "—"}</td>
-                <td data-label="Telefón" className="tnum" style={{ whiteSpace: "nowrap" }}>{e.phone || <span style={{ color: "var(--text-dim)" }}>—</span>}</td>
-                <td data-label="Email" className="who-hide-mobile">{e.email || <span style={{ color: "var(--text-dim)" }}>—</span>}</td>
-                <td data-label="Prepojený účet" className="who-hide-mobile">
-                  {linkedProfile ? (
-                    onOpenUser ? <button type="button" className="btn-link" title="Otvoriť v Správe používateľov" onClick={() => onOpenUser(linkedProfile)}>✓ {linkedProfile.name}</button> : <span>✓ {linkedProfile.name}</span>
-                  ) : (
-                    <span className="spill spill-wait">Nepriradený</span>
-                  )}
-                  {!e.archived && accountRoleDiffers(linkedProfile, e) && <span className="spill spill-warn" style={{ marginLeft: 6 }} title="Rola prihlasovacieho účtu sa líši od roly tejto karty">rola účtu: {roleLabel(linkedProfile.role)}</span>}
-                </td>
-                {showArchived && <td data-label="Stav" className="who-hide-mobile">{statusPill}</td>}
-                <td className="td-actions" style={{ textAlign: "right" }}>
-                  <KebabMenu
-                    label="⋯"
-                    name="Ďalšie akcie"
-                    actions={[
-                      { label: "Upraviť", onClick: () => onEdit(e) },
-                      { label: e.archived ? "Aktivovať" : "Archivovať", onClick: () => onArchive(e) },
-                      onReassignSales && (e.role === "obchodnik" || e.alsoObchodnik) && { label: "Preradiť zákazky a rezervácie", onClick: () => onReassignSales(e) },
-                      isAdminUser(user) && { label: "Zmazať", onClick: () => onDelete(e.id), danger: true },
-                    ]}
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      </div>
+      {(ours.length > 0 || externals.length === 0) && table(ours, false)}
+      {externals.length > 0 && (
+        <>
+          <h2 className="today-sec" style={{ margin: "22px 0 8px" }}>Externí šoféri · {externals.length}</h2>
+          {table(externals, true)}
+        </>
+      )}
     </div>
   );
 }
@@ -26698,7 +26715,7 @@ function JobDetailModal({ privNote, privNoteBy, onSavePrivNote, saleTicket, onOp
    Nezáväzná rezervácia stroja — pre obchodníkov (aj dispečera/vedúceho
    požičovne, ktorí si ju vedia rovno aj sami schváliť).
 --------------------------------------------------------- */
-function AddReservationModal({ machines, jobs, reservations, damages, salespeople, customers, blacklist, onSaveCustomer, onAddNewContact, prefillMachineId, existing, draft, currentUser, onClose, onSave }) {
+function AddReservationModal({ machines, jobs, reservations, damages, salespeople, customers, blacklist, onSaveCustomer, onAddNewContact, prefillMachineId, prefillStart, existing, draft, currentUser, onClose, onSave }) {
   const src = existing || draft; // draft: nová rezervácia po výpadku servera — okno sa otvorí znova s rozpísanými údajmi
   const [machineId, setMachineId] = useState(src?.machineId || prefillMachineId || "");
   const [customer, setCustomer] = useState(src?.customer || "");
@@ -26712,7 +26729,7 @@ function AddReservationModal({ machines, jobs, reservations, damages, salespeopl
   const blacklistMatch = customer.trim() ? findBlacklistEntry(blacklist, customer, (customers || []).find((c) => c.id === selectedCustomerId)?.ico, selectedCustomerId) || findBlacklistNameTwin(blacklist, customer, (customers || []).find((c) => c.id === selectedCustomerId)?.ico) : null;
   const [toLocation, setToLocation] = useState(src?.toLocation || "");
   const [obchodnik, setObchodnik] = useState(src?.obchodnik || (salespeople.some((s) => s.name === currentUser?.name) ? currentUser.name : ""));
-  const [expectedStart, setExpectedStart] = useState(src?.expectedStart || todayISO());
+  const [expectedStart, setExpectedStart] = useState(src?.expectedStart || (prefillStart && prefillStart > todayISO() ? prefillStart : todayISO())); // z bunky kalendára (minulý deň → dnes)
   const [expectedEnd, setExpectedEnd] = useState(src?.expectedEnd || "");
   const [notes, setNotes] = useState(src?.notes || "");
   const [saveCustomer, setSaveCustomer] = useState(!existing);
@@ -29924,7 +29941,7 @@ const CalendarGrid = React.memo(function CalendarGrid({
   );
 });
 
-function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, reservations, damages, salespeople, today, driverById, drivers, user, machineModels, onOpenCard, onOpenJob, onOpenReservation, onAddJob, onUpdateJob, onUpdateReservation, departedJobIds, transportNotes, onAddTransportNote, onConfirmTransportNote, onDeleteTransportNote, onOpenDamage, technicians }) {
+function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, reservations, damages, salespeople, today, driverById, drivers, user, machineModels, onOpenCard, onOpenJob, onOpenReservation, onAddJob, onAddReservation, onUpdateJob, onUpdateReservation, departedJobIds, transportNotes, onAddTransportNote, onConfirmTransportNote, onDeleteTransportNote, onOpenDamage, technicians }) {
   const [breakdownChoice, setBreakdownChoice] = useState(null); // { machineId, date, damage }
   // Stroj z flotily so schválenou prípravou na predaj: pás „Na predaj“ od schválenia do zrušenia / archivácie (1.0.876).
   const saleByMachine = useMemo(() => Object.fromEntries((saleTickets || []).filter((d) => d.saleMachineId && (d.saleStatus === "schvalena" || d.saleStatus === "aktivny"))
@@ -29946,10 +29963,12 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
   const [newTransport, setNewTransport] = useState(null); // { machineId, date } — formulár na založenie poznámky
   const [transportDetail, setTransportDetail] = useState(null); // existujúca poznámka — potvrdiť/zmazať
   function handleCellClick(machineId, date) {
-    const hasJob = !!onAddJob;
-    if (hasJob && canTransportNote) setCellChoice({ machineId, date });
+    const hasJob = !!onAddJob, hasRes = !!onAddReservation;
+    // Viac možností → okno „Čo chcete vytvoriť?“ (Zákazka · Prevoz · Nezáväzná rezervácia — Rado 2. 12., požiadavka dispečingu).
+    if ([hasJob, canTransportNote, hasRes].filter(Boolean).length > 1) setCellChoice({ machineId, date });
     else if (canTransportNote) setNewTransport({ machineId, date });
     else if (hasJob) onAddJob(machineId, date);
+    else if (hasRes) onAddReservation(machineId, date);
   }
   // Fullscreen gantt — namiesto pevných "65vh" (zbytočná prázdna plocha pod
   // tabuľkou na vyšších oknách) sa výška dopočíta na zvyšok viditeľnej
@@ -30457,7 +30476,7 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
             HEADER_HEIGHT={HEADER_HEIGHT}
             jobsByMachine={jobsByMachine}
             onOpenCard={onOpenCard}
-            onCellClick={onAddJob || canTransportNote ? handleCellClick : undefined}
+            onCellClick={onAddJob || canTransportNote || onAddReservation ? handleCellClick : undefined}
             transportNotesByMachine={transportNotesByMachine}
             canTransportNote={canTransportNote}
             onOpenTransportDetail={(note) => setTransportDetail(note)}
@@ -30543,13 +30562,16 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
         <div className="tnum" style={{ fontSize: 15, marginBottom: 14 }}>
           <b>{machines.find((m) => m.id === cellChoice.machineId)?.code}</b> · {fmtDate(cellChoice.date)}
         </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button className="btn btn-accent" style={{ flex: 1, minHeight: 48, fontSize: 15 }} onClick={() => { const c = cellChoice; setCellChoice(null); onAddJob(c.machineId, c.date); }}>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {onAddJob && <button className="btn btn-accent" style={{ flex: "1 1 120px", minHeight: 48, fontSize: 15 }} onClick={() => { const c = cellChoice; setCellChoice(null); onAddJob(c.machineId, c.date); }}>
             Zákazka
-          </button>
-          <button className="btn btn-outline" style={{ flex: 1, minHeight: 48, fontSize: 15 }} onClick={() => { const c = cellChoice; setCellChoice(null); setNewTransport(c); }}>
+          </button>}
+          {canTransportNote && <button className="btn btn-outline" style={{ flex: "1 1 120px", minHeight: 48, fontSize: 15 }} onClick={() => { const c = cellChoice; setCellChoice(null); setNewTransport(c); }}>
             <NavIcon id="prepravy" size={16} /> Prevoz
-          </button>
+          </button>}
+          {onAddReservation && <button className="btn btn-outline" style={{ flex: "1 1 120px", minHeight: 48, fontSize: 15 }} onClick={() => { const c = cellChoice; setCellChoice(null); onAddReservation(c.machineId, c.date); }}>
+            Nezáväzná rezervácia
+          </button>}
         </div>
       </Modal>
     )}
@@ -40685,10 +40707,10 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
     { key: "poznamka", label: "Poznámka" },
   ];
 
-  // Vyhľadávanie histórie — naprieč VŠETKÝMI depami (u technika len jeho
-  // vlastné) a CELÝM časom, nezávisle od filtra obdobia a aktívnej záložky.
+  // Vyhľadávanie histórie — v zvolenom depe, pri „Všetky“ naprieč depami (Rado 2. 12.; technik len svoje),
+  // CELÝM časom, nezávisle od filtra obdobia.
   const searchScope = canManage
-    ? (allowedDepos ? spareParts.filter((p) => allowedDepos.includes(p.depo)) : spareParts)
+    ? (depo != null ? spareParts.filter((p) => (p.depo || "") === depo) : allowedDepos ? spareParts.filter((p) => allowedDepos.includes(p.depo)) : spareParts)
     : spareParts.filter((p) => p.depo === myDepo);
   const q = searchQuery.trim().toLowerCase();
   const searchResults = q
@@ -40880,7 +40902,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
       )}
 
       <div className="tbar" style={{ marginBottom: 4 }}>
-        <SearchInput placeholder="Hľadať diel (číslo, popis) — všetky depá… (viac oddeľte čiarkou)" value={searchQuery} onChange={setSearchQuery} style={{ flex: "1 1 280px", maxWidth: 480 }} />
+        <SearchInput placeholder={`Hľadať diel (číslo, popis) — ${depo != null ? depo || "bez depa" : "všetky depá"}… (viac oddeľte čiarkou)`} value={searchQuery} onChange={setSearchQuery} style={{ flex: "1 1 280px", maxWidth: 480 }} />
         {q && <button className="btn btn-outline" onClick={() => setSearchQuery("")}>✕ Zrušiť hľadanie</button>}
         <SortSelect ls={ls} cols={[["dodavatel", "Dodávateľ"], ["cisloDielu", "Číslo dielu"], ["popisDielu", "Popis dielu"], ["pocetKusov", "Počet kusov"], ["urcenie", "Určenie"], ["stav", "Stav"], ["datum", "Dátum objednania"], ["nakupna", "Nákupná objednávka"]]} />
         {!q && (
@@ -40905,7 +40927,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "16px 0 8px" }}>
             <h2 className="today-sec" style={{ margin: 0 }}>
-              Výsledky hľadania · {searchResults.length}
+              Výsledky hľadania{depo != null ? ` · ${depo || "bez depa"}` : " · všetky depá"} · {searchResults.length}
             </h2>
             {searchResults.length > 0 && (
               <button className="btn btn-outline" style={{ minHeight: 32, fontSize: 13, padding: "2px 10px" }} onClick={() => exportSparePartsCSV(searchResults, `nahradne-diely-hladanie-${q}.csv`)}>
@@ -40917,12 +40939,12 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
             <table className="table-cards jobs-table" style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead>
                 <tr>
-                  {[["depo", "Depo"], ["urcenie", "Určenie"], ["stav", "Stav"], ["datum", "Dátum objednania"], ["nakupna", "Nákupná objednávka"], ["dodavatel", "Dodávateľ"], ["pocetKusov", "Počet kusov"], ["cisloDielu", "Číslo dielu"], ["popisDielu", "Popis dielu"]].map(([k, l]) => <SortTh key={k} ls={ls} k={k} style={{ whiteSpace: "nowrap" }}>{l}</SortTh>)}
+                  {[["depo", "Depo"], ["urcenie", "Určenie"], ["stav", "Stav"], ["datum", "Dátum objednania"], ["nakupna", "Nákupná objednávka"], ["dodavatel", "Dodávateľ"], ["pocetKusov", "Počet kusov"], ["cisloDielu", "Číslo dielu"], ["popisDielu", "Popis dielu"], ["poznamka", "Poznámka"]].map(([k, l]) => <SortTh key={k} ls={ls} k={k} style={{ whiteSpace: "nowrap" }}>{l}</SortTh>)}
                 </tr>
               </thead>
               <tbody>
                 {searchResults.length === 0 ? (
-                  <tr><td className="td-plain" colSpan={9} style={{ color: "var(--text-dim)" }}>Nič sa nenašlo.</td></tr>
+                  <tr><td className="td-plain" colSpan={10} style={{ color: "var(--text-dim)" }}>Nič sa nenašlo.</td></tr>
                 ) : (
                   searchResults.slice(0, shown).map((p) => (
                     <tr key={p.id} id={`sp-${p.id}`}>
@@ -40939,6 +40961,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                       <td data-label="Počet kusov">{p.pocetKusov || "—"}</td>
                       <td data-label="Číslo dielu">{p.cisloDielu}</td>
                       <td data-label="Popis dielu">{p.popisDielu}</td>
+                      <td data-label="Poznámka" style={{ whiteSpace: "pre-wrap", overflowWrap: "break-word", minWidth: 120 }}>{p.poznamka || "—"}</td>
                     </tr>
                   ))
                 )}
