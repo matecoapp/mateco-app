@@ -49,6 +49,7 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
+    { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne", "admin", "fakturant_pozicovna"], text: "Protokol pri zvoze: „Čistota stroja“ je vždy „Potrebné umytie“ (fakturuje sa zákazníkovi), „Zaškolenie obsluhy“ sa pri vrátení nevypĺňa; pri kľúčoch sa zadáva počet kusov (aj pri odovzdaní)." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin", "technik", "veduci_servisu", "dispecer_servisu"], text: "Externý stroj: „Odkiaľ (depo)“ sa predvyplní na Externé — pri depe Externé sa kontrola checkera nezakladá; z nášho depa áno." },
     { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Upozornenia k revízii a úradnej skúške ich tak aj volajú („Protokol k revízii odoslaný“) a otvoria obrazovku Revízie/Úradné skúšky." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin", "dispecer_servisu", "veduci_servisu"], text: "Výber kontaktnej osoby ukazuje aj telefón — rovnaké priezviská vo firme sa dajú rozlíšiť." },
@@ -1697,7 +1698,8 @@ function openPrintableHandoverProtocol(job, machine, p, opts = {}) {
       const mark = status === "ok" ? "✓" : status === "problem" ? "✗" : "—";
       const markClass = status === "ok" ? "ok" : status === "problem" ? "bad" : "";
       const note = status === "problem" && item[noteKey] ? `<div class="itemnote">${esc(item[noteKey])}</div>` : "";
-      return `<div class="checkrow"><span>${i + 1}. ${esc(label)}</span><span class="mark ${markClass}">${mark}</span></div>${note}`;
+      const cnt = item[phaseKey === "returnStatus" ? "returnCount" : "handoverCount"]; // počet kľúčov (Rado 2. 12.)
+      return `<div class="checkrow"><span>${i + 1}. ${esc(label)}${cnt !== undefined && cnt !== "" ? ` (${esc(cnt)} ${en ? "pcs" : "ks"})` : ""}</span><span class="mark ${markClass}">${mark}</span></div>${note}`;
     }).join("");
   }
   // Vedľajšie akcie lišty (na mobile v ⋯) — jediné červené je Tlačiť.
@@ -23963,18 +23965,22 @@ function allOkStagger(e) {
   ckl.dataset.allok = "";
   setTimeout(() => delete ckl.dataset.allok, 600);
 }
-const ckDone = (it, statusKey, noteKey) => it?.[statusKey] === "ok" || (it?.[statusKey] === "problem" && !!String(it?.[noteKey] || "").trim());
+// Pri zvoze je „2. Čistota stroja“ vždy „Potrebné umytie“ — umytie sa vždy fakturuje zákazníkovi; šofér bod neodškrtáva (Rado 2. 12.).
+// „3. Zaškolenie obsluhy“ pri zvoze nevzťahuje sa („na“, v tlači „—“); pri „10. Kľúče“ sa zadáva počet kusov (Rado 2. 12.).
+const RETURN_WASH_IDX = 1, RETURN_WASH_NOTE = "Potrebné umytie", RETURN_SKIP_IDX = 2, KEYS_IDX = 9;
+const withReturnWash = (list) => list.map((it, i) => (i === RETURN_WASH_IDX ? { ...(it || {}), returnStatus: "problem", returnNote: RETURN_WASH_NOTE } : i === RETURN_SKIP_IDX ? { ...(it || {}), returnStatus: "na", returnNote: "" } : it));
+const ckDone = (it, statusKey, noteKey) => it?.[statusKey] === "ok" || it?.[statusKey] === "na" || (it?.[statusKey] === "problem" && !!String(it?.[noteKey] || "").trim());
 // Čo v checkliste chýba: nevyplnené body, alebo „Problém“ bez popisu (číslo bodu, k38 terén D1).
 const ckMissing = (checklist, statusKey, noteKey) => {
   const items = HANDOVER_CHECKLIST_ITEMS.map((_, i) => checklist[i]);
   const noNote = items.map((it, i) => (it?.[statusKey] === "problem" && !ckDone(it, statusKey, noteKey) ? i + 1 : null)).filter(Boolean);
-  return [items.some((it) => it?.[statusKey] !== "ok" && it?.[statusKey] !== "problem") && "všetky body checklistu", noNote.length > 0 && `popis problému pri ${noNote.length > 1 ? "bodoch" : "bode"} ${noNote.join(", ")}`];
+  return [items.some((it) => it?.[statusKey] !== "ok" && it?.[statusKey] !== "problem" && it?.[statusKey] !== "na") && "všetky body checklistu", noNote.length > 0 && `popis problému pri ${noNote.length > 1 ? "bodoch" : "bode"} ${noNote.join(", ")}`];
 };
-function ChecklistEditor({ checklist: raw, statusKey, noteKey, onChange, onAllOk }) {
+function ChecklistEditor({ checklist: raw, statusKey, noteKey, onChange, onAllOk, washLocked }) {
   // Vždy plná dĺžka podľa HANDOVER_CHECKLIST_ITEMS (staršie/neúplné záznamy).
   const checklist = HANDOVER_CHECKLIST_ITEMS.map((_, i) => raw[i] || {});
   const setItem = (i, patch) => onChange(checklist.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
-  const anyEmpty = checklist.some((it) => it[statusKey] !== "ok" && it[statusKey] !== "problem");
+  const anyEmpty = checklist.some((it) => it[statusKey] !== "ok" && it[statusKey] !== "problem" && it[statusKey] !== "na");
   return (
     <>
       {anyEmpty && (
@@ -23983,7 +23989,7 @@ function ChecklistEditor({ checklist: raw, statusKey, noteKey, onChange, onAllOk
             type="button"
             className="btn btn-outline"
             style={{ minHeight: 48, color: "var(--s-done)", borderColor: "#9CCBA9" }}
-            onClick={(e) => { allOkStagger(e); onChange(checklist.map((it) => (it[statusKey] === "problem" ? it : { ...it, [statusKey]: "ok" }))); onAllOk?.(); }}
+            onClick={(e) => { allOkStagger(e); onChange(checklist.map((it) => (it[statusKey] === "problem" || it[statusKey] === "na" ? it : { ...it, [statusKey]: "ok" }))); onAllOk?.(); }}
           >
             ✓ Všetko v poriadku
           </button>
@@ -23994,6 +24000,18 @@ function ChecklistEditor({ checklist: raw, statusKey, noteKey, onChange, onAllOk
         {HANDOVER_CHECKLIST_ITEMS.map((label, i) => {
           const item = checklist[i] || {};
           const status = item[statusKey];
+          if (washLocked && i === RETURN_SKIP_IDX) return (
+            <div key={i} className="cki" style={{ "--i": i, opacity: 0.6 }}>
+              <span className="ckt">{i + 1}. {label}</span>
+              <span className="fhint" style={{ marginTop: 0 }}>pri vrátení sa nevzťahuje</span>
+            </div>
+          );
+          if (washLocked && i === RETURN_WASH_IDX) return (
+            <div key={i} className="cki prob" style={{ "--i": i }}>
+              <span className="ckt">{i + 1}. {label}</span>
+              <div className="fnote fnote-y" role="note" style={{ margin: "6px 0 0" }}>⚠ {RETURN_WASH_NOTE} — pri vrátení vždy, fakturuje sa zákazníkovi</div>
+            </div>
+          );
           return (
             <div key={i} className={`cki${status === "problem" ? " prob" : ""}`} style={{ "--i": i }} data-miss={!ckDone(item, statusKey, noteKey) || undefined}>
               <span className="ckt">{i + 1}. {label}</span>
@@ -24015,6 +24033,12 @@ function ChecklistEditor({ checklist: raw, statusKey, noteKey, onChange, onAllOk
                 />
               )}
               {status === "problem" && !String(item[noteKey] || "").trim() && <div className="fhint" style={{ marginTop: 4, color: "var(--danger-text)" }}>Bez popisu problému sa nedá uložiť.</div>}
+              {i === KEYS_IDX && (() => { const ck = statusKey === "returnStatus" ? "returnCount" : "handoverCount"; return (
+                <label style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, fontSize: 14 }}>
+                  Počet kľúčov
+                  <input type="number" inputMode="numeric" min="0" max="99" aria-label="Počet kľúčov" value={item[ck] ?? ""} onChange={(e) => setItem(i, { [ck]: e.target.value === "" ? "" : String(Math.max(0, Math.min(99, Math.floor(Number(e.target.value) || 0)))) })} style={{ width: 80, minHeight: 40 }} /> ks
+                </label>
+              ); })()}
             </div>
           );
         })}
@@ -24722,6 +24746,8 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
   const statusKey = isReturnPhase ? "returnStatus" : "handoverStatus";
   const noteKey = isReturnPhase ? "returnNote" : "handoverNote";
   const isCorrection = existing && ((isReturnPhase && existing.returnDone) || (!isReturnPhase && existing.handoverDone));
+  const washLocked = isReturnPhase && !isCorrection;
+  useEffect(() => { if (washLocked) setChecklist((c) => (c[RETURN_WASH_IDX]?.returnStatus === "problem" && c[RETURN_WASH_IDX]?.returnNote === RETURN_WASH_NOTE ? c : withReturnWash(c))); }, [washLocked]);
   // Podpis uloženej fázy je len na čítanie (rozhodnutie 4. 11.) — chýbajúci sa pri oprave dá doplniť.
   // Potvrdenie/nesúhlas zákazníka v portáli je jeho podpis — „nebol prítomný“ ani podpis nájomcu sa potom nemenia (mení len admin).
   const customerConfirm = existing?.[isReturnPhase ? "returnCustomerConfirm" : "handoverCustomerConfirm"] || null;
@@ -25240,15 +25266,16 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
 
       <FormStep n={1} title="Predmet kontroly" right={<span className="spill tnum">{checklist.filter((it) => ckDone(it, statusKey, noteKey)).length} / {HANDOVER_CHECKLIST_ITEMS.length}</span>} />
       {cklCollapsed && checklistComplete ? (() => {
-        const probN = checklist.filter((it) => it?.[statusKey] === "problem").length;
+        const probN = checklist.filter((it, i) => it?.[statusKey] === "problem" && !(washLocked && i === RETURN_WASH_IDX)).length; // umytie pri zvoze nie je „problém“
+        const okN = checklist.filter((it) => it?.[statusKey] === "ok").length; // „nevzťahuje sa“ (zaškolenie pri zvoze) sa nepočíta
         return (
           <button type="button" className="today-row" style={{ minHeight: 52, marginBottom: 10 }} onClick={() => setCklCollapsed(false)}>
-            <span style={{ flex: 1 }}><strong style={{ color: "var(--ok)" }}>✓ {HANDOVER_CHECKLIST_ITEMS.length - probN}/{HANDOVER_CHECKLIST_ITEMS.length} v poriadku</strong>{probN > 0 && <strong style={{ color: "var(--danger-text)" }}> · {plural(probN, "problém", "problémy", "problémov")}</strong>}</span>
+            <span style={{ flex: 1 }}><strong style={{ color: "var(--ok)" }}>✓ {okN}/{HANDOVER_CHECKLIST_ITEMS.length} v poriadku</strong>{washLocked && <strong style={{ color: "var(--warn-text, var(--warn))" }}> · {RETURN_WASH_NOTE.toLowerCase()}</strong>}{probN > 0 && <strong style={{ color: "var(--danger-text)" }}> · {plural(probN, "problém", "problémy", "problémov")}</strong>}</span>
             <span style={{ color: "var(--text-dim)" }}>upraviť ›</span>
           </button>
         );
       })() : (
-        <ChecklistEditor checklist={checklist} statusKey={statusKey} noteKey={noteKey} onChange={setChecklist}
+        <ChecklistEditor checklist={checklist} statusKey={statusKey} noteKey={noteKey} washLocked={washLocked} onChange={(c) => setChecklist(washLocked ? withReturnWash(c) : c)}
           onAllOk={() => { setCklCollapsed(true); setTimeout(() => photosStepRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }} />
       )}
 

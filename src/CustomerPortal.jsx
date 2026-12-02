@@ -87,7 +87,8 @@ function buildOfficialProtocolHtml(data, en) {
       const mark = status === "ok" ? "✓" : status === "problem" ? "✗" : "—";
       const markClass = status === "ok" ? "ok" : status === "problem" ? "bad" : "";
       const note = status === "problem" && item[noteKey] ? `<div class="itemnote">${esc(item[noteKey])}</div>` : "";
-      return `<div class="checkrow"><span>${i + 1}. ${esc(label)}</span><span class="mark ${markClass}">${mark}</span></div>${note}`;
+      const cnt = item[statusKey === "returnStatus" ? "returnCount" : "handoverCount"]; // počet kľúčov (rovnako ako tlač v platforme)
+      return `<div class="checkrow"><span>${i + 1}. ${esc(label)}${cnt !== undefined && cnt !== "" ? ` (${esc(cnt)} ${en ? "pcs" : "ks"})` : ""}</span><span class="mark ${markClass}">${mark}</span></div>${note}`;
     }).join("");
   }
   // Mobil: A4 sa zmenší na šírku displeja ako FIT_PAGE_JS v App.jsx (screen.width: nové okno by telefón roztiahol na šírku A4); tlač v plnej veľkosti.
