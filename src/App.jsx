@@ -49,6 +49,9 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin", "dispecer_servisu", "veduci_servisu"], text: "Nový zákazník v zákazke, rezervácii alebo externej zákazke: hneď sa dá zadať IČO a fakturačná adresa (idú do ERP podkladov a na protokol)." },
+    { roles: ["admin", "veduci_pozicovne", "dispecer_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zákazníci: upozornenie na firmy bez IČO alebo fakturačnej adresy a tlačidlo „Zobraziť len ich“." },
+    { roles: ["obchodnik_predaja"], text: "„+ Nové“ má aj Nahlásiť poruchu — rovnako ako ostatní (stroj z flotily, neznáme sériové číslo, externý stroj)." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár: klik na deň stroja ponúkne aj „Nezáväzná rezervácia“ — stroj a dátum sa predvyplnia." },
     { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Zamestnanci: externí šoféri sú v samostatnej tabuľke s firmou dopravcu." },
     { roles: ["admin", "veduci_servisu", "dispecer_servisu", "technik", "veduci_technik_ba"], text: "Náhradné diely: hľadanie platí pre zvolené depo (pri „Všetky“ všade) a výsledky ukazujú poznámku." },
@@ -1481,7 +1484,7 @@ const PERM = {
   damage_delete: ["veduci_servisu", "dispecer_servisu"],
   damage_clear_all: [], // len administrátor
   damage_import_csv: [], // len admin (import pred pilotom)
-  damage_quick_report: ["technik", "sofer", "externy_sofer", "obchodnik", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "veduci_pozicovne", "veduci_technik_ba"],
+  damage_quick_report: ["technik", "sofer", "externy_sofer", "obchodnik", "obchodnik_predaja", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "veduci_pozicovne", "veduci_technik_ba"],
   external_add: ["veduci_servisu", "dispecer_servisu"],
   external_assign: ["veduci_servisu", "dispecer_servisu", "veduci_technik_ba"],
   external_status: ["veduci_servisu", "dispecer_servisu"],
@@ -9368,7 +9371,7 @@ function DispatcherApp() {
   // contacts: voliteľné, len pre kontaktné osoby pridané cez "+ Nová kontaktná
   // osoba" ešte predtým, než mal zákazník vlastné ID (nový zákazník na zákazke) —
   // pre už existujúceho zákazníka sa dopĺňajú (nie prepíšu) k tým, čo už má.
-  function upsertCustomer({ firma, cisloOdberatela, ico, kontakt, email, telefon, contacts }) {
+  function upsertCustomer({ firma, cisloOdberatela, ico, fakturacnaAdresa, kontakt, email, telefon, contacts }) {
     if (!firma || !firma.trim()) return;
     const name = firma.trim();
     const existing = customers.find((c) => c.firma.toLowerCase() === name.toLowerCase());
@@ -9380,6 +9383,7 @@ function DispatcherApp() {
                 ...c,
                 cisloOdberatela: cisloOdberatela || c.cisloOdberatela,
                 ico: icoKey(ico) || c.ico,
+                fakturacnaAdresa: c.fakturacnaAdresa || (fakturacnaAdresa || "").replace(/\s+/g, " ").trim().slice(0, 300),
                 // Všeobecný kontakt firmy sa z formulára zákazky len dopĺňa (údaje kontaktnej osoby ho neprepíšu).
                 kontakt: c.kontakt || kontakt || "",
                 email: c.email || email || "",
@@ -9397,6 +9401,7 @@ function DispatcherApp() {
           firma: name,
           cisloOdberatela: cisloOdberatela || "",
           ico: icoKey(ico),
+          fakturacnaAdresa: (fakturacnaAdresa || "").replace(/\s+/g, " ").trim().slice(0, 300), // nový zákazník zo zákazky — ide do ERP podkladov a na protokol (Rado 2. 12.)
           kontakt: kontakt || "",
           email: email || "",
           telefon: telefon || "",
@@ -14194,7 +14199,7 @@ function DispatcherApp() {
   const navModules = buildNavModules(effectiveUser, 0, myEmployee, navCounts);
   const navGo = async (m, v) => { if (_leaveGuard && !(await _leaveGuard())) return; setModule(m); setView(v); window.scrollTo(0, 0); }; // nová obrazovka od začiatku (nie posunutá ako predošlá)
   const navPickDoc = (m, st) => { if (!st.url) setModule(m); pickDocumentsSubView(st); };
-  // R7: obchodník predaja má jedinú obrazovku s vlastným „+ Nová príprava na predaj“ — bez lišty, „+“ a „+ Nové ▾“
+  // R7: obchodník predaja má vlastné „+ Nová príprava na predaj“; v „+ Nové ▾“ má len Nahlásiť poruchu a Novú prípravu (Rado 2. 12.)
   const hasMobileBar = !!effectiveUser && effectiveUser.role !== "nezaradeny"; // obchodník predaja: Príprava na predaj + Stroje (Rado 26a)
   const quickActions = [
     can(effectiveUser, "job_add") && { key: "job", label: "Nová zákazka", onClick: () => setShowAddJob({}) },
@@ -14206,6 +14211,8 @@ function DispatcherApp() {
     can(effectiveUser, "external_add") && { key: "ext", label: "Externá servisná zákazka", onClick: () => setShowExternalReport(true) },
     can(effectiveUser, "sale_request") && { key: "predaj", label: "Nová príprava na predaj", onClick: () => setShowNewSalePrep(true) },
   ].filter(Boolean);
+  // Obchodník predaja: v „+ Nové“ len Nahlásiť poruchu a Novú prípravu na predaj (Rado 2. 12.).
+  const salesActions = quickActions.filter((a) => a.key === "porucha" || a.key === "predaj");
 
   return (
     <div className={`app-shell${darkMode ? " dark" : ""}`}>
@@ -14244,7 +14251,7 @@ function DispatcherApp() {
         onOpenPhoneDirectory={salesOnly ? null : () => setShowPhoneDirectory(true)} /* obchodník predaja zamestnancov nevidí */
         searchIndex={searchIndex}
         onSearchNavigate={handleSearchNavigate}
-        quickActions={salesOnly ? [] : quickActions}
+        quickActions={salesOnly ? salesActions : quickActions}
         phoneInBar={mobileBarHasPhone(effectiveUser?.role)}
       />
       {lateTables > 0 && (
@@ -14342,7 +14349,7 @@ function DispatcherApp() {
       <div className="app-body-row">
         <SideMenu modules={navModules} module={module} view={view} onGo={navGo} onPickDoc={navPickDoc} onOpenPhoneDirectory={salesOnly ? null : () => setShowPhoneDirectory(true)} />
         {hasMobileBar && (
-          <MobileTabBar modules={navModules} module={module} view={view} role={effectiveUser?.role} actions={salesOnly ? [] : quickActions} onGo={navGo} onPickDoc={navPickDoc} onOpenPhoneDirectory={salesOnly ? null : () => setShowPhoneDirectory(true)} />
+          <MobileTabBar modules={navModules} module={module} view={view} role={effectiveUser?.role} actions={salesOnly ? salesActions : quickActions} onGo={navGo} onPickDoc={navPickDoc} onOpenPhoneDirectory={salesOnly ? null : () => setShowPhoneDirectory(true)} />
         )}
       <main
         className={`app-main${
@@ -15322,7 +15329,7 @@ function DispatcherApp() {
       </div>
 
       {tourOpen && effectiveUser && (
-        <PlatformTour role={effectiveUser.role} modules={navModules} hasActions={!salesOnly && quickActions.length > 0} hidden={currentUser?.tourHidden} onGo={navGo} bottom={hasMobileBar ? 84 : 20}
+        <PlatformTour role={effectiveUser.role} modules={navModules} hasActions={(salesOnly ? salesActions : quickActions).length > 0} hidden={currentUser?.tourHidden} onGo={navGo} bottom={hasMobileBar ? 84 : 20}
           onClose={(hide) => { setTourOpen(false); if (hide !== !!currentUser?.tourHidden) updateProfileInfo(currentUser.id, { tourHidden: hide }); }} />
       )}
       {!tourOpen && whatsNew && whatsNew.length > 0 && (
@@ -21700,11 +21707,23 @@ function AdministrativaView({ employees, profiles, user, onAdd, onEdit, onArchiv
 // Podobní zákazníci: rovnaké IČO alebo názov bez diakritiky, právnej formy a interpunkcie (jeden obsahuje druhý).
 const custKey = (x) => (x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
   .replace(/\b(spol|s\.?\s*r\.?\s*o|a\.?\s*s|k\.?\s*s|v\.?\s*o\.?\s*s|sro|as|ks|vos)\b\.?/g, " ").replace(/[^a-z0-9]+/g, "");
+// Nový zákazník (nie je v zozname) zo zákazky, rezervácie alebo externej zákazky: IČO a fakturačná adresa sa uložia s ním (Rado 2. 12.).
+function NewCustomerFields({ ico, addr, onIco, onAddr }) {
+  return (
+    <div style={{ marginTop: 8 }}>
+      <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 6 }}>Nový zákazník — IČO a fakturačná adresa idú do ERP podkladov a na protokol o odovzdaní.</div>
+      <div className="fgrid2">
+        <Field label="IČO"><input aria-label="IČO nového zákazníka" value={ico} inputMode="numeric" maxLength={20} placeholder="napr. 36123456" onChange={(e) => onIco(e.target.value)} style={{ width: "100%" }} /></Field>
+        <Field label="Fakturačná adresa"><input aria-label="Fakturačná adresa nového zákazníka" value={addr} maxLength={300} placeholder="ulica, PSČ, mesto" onChange={(e) => onAddr(e.target.value)} style={{ width: "100%" }} /></Field>
+      </div>
+    </div>
+  );
+}
 // Podobný (nie presne zhodný) existujúci zákazník — upozorniť, inak vznikne duplicita. Uloženie neblokuje.
-function SimilarCustomerNote({ customers, value, selectedId, onUse }) {
+function SimilarCustomerNote({ customers, value, ico, selectedId, onUse }) {
   const v = (value || "").trim();
   if (selectedId || !v || (customers || []).some((c) => (c.firma || "").trim().toLowerCase() === v.toLowerCase())) return null;
-  const list = similarCustomers(customers, v);
+  const list = similarCustomers(customers, v, ico);
   if (!list.length) return null;
   return (
     <div role="alert" className="fnote fnote-y" style={{ marginTop: 6 }}>
@@ -21969,12 +21988,16 @@ function CustomersView({ customers, jobs, blacklist, user, onAdd, onImport, onOp
   const canAdd = can(user, "customer_add");
   const q = search.trim().toLowerCase();
   const terms = searchTerms(search);
+  // Zákazníci bez IČO alebo fakturačnej adresy — chýbajú v ERP podkladoch a na protokole (Rado 2. 12.).
+  const missingOf = (c) => [!String(c.ico || "").trim() && "IČO", !String(c.fakturacnaAdresa || "").trim() && "adresa"].filter(Boolean);
+  const missingCount = customers.filter((c) => missingOf(c).length).length;
+  const [onlyMissing, setOnlyMissing] = useState(false);
   const visible = (terms.length ? customers.filter((c) => terms.some((t) => (c.firma || "").toLowerCase().includes(t))) : customers)
-    .slice()
+    .filter((c) => !onlyMissing || missingOf(c).length)
     .sort(byKeys("firma"));
   // Po 200 ako Zákazky (rozhodnutie 24. 10.) — pri tisícoch zákazníkov sa nevykresľujú všetci naraz.
   const [shown, setShown] = useState(200);
-  useEffect(() => setShown(200), [q]);
+  useEffect(() => setShown(200), [q, onlyMissing]);
   const activeByFirma = useMemo(() => {
     const m = {};
     jobs.forEach((j) => { if (j.status !== "completed") m[j.customer] = (m[j.customer] || 0) + 1; });
@@ -22001,6 +22024,12 @@ function CustomersView({ customers, jobs, blacklist, user, onAdd, onImport, onOp
           </div>
         )}
       </div>
+      {(missingCount > 0 || onlyMissing) && (
+        <div className="fnote fnote-y" role="status" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 12px" }}>
+          <span>{onlyMissing ? `Zobrazení len zákazníci bez IČO alebo fakturačnej adresy (${missingCount}).` : `${plural(missingCount, "zákazník nemá", "zákazníci nemajú", "zákazníkov nemá")} IČO alebo fakturačnú adresu — chýba to v ERP podkladoch a na protokole.`}</span>
+          <button type="button" className="btn btn-outline" style={{ minHeight: 36 }} onClick={() => setOnlyMissing((v) => !v)}>{onlyMissing ? "Zobraziť všetkých" : "Zobraziť len ich"}</button>
+        </div>
+      )}
       <div className="panel jobs-wrap" style={{ boxShadow: "none", borderRadius: 12 }}>
         <table className="table-cards jobs-table">
           <thead>
@@ -22025,6 +22054,7 @@ function CustomersView({ customers, jobs, blacklist, user, onAdd, onImport, onOp
                 <td className="tnum" data-label="Kontaktné osoby">{(c.contacts || []).length || <span style={{ color: "var(--text-dim)" }}>—</span>}</td>
                 <td className="tnum" data-label="Aktívne zákazky">{jobCountFor(c) || <span style={{ color: "var(--text-dim)" }}>—</span>}</td>
                 <td className="td-actions">
+                  {missingOf(c).length > 0 && <span className="spill spill-wait" style={{ marginRight: 6 }} title="Doplňte v karte zákazníka">chýba {missingOf(c).join(" a ")}</span>}
                   {isBlacklisted(c) ? (
                     <span className="spill spill-problem">⚠ Blacklist</span>
                   ) : findBlacklistNameTwin(blacklist, c.firma, c.ico) && <span className="spill spill-wait" title="Na blackliste je firma s rovnakým názvom, ale iným IČO">Názov na blackliste</span>}
@@ -26732,6 +26762,9 @@ function AddReservationModal({ machines, jobs, reservations, damages, salespeopl
   const [expectedStart, setExpectedStart] = useState(src?.expectedStart || (prefillStart && prefillStart > todayISO() ? prefillStart : todayISO())); // z bunky kalendára (minulý deň → dnes)
   const [expectedEnd, setExpectedEnd] = useState(src?.expectedEnd || "");
   const [notes, setNotes] = useState(src?.notes || "");
+  const [newIco, setNewIco] = useState(""); // nový zákazník: IČO a fakturačná adresa (Rado 2. 12.)
+  const [newAddr, setNewAddr] = useState("");
+  const isNewCustomer = !!customer.trim() && !selectedCustomerId && !(customers || []).some((c) => (c.firma || "").trim().toLowerCase() === customer.trim().toLowerCase());
   const [saveCustomer, setSaveCustomer] = useState(!existing);
   const [requestedAsJob, setRequestedAsJob] = useState(src?.requestedAsJob || false);
   const canConvert = can(currentUser, "reservation_convert"); // dispečer/vedúci — rezervácia je hneď schválená
@@ -26852,7 +26885,8 @@ function AddReservationModal({ machines, jobs, reservations, damages, salespeopl
               setSelectedCustomerId(c.id);
             }}
           />
-          <SimilarCustomerNote customers={customers} value={customer} selectedId={selectedCustomerId} onUse={(c) => { setCustomer(c.firma); setSelectedContacts(c.contacts || []); setSelectedCustomerId(c.id); }} />
+          <SimilarCustomerNote customers={customers} value={customer} ico={isNewCustomer ? newIco : ""} selectedId={selectedCustomerId} onUse={(c) => { setCustomer(c.firma); setSelectedContacts(c.contacts || []); setSelectedCustomerId(c.id); }} />
+          {isNewCustomer && <NewCustomerFields ico={newIco} addr={newAddr} onIco={setNewIco} onAddr={setNewAddr} />}
         </Field>
         <ContactPicker
           contacts={selectedContacts}
@@ -26935,7 +26969,7 @@ function AddReservationModal({ machines, jobs, reservations, damages, salespeopl
         disabled={!canSave}
         onClick={() => {
           if (saveCustomer && customer.trim()) {
-            onSaveCustomer?.({ firma: customer.trim(), contacts: pendingContacts });
+            onSaveCustomer?.({ firma: customer.trim(), contacts: pendingContacts, ...(isNewCustomer ? { ico: newIco, fakturacnaAdresa: newAddr } : {}) });
           }
           onSave({
             ...(byModel ? { items: items.map((it) => ({ model: it.model, qty: Number(it.qty) })), depo } : { machineId }),
@@ -27165,7 +27199,11 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
   // (ešte nemá selectedCustomerId, takže sa nedajú uložiť rovno k nemu) — uložia
   // sa až pri vytvorení zákazky, spolu so samotným zákazníkom (onSaveCustomer).
   const [pendingContacts, setPendingContacts] = useState([]);
-  const blacklistMatch = customer.trim() ? findBlacklistEntry(blacklist, customer, (customers || []).find((c) => c.id === selectedCustomerId)?.ico, selectedCustomerId) || findBlacklistNameTwin(blacklist, customer, (customers || []).find((c) => c.id === selectedCustomerId)?.ico) : null;
+  // Nový zákazník (nie je v zozname): IČO a fakturačná adresa sa uložia s ním — do ERP podkladov a na protokol (Rado 2. 12.).
+  const [newIco, setNewIco] = useState("");
+  const [newAddr, setNewAddr] = useState("");
+  const isNewCustomer = !!customer.trim() && !selectedCustomerId && !(customers || []).some((c) => (c.firma || "").trim().toLowerCase() === customer.trim().toLowerCase());
+  const blacklistMatch = customer.trim() ? findBlacklistEntry(blacklist, customer, (customers || []).find((c) => c.id === selectedCustomerId)?.ico || (isNewCustomer ? newIco : ""), selectedCustomerId) || findBlacklistNameTwin(blacklist, customer, (customers || []).find((c) => c.id === selectedCustomerId)?.ico) : null;
   const [customerEmail, setCustomerEmail] = useState(init?.customerEmail || "");
   const [customerPhone, setCustomerPhone] = useState(init?.customerPhone || "");
   const [customerContactName, setCustomerContactName] = useState(init?.customerContactName || "");
@@ -27338,7 +27376,8 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
               placeholder="Názov firmy…"
               onSelectCustomer={pickCustomer}
             />
-            <SimilarCustomerNote customers={customers} value={customer} selectedId={selectedCustomerId} onUse={pickCustomer} />
+            <SimilarCustomerNote customers={customers} value={customer} ico={isNewCustomer ? newIco : ""} selectedId={selectedCustomerId} onUse={pickCustomer} />
+            {isNewCustomer && <NewCustomerFields ico={newIco} addr={newAddr} onIco={setNewIco} onAddr={setNewAddr} />}
           </Field>
           <div style={{ gridColumn: contactAdding ? "1 / -1" : undefined }}>
           <ContactPicker
@@ -27571,7 +27610,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
             // „Stroj ešte neodišiel“ a posun vývozu na dnes / do budúcna: kontrola pred vývozom znova vznikne (k65 požičovňa S1).
             if (departedBeforeEntry && dep >= todayISO()) departedBeforeEntry = false;
             if (saveCustomer && customer.trim()) {
-              onSaveCustomer?.({ firma: customer.trim(), email: customerEmail.trim(), telefon: customerPhone.trim(), contacts: pendingContacts });
+              onSaveCustomer?.({ firma: customer.trim(), email: customerEmail.trim(), telefon: customerPhone.trim(), contacts: pendingContacts, ...(isNewCustomer ? { ico: newIco, fakturacnaAdresa: newAddr } : {}) });
             }
             onSave({
               _baseRev: existing ? existing._rev || 0 : undefined, // ponytail: kontrola len na klientovi — dve uloženia v tej istej sekunde sa stále prepíšu; podmienený UPDATE v DB, ak to bude treba
@@ -33134,6 +33173,9 @@ function ReportExternalServiceModal({ existing, customers, blacklist, onSaveCust
     const next = { name: k?.name || "", phone: k?.phone || c?.telefon || "" };
     setContactName(next.name); setContactPhone(next.phone); setContactAuto(next);
   };
+  const [newIco, setNewIco] = useState(""); // nový zákazník: IČO a fakturačná adresa (Rado 2. 12.)
+  const [newAddr, setNewAddr] = useState("");
+  const isNewCustomer = !!customer.trim() && !selectedCustomerId && !(customers || []).some((c) => (c.firma || "").trim().toLowerCase() === customer.trim().toLowerCase());
   const [saveCustomer, setSaveCustomer] = useState(!existing);
   const canSave = customer.trim() && location.trim() && model.trim() && serialNumber.trim() && popis.trim(); // depo nepovinné (rozhodnutie 2. 11.) — bez depa ho vidia všetky depá
 
@@ -33160,7 +33202,8 @@ function ReportExternalServiceModal({ existing, customers, blacklist, onSaveCust
               fillContact(c);
             }}
           />
-          <SimilarCustomerNote customers={customers} value={customer} selectedId={selectedCustomerId} onUse={(c) => { setCustomer(c.firma); setSelectedContacts(c.contacts || []); setSelectedCustomerId(c.id); fillContact(c); }} />
+          <SimilarCustomerNote customers={customers} value={customer} ico={isNewCustomer ? newIco : ""} selectedId={selectedCustomerId} onUse={(c) => { setCustomer(c.firma); setSelectedContacts(c.contacts || []); setSelectedCustomerId(c.id); fillContact(c); }} />
+          {isNewCustomer && <NewCustomerFields ico={newIco} addr={newAddr} onIco={setNewIco} onAddr={setNewAddr} />}
         </Field>
         <ContactPicker
           label="Vybrať kontakt z kartotéky" /* pod ním sú polia Kontaktná osoba a Telefón (audit 878 S1) */
@@ -33210,7 +33253,7 @@ function ReportExternalServiceModal({ existing, customers, blacklist, onSaveCust
           className="btn btn-accent"
           disabled={!canSave}
           onClick={() => {
-            if (!existing && saveCustomer && customer.trim()) onSaveCustomer?.({ firma: customer.trim(), contacts: pendingContacts });
+            if (!existing && saveCustomer && customer.trim()) onSaveCustomer?.({ firma: customer.trim(), contacts: pendingContacts, ...(isNewCustomer ? { ico: newIco, fakturacnaAdresa: newAddr } : {}) });
             onSave({
               customer: customer.trim(),
               location: location.trim(),
