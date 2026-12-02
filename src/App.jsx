@@ -49,6 +49,7 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
+    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: po odoslaní „Odoslané do mailu — ukladám do platformy, nezatvárajte…“; „✓ Protokol odoslaný a uložený — môžete zavrieť“ až keď je protokol bezpečne uložený." },
     { roles: null, text: "Upozornenia: prepínač sa už sám nevypne, keď sa pri otvorení platformy nepodarí overiť odber (pomalá sieť)." },
     { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne", "admin", "fakturant_pozicovna"], text: "Protokol pri zvoze: „Čistota stroja“ je vždy „Potrebné umytie“ (fakturuje sa zákazníkovi), „Zaškolenie obsluhy“ sa pri vrátení nevypĺňa; pri kľúčoch sa zadáva počet kusov (aj pri odovzdaní)." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin", "technik", "veduci_servisu", "dispecer_servisu"], text: "Externý stroj: „Odkiaľ (depo)“ sa predvyplní na Externé — pri depe Externé sa kontrola checkera nezakladá; z nášho depa áno." },
@@ -7754,8 +7755,12 @@ function DispatcherApp() {
       if (!event.data) return;
       if (event.data.type === "mateco_protocol_submitted") {
         const ex = event.source && _spExtras.get(event.source); // diely na dodanie z nového protokolu (nie sú v tlači ani v Power Automate)
+        // Okno sa zavrie až keď je protokol bezpečne v telefóne (fronta) — najneskôr po 20 s (Rado 2. 12.).
+        let closing = false;
+        const close = () => { if (closing) return; closing = true; window.removeEventListener("mateco-protocol-queued", close); setTimeout(() => setProtocolModalData(null), 1400); };
+        window.addEventListener("mateco-protocol-queued", close);
+        setTimeout(close, 20000);
         handleProtocolSubmission(ex?.partsNeeded?.length ? { ...event.data, partsNeeded: ex.partsNeeded } : event.data);
-        setTimeout(() => setProtocolModalData(null), 1400); // po odoslaní okno zavrieť (hláška formulára dobehne), nie prázdny formulár s červeným rámom
       } else if (event.data.type === "mateco_switch_to_ticket_protocol") {
         const d = allDamages.find((x) => x.id === event.data.damageId);
         if (d) {
@@ -10528,7 +10533,8 @@ function DispatcherApp() {
     if (data._queueId && !(await idbGet("outbox", `protocol:${queueId}`))) { _protocolInFlight.delete(queueId); return; }
     // Do fronty hneď (formulár už hlási „uložené“) — zavretie platformy počas čakania na sieť protokol nestratí.
     if (!data._queueId) {
-      try { await idbPut("outbox", `protocol:${queueId}`, { kind: "protocolSubmission", queueId, data: { ...data, _queueId: queueId } }); refreshOutboxCount(); } catch (e) { console.error("[protokol] zápis do fronty zlyhal", e); }
+      // Formulár hlási „odoslané“ až po tomto potvrdení — zavretie aplikácie tesne po odoslaní protokol nestratí (Rado 2. 12., GS46P).
+      try { await idbPut("outbox", `protocol:${queueId}`, { kind: "protocolSubmission", queueId, data: { ...data, _queueId: queueId } }); refreshOutboxCount(); window.dispatchEvent(new CustomEvent("mateco-protocol-queued", { detail: { ok: true } })); } catch (e) { window.dispatchEvent(new CustomEvent("mateco-protocol-queued", { detail: { ok: false } })); console.error("[protokol] zápis do fronty zlyhal", e); }
     }
     try {
       // Technik omylom vybral „externý stroj“, ale sériové číslo je jedného nášho stroja — protokol patrí k nemu (do ERP podkladov), nie medzi externé (Rado 1. 12.).
@@ -19343,6 +19349,19 @@ function ProtocolModal({ html, params, onClose, user, assignments, protocolLogs 
       let text = String(msg).replace(/^[⚠✓]\s*/, "");
       if (paTimedOut && navigator.onLine && /^Offline/i.test(text)) text = "Server neodpovedá — protokol je uložený v telefóne a odošle sa sám.";
       if (/^Odosielam/.test(text)) return;
+      // „Odoslané“ hneď po Power Automate by klamalo — protokol ešte nie je v telefóne ani v platforme; potvrdí to fronta (Rado 2. 12.).
+      if (!isErr && /úspešne odoslan|^Offline|^Server neodpovedá/i.test(text)) {
+        const sent = /úspešne odoslan/i.test(text);
+        setEngMsg({ text: sent ? "Odoslané do mailu — ukladám do platformy, nezatvárajte…" : "Ukladám protokol do telefónu, nezatvárajte…", err: false });
+        const onQ = (e) => {
+          window.removeEventListener("mateco-protocol-queued", onQ);
+          setEngMsg(e.detail?.ok === false
+            ? { text: "Ukladanie protokolu ešte prebieha — chvíľu nezatvárajte platformu.", err: false }
+            : { text: sent ? "✓ Protokol odoslaný a uložený — môžete zavrieť." : text, err: false });
+        };
+        window.addEventListener("mateco-protocol-queued", onQ);
+        return;
+      }
       setEngMsg({ text, err: !!isErr });
       if (isErr || /^Vyplňte|^Medzi technikmi/.test(text)) setSending(false);
     };
