@@ -49,6 +49,8 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin", "technik", "veduci_servisu", "dispecer_servisu"], text: "Externý stroj: „Odkiaľ (depo)“ sa predvyplní na Externé — pri depe Externé sa kontrola checkera nezakladá; z nášho depa áno." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Upozornenia k revízii a úradnej skúške ich tak aj volajú („Protokol k revízii odoslaný“) a otvoria obrazovku Revízie/Úradné skúšky." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin", "dispecer_servisu", "veduci_servisu"], text: "Výber kontaktnej osoby ukazuje aj telefón — rovnaké priezviská vo firme sa dajú rozlíšiť." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin", "dispecer_servisu", "veduci_servisu"], text: "Nový zákazník v zákazke, rezervácii alebo externej zákazke: IČO a fakturačná adresa sú povinné (idú do ERP podkladov a na protokol)." },
     { roles: ["admin", "veduci_pozicovne", "dispecer_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zákazníci: upozornenie na firmy bez IČO alebo fakturačnej adresy a tlačidlo „Zobraziť len ich“." },
@@ -2452,7 +2454,7 @@ function openPrintableChecklist(assignment, machine, technicianName, job) {
 // vypĺňajú a ukončujú rovnako a protokol im patrí rovnako.
 const PROTOCOL_PAIRABLE_DAMAGE_TYPES = ["poskodenie", "externa", "revizia", "uradnaSkuska"];
 // Záložka Servisných tiketov, kam tiket patrí.
-const ticketView = (d) => (d?.type === "externa" ? "externe" : d?.type === "predaj" ? "predaj" : "poskodenia");
+const ticketView = (d) => (d?.type === "externa" ? "externe" : d?.type === "predaj" ? "predaj" : d?.type === "revizia" ? "revizie" : d?.type === "uradnaSkuska" ? "uradne_skusky" : "poskodenia"); // revízia / ÚS → ich obrazovka (Rado 2. 12.)
 const DAMAGE_TYPE_LABELS = { poskodenie: "poškodenie", externa: "externá zákazka", revizia: "revízia", uradnaSkuska: "úradná skúška", predaj: "príprava na predaj" };
 function buildProtocolParams(d, technicians, machineById) {
   if (d.type === "predaj" && d.saleMachineId) d = { ...d, machineId: d.saleMachineId }; // stroj z flotily: protokol ako pri stroji flotily
@@ -10634,14 +10636,15 @@ function DispatcherApp() {
             message: `${data.technicianName || "Technik"} ${/,/.test(data.technicianName || "") ? "odoslali" : "odoslal"} protokol pre stroj ${machine?.code || data.machineSerial || "—"} bez toho, aby ho vypísal zo zákazky ${matchedOpenTicket.code} (pridelená tomu istému technikovi). Skontrolujte a v prípade potreby zákazku zavrite.`,
             link: { module: "servis", view: ticketView(matchedOpenTicket), damageId: matchedOpenTicket.id },
           });
-        } else if (!(record.status === "Čaká na diely" && record.damageId)) { // k tiketu pošle upozornenie DB (protocol_waiting_parts) — len ona vie, či tiket naozaj prepla (k66 terén D2)
+        } else if (!(record.status === "Čaká na diely" && record.damageId)) { const protoTicket = data.damageId ? allDamages.find((x) => x.id === data.damageId) : null; // k tiketu pošle upozornenie DB (protocol_waiting_parts) — len ona vie, či tiket naozaj prepla (k66 terén D2)
           pushNotification({ attachTo: record, id: `${queueId}-n`,
             kind: "damage_resolved",
             roles: ["dispecer_servisu", "veduci_servisu"],
             // Stav z protokolu: „Nedokončené“, „Čaká na diely“, „Závažná porucha“ nie je ukončenie (k64 servis P7).
             ...(!data.status || data.status === "Dokončené" ? {
-              title: "Protokol odoslaný — servis pravdepodobne ukončený",
-              message: `${data.technicianName || "Technik"} ${/,/.test(data.technicianName || "") ? "odoslali" : "odoslal"} protokol pre stroj ${machine?.code || data.machineSerial || "—"}. Skontrolujte a v prípade potreby ukončite zákazku.`,
+              // Protokol k revízii / úradnej skúške — nie „zákazka“ (Rado 2. 12.).
+              title: protoTicket?.type === "revizia" ? "Protokol k revízii odoslaný" : protoTicket?.type === "uradnaSkuska" ? "Protokol k úradnej skúške odoslaný" : "Protokol odoslaný — servis pravdepodobne ukončený",
+              message: `${data.technicianName || "Technik"} ${/,/.test(data.technicianName || "") ? "odoslali" : "odoslal"} protokol pre stroj ${machine?.code || data.machineSerial || "—"}. ${protoTicket?.type === "revizia" ? "Skontrolujte a v prípade potreby označte revíziu ako vykonanú." : protoTicket?.type === "uradnaSkuska" ? "Skontrolujte a v prípade potreby označte úradnú skúšku ako vykonanú." : "Skontrolujte a v prípade potreby ukončite zákazku."}`,
             } : {
               title: `Protokol: potrebný ďalší zásah (${data.status})`,
               message: `${data.technicianName || "Technik"} ${/,/.test(data.technicianName || "") ? "odoslali" : "odoslal"} protokol pre stroj ${machine?.code || data.machineSerial || "—"} so stavom „${data.status}“. Naplánujte ďalší zásah.`,
@@ -12424,8 +12427,8 @@ function DispatcherApp() {
       items.push({
         type: "damage",
         id: d.id,
-        kindLabel: "Poškodenie",
-        title: d.code || "Poškodenie",
+        kindLabel: { externa: "Externá zákazka", revizia: "Revízia", uradnaSkuska: "Úradná skúška", predaj: "Príprava na predaj" }[d.type] || "Poškodenie", // nie každý tiket je poškodenie (Rado 2. 12.)
+        title: d.code || "Tiket",
         subtitle: m ? `${m.code} · ${m.type}` : d.customer || "",
         searchText: `${d.code || ""} ${d.popis || ""} ${m?.code || ""} ${d.customer || ""}`.toLowerCase(),
       });
@@ -13135,10 +13138,12 @@ function DispatcherApp() {
     // Stroj už odišiel (podpísané prevzatie, alebo pri zadaní so vývozom v minulosti „Stroj už odišiel? Áno“, A7) — kontrola pred vývozom už nemá zmysel.
     if (handoverProtocolsRef.current.some((h) => h.jobId === job.id && h.handoverDone)) return;
     // Vývoz zabezpečuje dodávateľ (externý stroj) — kontrola pred vývozom netreba (1.0.876).
-    if (job.departedBeforeEntry || job.supplierPickup) {
+    // Vývoz z depa „Externé“ — stroj nie je u nás, checker ho nekontroluje; z nášho depa áno, aj externý stroj (Rado 2. 12.).
+    const extDepo = (job.fromDepo || "") === "Externé";
+    if (job.departedBeforeEntry || job.supplierPickup || extDepo) {
       const open = assignmentsRef.current.find((a) => a.jobId === job.id && a.kind === "kontrolaStroja" && (a.phase || "vyvoz") === "vyvoz" && !a.resolved && !a.cancelledAt);
       if (open) {
-        const c = { ...open, resolved: true, skipped: true, skippedReason: job.supplierPickup ? "vývoz zabezpečuje dodávateľ" : "stroj odišiel pred zadaním zákazky", cancelledBy: currentUser?.name || "", cancelledAt: new Date(serverNowMs()).toISOString() };
+        const c = { ...open, resolved: true, skipped: true, skippedReason: extDepo ? "depo Externé — stroj nie je na našom depe" : job.supplierPickup ? "vývoz zabezpečuje dodávateľ" : "stroj odišiel pred zadaním zákazky", cancelledBy: currentUser?.name || "", cancelledAt: new Date(serverNowMs()).toISOString() };
         assignmentsRef.current = assignmentsRef.current.map((a) => (a.id === c.id ? c : a));
         persistAssignments((cur) => cur.map((a) => (a.id === c.id ? c : a)));
       }
@@ -13271,6 +13276,16 @@ function DispatcherApp() {
     if (old && old.id !== techId) pushNotification({ kind: "checker_inspection", roles: [], userName: old.name, title: "Kontrola stroja presunutá", message: `Kontrolu ${what} robí ${tech?.name || "iný technik"}.`, link: { module: "servis", view: "plan", plannerDate: a.date } });
   }
   function ensureReturnCheckerAssignment(job, dc = depoCheckers, subs = checkerSubstitutions, afterProtocolId) {
+    // Vrátenie na depo „Externé“ (stroj nejde k nám) — kontrola po vrátení netreba; otvorenú zrušiť (Rado 2. 12.).
+    if ((job.returnDepo || job.fromDepo || "") === "Externé") {
+      const open = assignmentsRef.current.find((a) => a.jobId === job.id && a.kind === "kontrolaStroja" && a.phase === "vratenie" && !a.resolved && !a.cancelledAt);
+      if (open) {
+        const c = { ...open, resolved: true, skipped: true, skippedReason: "depo Externé — stroj nie je na našom depe", cancelledBy: currentUser?.name || "" };
+        assignmentsRef.current = assignmentsRef.current.map((a) => (a.id === c.id ? c : a));
+        persistAssignments((cur) => cur.map((a) => (a.id === c.id ? c : a)));
+      }
+      return;
+    }
     const depo = job.returnDepo || job.fromDepo;
     const date = job.selfReturn ? [job.pickupDate || job.endDate || todayISO(), todayISO()].sort()[1] : todayISO(); // vrátenie v minulosti — kontrola dnes (A7)
     let checkerId = resolveCheckerId(dc, subs, depo, date);
@@ -27167,7 +27182,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
   const [returnDriverId, setReturnDriverId] = useState(init?.returnDriverId || "");
   const machine = machines.find((m) => m.id === machineId);
   const isExt = machine?.objekt === "Externý stroj";
-  const [fromDepo, setFromDepo] = useState(init?.fromDepo ?? (machine?.depo || ""));
+  const [fromDepo, setFromDepo] = useState(init?.fromDepo ?? (isExt ? "Externé" : machine?.depo || "")); // externý stroj: predvolene depo Externé (Rado 2. 12.)
   const [toLocation, setToLocation] = useState(init?.toLocation || prefillReservation?.toLocation || "");
   // Vlastná doprava zákazníka — volí sa zvlášť pre vývoz a zvoz (zákazník si
   // môže stroj vyzdvihnúť sám a vrátime ho my, alebo naopak).
@@ -27247,7 +27262,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
     if (existing && machineId === existing.machineId) { setFromDepo(existing.fromDepo ?? ""); return; }
     const m = machines.find((mm) => mm.id === machineId);
     // Stroj čaká na zvoz — vývoz pôjde z depa, kam sa vráti (aj kontrola pred vývozom je checkera toho depa).
-    if (m) setFromDepo(m.awaitingPickup?.returnDepo || m.depo || "");
+    if (m) setFromDepo(m.objekt === "Externý stroj" ? "Externé" : m.awaitingPickup?.returnDepo || m.depo || "");
   }, [machineId]);
 
   const badgeRange = { jobs, reservations, damages, excludeJobId: existing?.id, from: jobFrom({ startDate, departureDate, endDate, pickupDate }), to: jobTo({ startDate, departureDate, endDate, pickupDate }) };
