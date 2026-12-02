@@ -49,6 +49,7 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
+    { roles: null, text: "Upozornenia: prepínač sa už sám nevypne, keď sa pri otvorení platformy nepodarí overiť odber (pomalá sieť)." },
     { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne", "admin", "fakturant_pozicovna"], text: "Protokol pri zvoze: „Čistota stroja“ je vždy „Potrebné umytie“ (fakturuje sa zákazníkovi), „Zaškolenie obsluhy“ sa pri vrátení nevypĺňa; pri kľúčoch sa zadáva počet kusov (aj pri odovzdaní)." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin", "technik", "veduci_servisu", "dispecer_servisu"], text: "Externý stroj: „Odkiaľ (depo)“ sa predvyplní na Externé — pri depe Externé sa kontrola checkera nezakladá; z nášho depa áno." },
     { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Upozornenia k revízii a úradnej skúške ich tak aj volajú („Protokol k revízii odoslaný“) a otvoria obrazovku Revízie/Úradné skúšky." },
@@ -8023,8 +8024,11 @@ function DispatcherApp() {
         }
         if (!sub) return setPushEnabled(false);
         const on = () => { try { localStorage.setItem("mateco_push_on", currentUser.id); } catch { /* súkromné okno */ } setPushEnabled(true); };
-        const { data } = await supabase.from("push_subscriptions").select("endpoint").eq("endpoint", sub.endpoint).maybeSingle();
+        // Chyba siete pri overení (pomalý štart, CATO) nie je „odber neexistuje“ — prepínač ostane, ako ho človek nechal (Rado 2. 12.: iPhone sám vypínal).
+        let wasOn = false; try { wasOn = localStorage.getItem("mateco_push_on") === currentUser.id; } catch { /* súkromné okno */ }
+        const { data, error: selErr } = await supabase.from("push_subscriptions").select("endpoint").eq("endpoint", sub.endpoint).maybeSingle();
         if (data) return on();
+        if (selErr) return wasOn ? setPushEnabled(true) : undefined;
         // Odber zariadenia patrí inému (predchodca sa neodhlásil) a povolenie je udelené —
         // prevezme ho prihlásený, inak by sem chodili cudzie upozornenia.
         if (Notification.permission === "granted") {
@@ -8032,7 +8036,8 @@ function DispatcherApp() {
           const r = await supabase.rpc("claim_push_subscription", { p_endpoint: json.endpoint, p_p256dh: json.keys?.p256dh, p_auth: json.keys?.auth, p_user_agent: navigator.userAgent });
           // Účet bez prístupu odber neprevezme — zariadenie sa odhlási, nech sem nechodia cudzie upozornenia.
           if (!r.error && r.data === false) sub.unsubscribe().catch(() => {});
-          return !r.error && r.data !== false ? on() : setPushEnabled(false);
+          if (r.error) return wasOn ? setPushEnabled(true) : undefined; // sieť — skúsi sa pri ďalšom otvorení
+          return r.data !== false ? on() : setPushEnabled(false);
         }
         setPushEnabled(false);
       })
