@@ -49,6 +49,8 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.1", items: [
+    { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Dnes šoféra: vývoz pred začiatkom prenájmu je označený „Prednávoz — prenájom od D. M. RRRR“ (modrý štítok) — preprava, s ktorou sa netreba ponáhľať." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "admin"], text: "Zákazka: „＋ Ďalší kontakt“ — ďalšie kontakty s označením (Stavba, Obchodník, Iné), aj z karty zákazníka. Šofér ich vidí na Dnes a v Prepravách, sú v mailoch šoférom, v kontakte tiketu pri poškodení a v tlači protokolu o odovzdaní." },
     { roles: ["technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Osobné vrátenie v depe: kontrola po vrátení prevezme 8 záberov, ktoré checker odfotil v protokole o vrátení — netreba fotiť dvakrát. Zábery sa dajú vymeniť." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Papierový protokol: pole šoféra ponúka našich aj externých šoférov a predvyplní šoféra priradeného na vývoz / zvoz (meno sa dá stále napísať ručne). Fotku papiera odfotíte rovno fotoaparátom v mobile alebo pridáte „Zo súborov“." },
     { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady: prenájmy z importu pri spustení platformy, ktoré začali 1. 12. alebo skôr, sa fakturujú od 1. 12. 2026 (nie od dňa importu 2. 12.)." },
@@ -1752,6 +1754,7 @@ function openPrintableHandoverProtocol(job, machine, p, opts = {}) {
     ${p.billingAddress || opts.billingAddress ? `<div><span class="l">${L("Fakturačná adresa")}:</span>${esc(p.billingAddress || opts.billingAddress)}</div>` : ""}
     <div><span class="l">${L("Nájomná zmluva č.")}:</span>${esc(job?.cisloZmluvy)}</div>
     <div><span class="l">${L("Miesto prenájmu")}:</span>${esc(job?.toLocation)}</div>
+    ${(() => { const all = [[job?.customerContactName, job?.customerPhone].filter(Boolean).join(" · "), ...jobExtraContacts(job).map((c) => `${c.label}: ${contactText(c)}`)].filter(Boolean); return all.length ? `<div><span class="l">${en ? "Contacts" : "Kontakty"}:</span>${esc(all.join("; "))}</div>` : ""; })()}
     <div><span class="l">${L("Objednaná doba prenájmu")}:</span> ${job?.startDate ? fd(job.startDate) : ""} – ${job?.endDate ? fd(job.endDate) : "—"}</div>
   </div>
   <div class="cols">
@@ -2564,6 +2567,10 @@ function jobContact(j) {
   return k ? { meno: k.name || "", telefon: String(k.phone).trim() } : c?.telefon ? { meno: "", telefon: String(c.telefon).trim() } : null;
 }
 const contactText = (c) => (c ? [c.meno, c.telefon].filter(Boolean).join(" · ") : "");
+// Ďalšie kontakty zákazky (Rado 3. 12., 1.1.1): [{ label, meno, telefon }] — napr. Stavba, Obchodník; hlavný ostáva customerContactName / customerPhone.
+const jobExtraContacts = (j) => (Array.isArray(j?.extraContacts) ? j.extraContacts : []).filter((c) => c && (String(c.meno || "").trim() || String(c.telefon || "").trim()))
+  .map((c) => ({ label: String(c.label || "").trim() || "Kontakt", meno: String(c.meno || "").trim(), telefon: String(c.telefon || "").trim() }));
+const extraContactsText = (j, sep = " · ") => jobExtraContacts(j).map((c) => `${c.label}: ${contactText(c)}`).join(sep);
 // Odkaz tel: z poľa telefónu — len prvé číslo („0905 111 222, 0907 …“), aspoň 6 číslic; inak bez „Zavolať“ (kontrola kódu 878).
 const telHref = (t) => {
   // prvé číslo: „, ; alebo / tiež“, „x / y“, a lomka medzi dvomi celými číslami („0905 111 222/0907 …“); „045/567 890“ je jedno číslo; bez klapky „kl. 25“
@@ -4028,7 +4035,7 @@ function officeOffline(table, item, base, isDelete) {
 // kolidovali s inou zákazkou na stroji, platia dátumy z DB (a používateľ dostane hlášku).
 const JOB_FIELD_LABELS = { machineId: "Stroj", customer: "Zákazník", toLocation: "Miesto", startDate: "Začiatok", endDate: "Koniec", departureDate: "Dátum vývozu", pickupDate: "Dátum zvozu",
   driverId: "Šofér (vývoz)", returnDriverId: "Šofér (zvoz)", obchodnik: "Obchodník", notes: "Poznámka", cisloZmluvy: "Číslo zmluvy", erpProtocolNumber: "Rezervácia/Protokol č.", customerEmail: "E-mail zákazníka", customerPhone: "Telefón zákazníka",
-  customerContactName: "Kontaktná osoba", fromDepo: "Depo", returnDepo: "Depo vrátenia", selfPickup: "Vlastná doprava (vývoz)", selfReturn: "Vlastná doprava (zvoz)", machineDisplayName: "Názov stroja",
+  customerContactName: "Kontaktná osoba", extraContacts: "Ďalšie kontakty", fromDepo: "Depo", returnDepo: "Depo vrátenia", selfPickup: "Vlastná doprava (vývoz)", selfReturn: "Vlastná doprava (zvoz)", machineDisplayName: "Názov stroja",
   supplierPickup: "Doprava dodávateľa (vývoz)", supplierReturn: "Doprava dodávateľa (zvoz)" };
 const JOB_DATE_FIELDS = ["startDate", "departureDate", "endDate", "pickupDate"];
 async function guardJobDates(toWrite, fresh, item) {
@@ -11238,7 +11245,7 @@ function DispatcherApp() {
       currentJobLabel: machine.currentJob ? (machine.currentJob.customer || machine.currentJob.toLocation || "") : "",
       // Kontakt pri nahlásení: zákazka najprv ukladá meno kontaktnej osoby a
       // telefón (to servis pri poškodení potrebuje najviac), mail je len doplnok.
-      customerContact: kontakt !== undefined ? kontakt : ([machine.currentJob?.customerContactName, machine.currentJob?.customerPhone].filter(Boolean).join(" · ") || machine.currentJob?.customerEmail || ""),
+      customerContact: kontakt !== undefined ? kontakt : [[machine.currentJob?.customerContactName, machine.currentJob?.customerPhone].filter(Boolean).join(" · ") || machine.currentJob?.customerEmail || "", extraContactsText(machine.currentJob, "; ")].filter(Boolean).join("; "),
       // Z kontroly checkera stroj stojí v depe — technik ide do depa, nie k zákazníkovi.
       location: (opts?.atDepo ? machine.depo : machine.currentJob?.toLocation) || machine.depo || "",
       customer: machine.currentJob?.customer || "",
@@ -11714,7 +11721,7 @@ function DispatcherApp() {
       model: jobExtName(machine, job) || machine.type || "—", // EXT: názov zo zákazky (k78 portál D1)
       serialNumber: machine.code || "",
       currentJobLabel: job ? (job.customer || job.toLocation || "") : "",
-      customerContact: [job?.customerContactName, job?.customerPhone].filter(Boolean).join(" · ") || job?.customerEmail || "",
+      customerContact: [[job?.customerContactName, job?.customerPhone].filter(Boolean).join(" · ") || job?.customerEmail || "", extraContactsText(job, "; ")].filter(Boolean).join("; "),
       location: (atSite && job.toLocation) || machine.depo || "",
       customer: job?.customer || request.customer || "",
       fromPortal: true,
@@ -20908,9 +20915,9 @@ function DriverTransportsList({ dnes, unsavedProtocols = 0, otherOpen = 0, items
         highlighted={t.id === highlightTransportId} onDismissHighlight={onDismissTransportHighlight} onReportIssue={onReportIssue} preview={t.date > today} draft={draftOf(t)} />
     );
     const row = (t) => (
-      <TodayCompactRow key={t.id} id={`transport-${t.id}`} problem={t.overdue} defaultOpen={t.id === highlightTransportId}
-        title={`${t.type === "vyvoz" ? "Vývoz" : "Zvoz"} · ${[driverMachineModel(machineById[t.machineId], t), machineById[t.machineId]?.code].filter(Boolean).join(" · ") || "—"}`}
-        sub2={t.self ? "" : [t.site ? `${t.type === "vyvoz" ? "Kam" : "Odkiaľ"}: ${t.site}` : "", t.contact && (t.contact.meno || t.contact.telefon) ? `Kontakt: ${contactText(t.contact)}` : "Kontakt nezadaný"].filter(Boolean).join(" · ")}
+      <TodayCompactRow key={t.id} id={`transport-${t.id}`} problem={t.overdue} defaultOpen={t.id === highlightTransportId} tag={<PrednavozTag t={t} />}
+        title={`${transportKind(t)} · ${[driverMachineModel(machineById[t.machineId], t), machineById[t.machineId]?.code].filter(Boolean).join(" · ") || "—"}`}
+        sub2={t.self ? "" : [t.site ? `${t.type === "vyvoz" ? "Kam" : "Odkiaľ"}: ${t.site}` : "", t.contact && (t.contact.meno || t.contact.telefon) ? `Kontakt: ${contactText(t.contact)}` : (t.extraContacts || []).length ? "" : "Kontakt nezadaný", ...(t.extraContacts || []).map((c) => `${c.label}: ${contactText(c)}`)].filter(Boolean).join(" · ")}
         sub={[draftOf(t) ? "rozpracovaný protokol" : "", t.customer, t.date !== today ? fmtDate(t.date) : "", t.checkerWarn && !isDone(t) ? (t.checkerWarn.startsWith(CHECKER_INFO_PREFIX) ? "drobné nedostatky stroja" : t.checkerWarn.startsWith(CHECKER_LOWERED_PREFIX) ? "poznámka checkera ku stavu stroja" : t.checkerWarn.startsWith("Checker") ? "⚠ problém pri kontrole stroja" : "⚠ otvorené poškodenie") : ""].filter(Boolean).join(" · ")}>{card(t)}</TodayCompactRow>
     );
     const nowAll = items.filter((t) => t.overdue || t.date === today);
@@ -21050,7 +21057,8 @@ function DriverTransportCard({ t, hero, machineById, handoverProtocols, onOpenJo
   if (hero) {
     return (
       <section id={`transport-${t.id}`} aria-label="Ďalšia preprava" className={`today-hero${t.overdue ? " today-problem" : ""}`} style={{ outline: highlighted ? "2px solid var(--accent)" : "none" }}>
-        <div className={`today-hero-tag${t.overdue ? " today-problem-title" : ""}`}>{t.overdue ? `⚠ Mešká · ${fmtDate(t.date)} · ` : "Ďalšia · "}{isVyvoz ? "Vývoz" : "Zvoz"}</div>
+        <div className={`today-hero-tag${t.overdue ? " today-problem-title" : ""}`}>{t.overdue ? `⚠ Mešká · ${fmtDate(t.date)} · ` : "Ďalšia · "}{transportKind(t)}</div>
+        <PrednavozTag t={t} />
         {/* Model aj sériové číslo rovnako výrazne — šofér potrebuje oboje (Rado 3. 12., 1.1.1). */}
         <div className="today-hero-id">{driverMachineModel(machine, t) && <>{driverMachineModel(machine, t)}<br /></>}{machine?.code || "—"}</div>
         <div className="today-hero-sub">{t.customer && <>{t.customer}<br /></>}{t.from} → {t.to}{!t.self && <><br /><DriverContactLine t={t} /></>}</div>
@@ -21090,9 +21098,10 @@ function DriverTransportCard({ t, hero, machineById, handoverProtocols, onOpenJo
         transition: "box-shadow .3s, outline .3s",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-        <span className="badge">{isVyvoz ? "Vývoz" : "Zvoz"}</span>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+        <span className="badge">{transportKind(t)}</span>
         <span style={{ fontSize: 13, fontWeight: 600 }}>{fmtDate(t.date)}</span>
+        <PrednavozTag t={t} />
       </div>
       <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 6, lineHeight: 1.3 }}>{driverMachineModel(machine, t) && <>{driverMachineModel(machine, t)}<br /></>}{machine?.code || "—"}</div>
       {t.customer && <div style={{ fontSize: 13, marginBottom: 6 }}>{t.customer}</div>}
@@ -21295,12 +21304,14 @@ function TransportsOverview({ dnes, damages, jobs, drivers, jobDispatcher, machi
           jobId: j.id,
           type: "vyvoz",
           date: j.departureDate || j.startDate,
+          // Prednávoz (Rado 3. 12.): vývoz pred začiatkom prenájmu — šofér vidí, že sa nemusí ponáhľať.
+          rentFrom: j.departureDate && j.startDate && j.departureDate < j.startDate ? j.startDate : "",
           driverId: j.driverId || null,
           machineId: j.machineId,
           from: j.fromDepo || "—",
           to: j.toLocation || "—",
           customer: j.customer, machineDisplayName: j.machineDisplayName,
-          contact: jobContact(j), customerPhone: j.customerPhone || jobContact(j)?.telefon || "", carrierNote: j.carrierNote || "",
+          contact: jobContact(j), extraContacts: jobExtraContacts(j), customerPhone: j.customerPhone || jobContact(j)?.telefon || "", carrierNote: j.carrierNote || "",
           dispatcher: jobDispatcher?.(j) || null,
           site: j.toLocation,
           issue: j.transportIssueNote,
@@ -21328,7 +21339,7 @@ function TransportsOverview({ dnes, damages, jobs, drivers, jobDispatcher, machi
             from: j.toLocation || "—",
             to: j.returnDepo || j.fromDepo || "—",
             customer: j.customer, machineDisplayName: j.machineDisplayName,
-            contact: jobContact(j), customerPhone: j.customerPhone || jobContact(j)?.telefon || "", carrierNote: j.returnCarrierNote || "",
+            contact: jobContact(j), extraContacts: jobExtraContacts(j), customerPhone: j.customerPhone || jobContact(j)?.telefon || "", carrierNote: j.returnCarrierNote || "",
             dispatcher: jobDispatcher?.(j) || null,
             site: j.toLocation,
             issue: j.transportIssueNote,
@@ -27036,6 +27047,7 @@ function JobDetailModal({ privNote, privNoteBy, onSavePrivNote, saleTicket, onOp
           return <>
             {job.customerContactName && <><dt>Kontaktná osoba</dt><dd>{job.customerContactName}</dd></>}
             {phone && <><dt>Telefón zákazníka</dt><dd className="tnum"><a href={`tel:${phone.v}`} style={phone.firm ? { color: "var(--text-dim)" } : undefined}>{phone.v}</a>{phone.firm && firmTag}</dd></>}
+            {jobExtraContacts(job).map((c, i) => <React.Fragment key={"xc" + i}><dt>{c.label}</dt><dd>{c.meno}{c.meno && c.telefon ? " · " : ""}{c.telefon && <a href={telHref(c.telefon) || undefined} className="tnum">{c.telefon}</a>}</dd></React.Fragment>)}
             {email && <><dt>Email zákazníka</dt><dd><a href={`mailto:${email.v}`} style={email.firm ? { color: "var(--text-dim)" } : undefined}>{email.v}</a>{email.firm && firmTag}</dd></>}
             {job.cisloZmluvy && <><dt>Číslo zmluvy</dt><dd>{job.cisloZmluvy}</dd></>}
             {job.erpProtocolNumber && <><dt>Rezervácia/Protokol č.</dt><dd>{job.erpProtocolNumber}</dd></>}
@@ -27558,6 +27570,9 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
   const [customerEmail, setCustomerEmail] = useState(init?.customerEmail || "");
   const [customerPhone, setCustomerPhone] = useState(init?.customerPhone || "");
   const [customerContactName, setCustomerContactName] = useState(init?.customerContactName || "");
+  // Ďalšie kontakty (Rado 3. 12., 1.1.1): napr. Stavba, Obchodník — vidí ich šofér, technik pri tikete aj tlač protokolu.
+  const [extraContacts, setExtraContacts] = useState(() => (Array.isArray(init?.extraContacts) ? init.extraContacts.map((c) => ({ label: c.label || "", meno: c.meno || "", telefon: c.telefon || "" })) : []));
+  const setExtra = (i, patch) => setExtraContacts((cur) => cur.map((c, k) => (k === i ? { ...c, ...patch } : c)));
   const [obchodnik, setObchodnik] = useState(init?.obchodnik || prefillReservation?.obchodnik || "");
   const [cisloZmluvy, setCisloZmluvy] = useState(init?.cisloZmluvy || "");
   const [erpProtocolNumber, setErpProtocolNumber] = useState(init?.erpProtocolNumber || ""); // číslo rezervácie/protokolu z ERP — ide na protokol o odovzdaní (Rado 30. 11.)
@@ -27797,6 +27812,26 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
               </div>
             )}
           </div>}
+          <div style={{ gridColumn: "1 / -1" }}>
+            {extraContacts.map((c, i) => (
+              <div key={i} className="xcontact" style={{ display: "grid", gridTemplateColumns: "minmax(110px, 1.3fr) minmax(120px, 2fr) minmax(120px, 1.6fr) auto", gap: 8, marginBottom: 8, alignItems: "center" }}>
+                <input value={c.label} onChange={(e) => setExtra(i, { label: e.target.value })} list="xcontact-labels" placeholder="Stavba" aria-label="Označenie kontaktu" maxLength={40} />
+                <input value={c.meno} onChange={(e) => setExtra(i, { meno: e.target.value })} placeholder="Meno" aria-label="Meno kontaktu" maxLength={100} />
+                <input value={c.telefon} onChange={(e) => setExtra(i, { telefon: e.target.value })} placeholder="Telefón" aria-label="Telefón kontaktu" type="tel" maxLength={60} />
+                <button type="button" className="btn btn-ghost" aria-label="Odstrániť kontakt" onClick={() => setExtraContacts((cur) => cur.filter((_, k) => k !== i))}>×</button>
+              </div>
+            ))}
+            <datalist id="xcontact-labels"><option value="Stavba" /><option value="Obchodník" /><option value="Iné" /></datalist>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+              <button type="button" className="btn btn-outline" onClick={() => setExtraContacts((cur) => [...cur, { label: cur.length ? "" : "Stavba", meno: "", telefon: "" }])}>＋ Ďalší kontakt</button>
+              {selectedContacts.some((k) => k.phone || k.name) && (
+                <select value="" aria-label="Pridať kontakt z karty zákazníka" onChange={(e) => { const k = selectedContacts[Number(e.target.value)]; if (k) setExtraContacts((cur) => [...cur, { label: "", meno: k.name || "", telefon: k.phone || "" }]); }} style={{ width: "auto" }}>
+                  <option value="">＋ z karty zákazníka…</option>
+                  {selectedContacts.map((k, i) => (k.phone || k.name) && <option key={i} value={i}>{[k.name, k.phone].filter(Boolean).join(" · ")}</option>)}
+                </select>
+              )}
+            </div>
+          </div>
           <Field label="Obchodník *">
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               {obchodnik && (
@@ -28019,6 +28054,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
               customerEmail: customerEmail.trim(),
               customerPhone: customerPhone.trim(),
               customerContactName: customerContactName.trim(),
+              extraContacts: extraContacts.map((c) => ({ label: c.label.trim(), meno: c.meno.trim(), telefon: c.telefon.trim() })).filter((c) => c.meno || c.telefon),
               obchodnik: obchodnik || null,
               cisloZmluvy: cisloZmluvy.trim(),
               erpProtocolNumber: erpProtocolNumber.trim(),
@@ -31751,7 +31787,7 @@ function AttachMachineModal({ damage, machines, onClose, onAttach }) {
 function DamageReportModal({ machine, today, onClose, onSave }) {
   const [popis, setPopis] = useState(machine._draft?.popis || "");
   const [kontakt, setKontakt] = useState(
-    () => machine._draft?.kontakt ?? ([machine.currentJob?.customerContactName, machine.currentJob?.customerPhone].filter(Boolean).join(" · ") || machine.currentJob?.customerEmail || "")
+    () => machine._draft?.kontakt ?? [[machine.currentJob?.customerContactName, machine.currentJob?.customerPhone].filter(Boolean).join(" · ") || machine.currentJob?.customerEmail || "", extraContactsText(machine.currentJob, "; ")].filter(Boolean).join("; ")
   );
   const model = machine.type || "—";
   const zakazka = machine.currentJob ? (machine.currentJob.customer || machine.currentJob.toLocation || "—") : "— voľný —";
@@ -39523,24 +39559,30 @@ function mailMachineLabel(m, t) {
 function mailTransportLine(t, m, checkerName) {
   const cust = t.customer ? ` (${t.customer})` : "";
   const route = t.type === "vyvoz" ? `${t.from} (depo) → ${t.to}${cust}` : `${t.from}${cust} → ${t.to} (depo)`;
-  const extra = [t.contact && (t.contact.meno || t.contact.telefon) ? `kontakt: ${contactText(t.contact)}` : "", t.driverId === ONEOFF_DRIVER_ID && t.carrierNote ? `vezie: ${t.carrierNote}` : "", checkerName ? `checker: ${checkerName}` : ""].filter(Boolean);
+  const extra = [t.contact && (t.contact.meno || t.contact.telefon) ? `kontakt: ${contactText(t.contact)}` : "", ...(t.extraContacts || []).map((c) => `${c.label.toLowerCase()}: ${contactText(c)}`), t.driverId === ONEOFF_DRIVER_ID && t.carrierNote ? `vezie: ${t.carrierNote}` : "", checkerName ? `checker: ${checkerName}` : ""].filter(Boolean);
   return `${t.type === "vyvoz" ? "VÝVOZ" : "ZVOZ"}: ${mailMachineLabel(m, t)} — ${route}${extra.length ? ` · ${extra.join(" · ")}` : ""}`;
 }
 // Vývozy, prázdny riadok, zvozy (ako chcú šoféri).
 const mailTransportBlock = (lines) => [lines.filter((l) => l.startsWith("VÝVOZ")).join("\n"), lines.filter((l) => l.startsWith("ZVOZ")).join("\n")].filter(Boolean).join("\n\n");
 // Kontakt na preprave: meno · telefón (ťuk zavolá); chýba → zavolať dispečerovi (Rado 3. 12., 1.1.1).
 function DriverContactLine({ t }) {
-  const c = t.contact; const h = telHref(c?.telefon);
-  if (!c || (!c.meno && !c.telefon)) return <span style={{ color: "var(--text-dim)" }}>Kontakt: nezadaný — zavolajte dispečerovi</span>;
-  return <span>Kontakt: {c.meno}{c.meno && c.telefon ? " · " : ""}{c.telefon && (h ? <a href={h} className="tnum" style={{ color: "inherit", fontWeight: 600 }}>{nbPhone(c.telefon)}</a> : <span className="tnum">{c.telefon}</span>)}</span>;
+  const c = t.contact, extra = t.extraContacts || [];
+  const one = (label, x) => { const h = telHref(x.telefon); return <span>{label}: {x.meno}{x.meno && x.telefon ? " · " : ""}{x.telefon && (h ? <a href={h} className="tnum" style={{ color: "inherit", fontWeight: 600 }}>{nbPhone(x.telefon)}</a> : <span className="tnum">{x.telefon}</span>)}</span>; };
+  const main = c && (c.meno || c.telefon) ? one("Kontakt", c) : !extra.length ? <span style={{ color: "var(--text-dim)" }}>Kontakt: nezadaný — zavolajte dispečerovi</span> : null;
+  // Všetky kontakty zákazky pod sebou (hlavný + ďalšie, Rado 3. 12.).
+  return <>{[main, ...extra.map((x) => one(x.label, x))].filter(Boolean).map((el, i) => <React.Fragment key={i}>{i > 0 && <br />}{el}</React.Fragment>)}</>;
 }
-function TodayCompactRow({ id, title, sub, sub2, problem, defaultOpen, children }) {
+const transportKind = (t) => (t.type === "vyvoz" ? (t.rentFrom ? "Prednávoz" : "Vývoz") : "Zvoz");
+function PrednavozTag({ t }) {
+  return t.rentFrom ? <span className="spill prednavoz-tag">Prednávoz — prenájom od {fmtDate(t.rentFrom)}</span> : null;
+}
+function TodayCompactRow({ id, title, sub, sub2, tag, problem, defaultOpen, children }) {
   const [open, setOpen] = useState(!!defaultOpen);
   if (open) return children;
   return (
     <button type="button" id={id} className={`today-row${problem ? " today-problem" : ""}`} onClick={() => setOpen(true)}>
       {problem && <span style={{ color: "var(--danger)", display: "inline-flex" }}><NavIcon id="problem" size={20} /></span>}
-      <span style={{ flex: 1, minWidth: 0 }}><strong className={problem ? "today-problem-title" : undefined}>{nbDates(title)}</strong>{sub && <span className="today-row-sub">{nbDates(sub)}</span>}{sub2 && <span className="today-row-sub">{sub2}</span>}</span>
+      <span style={{ flex: 1, minWidth: 0 }}><strong className={problem ? "today-problem-title" : undefined}>{nbDates(title)}</strong>{tag && <span style={{ display: "block", margin: "3px 0 1px" }}>{tag}</span>}{sub && <span className="today-row-sub">{nbDates(sub)}</span>}{sub2 && <span className="today-row-sub">{sub2}</span>}</span>
       <span aria-hidden="true" style={{ fontSize: 22, color: "var(--text-dim)" }}>›</span>
     </button>
   );
@@ -42626,6 +42668,8 @@ function GlobalStyle() {
       .today-li.click:hover { background: var(--panel-2); }
       .today-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 16px; margin-bottom: 8px; box-sizing: border-box; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg); font: inherit; font-size: 15px; color: var(--text); text-align: left; cursor: pointer; }
       .today-row-sub { display: block; font-size: 14px; color: var(--text-dim); }
+      .spill.prednavoz-tag { background: var(--info-bg); color: var(--info); white-space: normal; }
+      @media (max-width: 560px) { .xcontact { grid-template-columns: 1fr auto !important; } .xcontact > input:nth-child(1) { grid-row: 1; grid-column: 1; } .xcontact > button { grid-row: 1; grid-column: 2; } .xcontact > input:nth-child(2), .xcontact > input:nth-child(3) { grid-column: 1 / -1; } }
       .sync-strip { background: var(--s-wait-bg); color: var(--s-wait); font-size: 14px; font-weight: 600; padding: 8px 24px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .sync-strip .sync-more { font-weight: 400; font-size: 13px; }
       @media (max-width: 720px), (max-width: 1000px) and (pointer: coarse) and (hover: none), (max-width: 1000px) and (max-height: 500px) {
