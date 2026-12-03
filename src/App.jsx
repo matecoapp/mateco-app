@@ -49,6 +49,7 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.1", items: [
+    { roles: ["sofer", "externy_sofer"], text: "Dnes a Prepravy: pri stroji je model aj sériové číslo rovnako výrazne (aj v riadkoch „Ďalej dnes“ a „Zajtra“)." },
     { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "admin"], text: "Fotky stroja: nové poradie záberov dookola stroja — 1. Predná, 2. Ľavá, 3. Zadná, 4. Pravá strana, potom kôš, nosná časť, valce a zdvihnutý stav." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Prepravy → Rýchly prehľad: „Mail šoférom po depách“ — jeden mail za depo a deň všetkým šoférom depa a checkerom, text rozdelený po šoféroch (model a sériové číslo, zákazník, kontakt), na konci „Zatiaľ bez šoféra“. Mail jednému šoférovi ostáva v okne po kliknutí na číslo." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nová zákazka: „＋ Pridať ďalší stroj“ — rovnaké údaje pre viac strojov naraz, vznikne samostatná zákazka pre každý stroj (každú potom upravíte zvlášť). Obsadený stroj platforma ukáže pri ňom a nezaloží nič." },
@@ -61,7 +62,7 @@ const CHANGELOG = [
     { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Externé zákazky: hľadanie, depo a zoradenie sú pod „Ostatnými externými protokolmi“, priamo nad zoznamom zákaziek." },
     { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: „✓ Protokol odoslaný a uložený v platforme“ až po zápise do platformy. Kým svieti „odosielam do platformy, nezatvárajte…“, platformu nechajte otvorenú; ak sa do 30 s neodošle, ostane v telefóne a odošle sa sám, keď bude platforma otvorená a so signálom." },
     { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Pás „… čaká na odoslanie“: platformu nechajte otvorenú, kým zmena neodíde — zavretá platforma nič neodosiela." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Zvonček: protokoly sú navrchu, ostatné upozornenia pod nimi. „✓ Vybavené“ je len pri upozorneniach, ktoré treba vybaviť — servisné protokoly; v požičovni neuložený protokol šoféra, nesúhlas zákazníka, problém z kontroly checkera, problém s prepravou, nesúlad depa, zvoz bez fotiek a podnety obchodníka." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Zvonček (servis): protokoly sú navrchu, ostatné upozornenia pod nimi. „✓ Vybavené“ je len pri upozorneniach, ktoré treba vybaviť — servisné protokoly; v požičovni neuložený protokol šoféra, nesúhlas zákazníka, problém z kontroly checkera, problém s prepravou, nesúlad depa, zvoz bez fotiek a podnety obchodníka." },
     { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba", "technik", "admin"], text: "Servisné tikety: stroj, ktorého zákazka skončila, ale vrátenie nie je zapísané, je „Čaká na zvoz: firma“ so štítkom „⚠ zvoz nezapísaný“. Stroj v depe má zákazníka a kontakt z nahlásenia sivo ako „pri nahlásení“ / „Kontakt pri nahlásení“." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Výber šoféra: externý šofér je ako „Firma — Meno“, zoradený podľa firmy — v zozname ho nájdete aj písaním názvu firmy." },
     { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "fakturant_pozicovna", "technik", "veduci_technik_ba", "sofer", "externy_sofer", "admin"], text: "Upozornenia: pri stroji je najprv model, potom sériové číslo (napr. „stroj Genie Z-45/25J (002/2002-006)“)." },
@@ -17564,7 +17565,7 @@ const NOTIF_DONE_TITLES = [/^Protokol odoslaný/, /^Protokol k revízii odoslan�
   /^Protokol šoféra sa neuložil$/, /^Zákazník nesúhlasí so spracovaným protokolom$/, /^Checker našiel problém pri kontrole/, /^Problém s prepravou$/, /^Nesúlad depa pri zvoze$/, /^Zvoz bez fotiek na mieste/, /^Podnet: /, /^Pripomienka: nevybavená rezervácia$/];
 const notifDoneable = (n) => notifShared(n) && NOTIF_DONE_TITLES.some((r) => r.test(n.title || ""));
 const notifIsProtocol = (n) => /protokol/i.test(n?.title || ""); // zvonček: Protokoly navrchu, Ostatné pod nimi
-function NotificationBell({ notifications: allNotifications, unreadCount, currentUserId, onMarkRead, onMarkDone, onMarkAllRead, onNavigate }) {
+function NotificationBell({ notifications: allNotifications, unreadCount, currentUserId, onMarkRead, onMarkDone, onMarkAllRead, onNavigate, splitProtocols }) {
   // Prepínač Na vybavenie / Všetko — pamätá sa pre používateľa na tomto zariadení.
   const todoKey = `bell_todo_${currentUserId || "anon"}`;
   // Predvolene Na vybavenie — vybavené sa skryjú (Rado 3. 12.); Všetko si zariadenie zapamätá.
@@ -17631,10 +17632,11 @@ function NotificationBell({ notifications: allNotifications, unreadCount, curren
       byKey.get(key).items.push(n);
     });
     // Protokoly navrchu, ostatné pod nimi (Rado 3. 12.) — v rámci časti od najnovšieho.
+    if (!splitProtocols) return { sorted, groups, protoN: 0 }; // požičovňa: bez rozdelenia (Rado 3. 12.)
     const proto = groups.filter((g) => notifIsProtocol(g.items[0]));
     const other = groups.filter((g) => !notifIsProtocol(g.items[0]));
     return { sorted, groups: [...proto, ...other], protoN: proto.length };
-  }, [notifications]);
+  }, [notifications, splitProtocols]);
 
   function fmtWhen(iso) {
     try {
@@ -19082,6 +19084,7 @@ function Header({ onOpenTour, onOpenWhatsNew, onOpenInstall, darkMode, onToggleD
               currentUserId={currentUser?.id}
               onMarkRead={onMarkNotificationRead}
               onMarkDone={NOTIF_DONE_ROLES.includes(effectiveUser?.role) ? onMarkNotificationDone : null}
+              splitProtocols={["dispecer_servisu", "veduci_servisu", "fakturant_servis", "technik", "veduci_technik_ba", "admin"].includes(effectiveUser?.role)}
               onMarkAllRead={onMarkAllNotificationsRead}
               onNavigate={onNavigateNotification}
             />
@@ -20900,7 +20903,7 @@ function DriverTransportsList({ dnes, unsavedProtocols = 0, otherOpen = 0, items
     );
     const row = (t) => (
       <TodayCompactRow key={t.id} id={`transport-${t.id}`} problem={t.overdue} defaultOpen={t.id === highlightTransportId}
-        title={`${t.type === "vyvoz" ? "Vývoz" : "Zvoz"} · ${jobMachineName(machineById[t.machineId], t)}`}
+        title={`${t.type === "vyvoz" ? "Vývoz" : "Zvoz"} · ${[driverMachineModel(machineById[t.machineId], t), machineById[t.machineId]?.code].filter(Boolean).join(" · ") || "—"}`}
         sub2={t.self ? "" : [t.site ? `${t.type === "vyvoz" ? "Kam" : "Odkiaľ"}: ${t.site}` : "", t.contact && (t.contact.meno || t.contact.telefon) ? `Kontakt: ${contactText(t.contact)}` : "Kontakt nezadaný"].filter(Boolean).join(" · ")}
         sub={[draftOf(t) ? "rozpracovaný protokol" : "", t.customer, t.date !== today ? fmtDate(t.date) : "", t.checkerWarn && !isDone(t) ? (t.checkerWarn.startsWith(CHECKER_INFO_PREFIX) ? "drobné nedostatky stroja" : t.checkerWarn.startsWith(CHECKER_LOWERED_PREFIX) ? "poznámka checkera ku stavu stroja" : t.checkerWarn.startsWith("Checker") ? "⚠ problém pri kontrole stroja" : "⚠ otvorené poškodenie") : ""].filter(Boolean).join(" · ")}>{card(t)}</TodayCompactRow>
     );
@@ -21042,7 +21045,8 @@ function DriverTransportCard({ t, hero, machineById, handoverProtocols, onOpenJo
     return (
       <section id={`transport-${t.id}`} aria-label="Ďalšia preprava" className={`today-hero${t.overdue ? " today-problem" : ""}`} style={{ outline: highlighted ? "2px solid var(--accent)" : "none" }}>
         <div className={`today-hero-tag${t.overdue ? " today-problem-title" : ""}`}>{t.overdue ? `⚠ Mešká · ${fmtDate(t.date)} · ` : "Ďalšia · "}{isVyvoz ? "Vývoz" : "Zvoz"}</div>
-        <div className="today-hero-id">{jobExtName(machine, t) ? <>{jobExtName(machine, t)} <small>{machine.code}</small></> : <>{machine?.code || "—"} {machine?.type && <small>{machine.type}</small>}</>}</div>
+        {/* Model aj sériové číslo rovnako výrazne — šofér potrebuje oboje (Rado 3. 12., 1.1.1). */}
+        <div className="today-hero-id">{driverMachineModel(machine, t) && <>{driverMachineModel(machine, t)}<br /></>}{machine?.code || "—"}</div>
         <div className="today-hero-sub">{t.customer && <>{t.customer}<br /></>}{t.from} → {t.to}{!t.self && <><br /><DriverContactLine t={t} /></>}</div>
         {t.issue && <div style={{ fontSize: 14, color: "var(--danger-text)", fontWeight: 600, whiteSpace: "pre-line" }}><NavIcon id="problem" size={16} /> {t.issue}</div>}
         {t.checkerWarn && !hp && <div className={checkerWarnCls(t.checkerWarn)} style={{ margin: 0 }}>⚠ {t.checkerWarn}</div>}
@@ -21084,8 +21088,7 @@ function DriverTransportCard({ t, hero, machineById, handoverProtocols, onOpenJo
         <span className="badge">{isVyvoz ? "Vývoz" : "Zvoz"}</span>
         <span style={{ fontSize: 13, fontWeight: 600 }}>{fmtDate(t.date)}</span>
       </div>
-      <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 2 }}>{jobExtName(machine, t) || machine?.code || "—"}</div>
-      {(jobExtName(machine, t) ? machine.code : machine?.type) && <div style={{ fontSize: 13, color: "var(--text-dim)", marginBottom: 6 }}>{jobExtName(machine, t) ? machine.code : machine.type}</div>}
+      <div style={{ fontSize: 17, fontWeight: 700, marginBottom: 6, lineHeight: 1.3 }}>{driverMachineModel(machine, t) && <>{driverMachineModel(machine, t)}<br /></>}{machine?.code || "—"}</div>
       {t.customer && <div style={{ fontSize: 13, marginBottom: 6 }}>{t.customer}</div>}
       <div style={{ fontSize: 13, color: "var(--text-dim)", marginBottom: t.self ? 12 : 4 }}>
         {t.from} <span>→</span> {t.to}
@@ -30107,7 +30110,8 @@ const CalendarGrid = React.memo(function CalendarGrid({
                         inset: 0,
                         background: nr ? undefined : bg,
                         // Mriežka dní aj cez pás zákazky (dispečing, Rado 3. 12.) — tenká svetlá čiara na konci každého dňa.
-                        ...(nr ? {} : { backgroundImage: "linear-gradient(to right, transparent calc(100% - 1px), rgba(255,255,255,.55) calc(100% - 1px))", backgroundSize: `${cellPct}% 100%` }),
+                        // Krok = stĺpec dňa + medzera mriežky (gap: 2) — čiara presne na medzere medzi dňami, bez posunu pri dlhej zákazke.
+                        ...(nr ? {} : { backgroundImage: "linear-gradient(to right, transparent calc(100% - 2px), rgba(255,255,255,.6) calc(100% - 2px))", backgroundSize: `calc((100% + 2px) / ${endCol - startCol + 1}) 100%` }),
                         opacity: isDone && !nr ? 0.45 : 1,
                         outline: jobBreak ? "3px solid var(--danger)" : isDone ? "none" : st === "overdue" ? "2px solid var(--s-wait)" /* jantárová ako stav „po termíne“ inde */ : noEnd ? "2px dashed var(--warn)" : "none",
                         outlineOffset: jobBreak ? "-3px" : !isDone && (st === "overdue" || noEnd) ? "-1px" : 0,
@@ -39453,6 +39457,8 @@ function flashById(domId) {
     setTimeout(() => { el.style.outline = ""; el.style.boxShadow = ""; }, 4000);
   }, 100);
 }
+// Model stroja pre šoféra (externý stroj: názov zo zákazky) — vedľa sériového čísla rovnako výrazne (1.1.1).
+const driverMachineModel = (m, t) => jobExtName(m, t) || m?.type || "";
 // Kontakt na preprave: meno · telefón (ťuk zavolá); chýba → zavolať dispečerovi (Rado 3. 12., 1.1.1).
 function DriverContactLine({ t }) {
   const c = t.contact; const h = telHref(c?.telefon);
