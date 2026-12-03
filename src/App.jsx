@@ -49,6 +49,8 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
+    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Protokol o odovzdaní a vrátení: potvrdenie s QR kódom sa ukáže, až keď je protokol bezpečne uložený v telefóne alebo v platforme. Kým tlačidlo píše „Ukladám protokol do telefónu…“, platformu nezatvárajte." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Upozornenia: spoločné upozornenie pre rolu označíte tlačidlom „✓ Vybavené“ — kolegovia vidia, kto a kedy ho vybavil. Vybavené sa nepočítajú do čísla pri zvončeku a prepínač „Na vybavenie / Všetko“ ich skryje. „Vrátiť“ ho vráti medzi nevybavené." },
     { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: po odoslaní „Odoslané do mailu — ukladám do platformy, nezatvárajte…“; „✓ Protokol odoslaný a uložený — môžete zavrieť“ až keď je protokol bezpečne uložený." },
     { roles: null, text: "Upozornenia: prepínač sa už sám nevypne, keď sa pri otvorení platformy nepodarí overiť odber (pomalá sieť)." },
     { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne", "admin", "fakturant_pozicovna"], text: "Protokol pri zvoze: „Čistota stroja“ je vždy „Potrebné umytie“ (fakturuje sa zákazníkovi), „Zaškolenie obsluhy“ sa pri vrátení nevypĺňa; pri kľúčoch sa zadáva počet kusov (aj pri odovzdaní)." },
@@ -4799,11 +4801,23 @@ const MERGE_ON_SAVE = new Set(["jobs", "customers", "employees", "damages", "mac
 // Presun do Koša: záznam sa zmaže až po potvrdenom zápise do Koša (krátky výpadok ho inak zmazal bez Koša).
 const _trashSaved = new Map(); // id položky Koša (aj upravovaného servisného protokolu a opravy protokolu o odovzdaní) → potvrdenie zápisu (true = uložená na serveri, text = dôvod odmietnutia)
 const _trashBeforeDelete = new Map(); // "tabuľka:id" mazaného záznamu → Promise<boolean> zápisu do Koša
+// Kedy je záznam bezpečne vo fronte v telefóne alebo v DB — potvrdenie protokolu šoférovi až potom (Rado 3. 12., ako servisný protokol fix20h).
+const _recordStored = new Map();
+function whenRecordStored(table, id, ms) {
+  const k = `${table}:${id}`;
+  let d = _recordStored.get(k);
+  if (!d) { let res; const p = new Promise((r) => (res = r)); d = { p, res }; _recordStored.set(k, d); }
+  return Promise.race([d.p, sleep(ms).then(() => null)]);
+}
 function saveRecordRow(table, item, base) {
+  // čakateľ, ktorý vznikol pred týmto zápisom, patrí jemu (nie staršiemu zápisu toho istého záznamu)
+  const storedW = item?.id ? _recordStored.get(`${table}:${item.id}`) : null;
+  if (storedW) _recordStored.delete(`${table}:${item.id}`);
+  const stored = (ok) => storedW?.res(ok);
   const pendingN = item?.id ? _pendingNotify.get(item.id) : null;
   if (pendingN) _pendingNotify.delete(item.id);
   if (item?._notify) item = (({ _notify, ...rest }) => rest)(item); // eslint-disable-line no-unused-vars -- _notify len z tohto zariadenia (nie zo zálohy / Koša)
-  if (table !== "record_locks" && officeOffline(table, item, base)) { if (pendingN) _dropLocalNotifs?.(pendingN); _trashSaved.get(item?.id)?.(false); return Promise.resolve(); }
+  if (table !== "record_locks" && officeOffline(table, item, base)) { if (pendingN) _dropLocalNotifs?.(pendingN); _trashSaved.get(item?.id)?.(false); stored(false); return Promise.resolve(); }
   if (pendingN) item = { ...item, _notify: pendingN };
   const qKey = `${table}:${item.id}`;
   const prev = _recordSaveQueues[qKey] || Promise.resolve();
@@ -4812,7 +4826,7 @@ function saveRecordRow(table, item, base) {
       const qn = mergeNotify(queued?.item?._notify, item._notify); // novší zápis toho istého záznamu nezahodí upozornenie z fronty
       return idbPut("outbox", qKey, { table, item: qn.length ? { ...item, _notify: qn } : item, base: queued && "base" in queued ? queued.base : base || null, savedAt: Date.now() });
     })
-    .then(refreshOutboxCount);
+    .then(() => { stored(true); refreshOutboxCount(); });
   const next = prev.then(async () => {
     _saveStatusListener?.("pending", table);
     // Terén bez signálu: do fronty hneď (nie až po opakovaniach) — F5 / zavretie karty ho nestratí.
@@ -4940,9 +4954,11 @@ function saveRecordRow(table, item, base) {
       _saveStatusListener?.("ok", table); // je vo fronte — stačí žltý pás „čaká na odoslanie“, nie červený „nepodarilo sa uložiť“
       return;
     }
+    stored(ok === true);
     _saveStatusListener?.(ok ? "ok" : "error", table, ok === true ? item.id : undefined);
   });
   _recordSaveQueues[qKey] = next;
+  next.finally(() => stored(false)); // neuložené ani nezaradené (odmietnuté, súbeh) — čakateľ nečaká zbytočne
   if ((table === "trash" || table === "protocolLogs" || table === "handoverProtocols") && _trashSaved.has(item.id)) next.finally(() => { _trashSaved.get(item.id)?.(false); _trashSaved.delete(item.id); });
   const drop = () => { if (_recordSaveQueues[qKey] === next) delete _recordSaveQueues[qKey]; };
   next.then(drop, drop); // pamäť pri celodennom behu
@@ -9648,6 +9664,23 @@ function DispatcherApp() {
   function markNotificationRead(id) {
     markNotificationsRead([id]);
   }
+  // „Vybavené“ pri spoločnom upozornení pre rolu — vidia všetci s tou rolou (meno a čas), len ručne (Rado 2. 12., step149).
+  async function markNotificationDone(id, done) {
+    if (!currentUser) return;
+    if (!navigator.onLine) { showNotice("Bez signálu sa vybavenie neuloží — skúste znova po pripojení."); return; }
+    const prev = notifications.find((n) => n.id === id);
+    const patch = done ? { doneBy: { id: currentUser.id, name: currentUser.name || "" }, doneAt: new Date(serverNowMs()).toISOString() } : { doneBy: null, doneAt: null };
+    setNotifications((list) => list.map((n) => (n.id === id ? { ...n, ...patch } : n)));
+    if (done && prev && !(prev.readBy || []).includes(currentUser.id)) markNotificationsRead([id]);
+    let res, error;
+    try { ({ data: res, error } = await supabase.rpc("mark_notification_done", { p_id: id, p_done: !!done })); } catch (e) { error = e; }
+    if (error || !res) {
+      setNotifications((list) => list.map((n) => (n.id === id && prev ? { ...n, doneBy: prev.doneBy || null, doneAt: prev.doneAt || null } : n)));
+      showNotice(error?.code === "PGRST202" || error?.code === "42883" ? "Vybavenie upozornení ešte nie je zapnuté v databáze (step149)." : "Vybavenie sa neuložilo — skúste znova.");
+      return;
+    }
+    setNotifications((list) => list.map((n) => (n.id === id ? { ...n, doneBy: res.doneBy || null, doneAt: res.doneAt || null } : n)));
+  }
   // Žiadosť o rezerváciu, ktorú už vybavil kolega (schválil, premenil, zamietol) — v zvončeku sa označí ako prečítaná (k66 flow D1).
   const settledReqTried = useRef(new Set());
   useEffect(() => {
@@ -9780,7 +9813,7 @@ function DispatcherApp() {
     );
   }, [notifications, currentUser, viewAsRole]);
   const unreadNotificationCount = useMemo(
-    () => myNotifications.filter((n) => !(n.readBy || []).includes(currentUser?.id)).length,
+    () => myNotifications.filter((n) => !(n.readBy || []).includes(currentUser?.id) && !n.doneBy).length,
     [myNotifications, currentUser]
   );
 
@@ -14275,6 +14308,7 @@ function DispatcherApp() {
         myNotifications={myNotifications}
         unreadNotificationCount={unreadNotificationCount}
         onMarkNotificationRead={markNotificationRead}
+        onMarkNotificationDone={markNotificationDone}
         onMarkAllNotificationsRead={markAllNotificationsRead}
         onNavigateNotification={navigateFromNotification}
         onOpenPhoneDirectory={salesOnly ? null : () => setShowPhoneDirectory(true)} /* obchodník predaja zamestnancov nevidí */
@@ -17431,7 +17465,16 @@ function NotificationPrefsModal({ currentUser, pushEnabled, onEnablePush, onDisa
 /* ---------------------------------------------------------
    Notification bell — skutočné upozornenia (nie len vizuálne odznaky)
 --------------------------------------------------------- */
-function NotificationBell({ notifications, unreadCount, currentUserId, onMarkRead, onMarkAllRead, onNavigate }) {
+// Kto smie označiť spoločné upozornenie ako vybavené (Rado 2. 12.: servis aj dispečing požičovne; DB step149).
+const NOTIF_DONE_ROLES = ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne", "admin"];
+const notifShared = (n) => Array.isArray(n.roles) && n.roles.length > 0 && !n.userId && !n.userName;
+function NotificationBell({ notifications: allNotifications, unreadCount, currentUserId, onMarkRead, onMarkDone, onMarkAllRead, onNavigate }) {
+  // Prepínač Na vybavenie / Všetko — pamätá sa pre používateľa na tomto zariadení.
+  const todoKey = `bell_todo_${currentUserId || "anon"}`;
+  const [onlyTodo, setOnlyTodoState] = useState(() => { try { return localStorage.getItem(todoKey) === "1"; } catch { return false; } });
+  const setOnlyTodo = (v) => { setOnlyTodoState(v); try { if (v) localStorage.setItem(todoKey, "1"); else localStorage.removeItem(todoKey); } catch { /* len do obnovenia */ } };
+  const notifications = useMemo(() => (onMarkDone && onlyTodo ? (allNotifications || []).filter((n) => !n.doneBy) : allNotifications), [allNotifications, onMarkDone, onlyTodo]);
+  const doneCount = useMemo(() => (onMarkDone ? (allNotifications || []).filter((n) => n.doneBy).length : 0), [allNotifications, onMarkDone]);
   const [open, setOpen] = useState(false);
   useEscClose(open, setOpen); // Esc zavrie menu (ako ⋯)
   // Bod 8: odznak jemne naskočí (240 ms) len pri novom upozornení — nie pri načítaní ani pri prečítaní.
@@ -17598,16 +17641,37 @@ function NotificationBell({ notifications, unreadCount, currentUserId, onMarkRea
               )}
               {!side && <button type="button" className="btn btn-ghost bell-x" aria-label="Zavrieť upozornenia" onClick={() => setOpen(false)}>×</button>}
             </div>
+            {onMarkDone && (
+              <div className="bell-filter" role="group" aria-label="Zobraziť upozornenia" style={{ display: "flex", gap: 6, padding: "8px 14px", borderBottom: "1px solid var(--border)", alignItems: "center" }}>
+                <button type="button" className={`btn ${onlyTodo ? "btn-accent" : "btn-ghost"}`} aria-pressed={onlyTodo} style={{ fontSize: 13, padding: "3px 10px", minHeight: 32 }} onClick={() => setOnlyTodo(true)}>Na vybavenie</button>
+                <button type="button" className={`btn ${!onlyTodo ? "btn-accent" : "btn-ghost"}`} aria-pressed={!onlyTodo} style={{ fontSize: 13, padding: "3px 10px", minHeight: 32 }} onClick={() => setOnlyTodo(false)}>Všetko</button>
+                {onlyTodo && doneCount > 0 && <span style={{ marginLeft: "auto", fontSize: 13, color: "var(--text-dim)" }}>skryté vybavené: {doneCount}</span>}
+              </div>
+            )}
             {sorted.length === 0 ? (
-              <div style={{ padding: 24, textAlign: "center", color: "var(--text-dim)", fontSize: 14 }}>Zatiaľ žiadne upozornenia.</div>
+              <div style={{ padding: 24, textAlign: "center", color: "var(--text-dim)", fontSize: 14 }}>{onMarkDone && onlyTodo && doneCount > 0 ? "Všetko je vybavené." : "Zatiaľ žiadne upozornenia."}</div>
             ) : (
               groups.slice(0, bellLimit).map((g) => { // veľa upozornení naraz zasekne mobil (kolo 32)
                 const renderItem = (n) => {
-                const isUnread = !(n.readBy || []).includes(currentUserId);
+                const isDone = !!n.doneBy;
+                const isUnread = !(n.readBy || []).includes(currentUserId) && !isDone;
                 const clickable = isUnread || !!n.link;
+                const canDone = !!onMarkDone && notifShared(n);
+                const doneRow = (isDone || canDone) && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "0 14px 8px", fontSize: 13, background: isUnread ? "var(--accent-light)" : "transparent" }}>
+                    {isDone && <span className="bell-done" style={{ color: "var(--ok, #1a7f37)", fontWeight: 600 }}>✓ Vybavil(a) {n.doneBy.name || "kolega"}{n.doneAt ? ` · ${fmtWhen(n.doneAt)}` : ""}</span>}
+                    {canDone && (
+                      <button type="button" className="btn btn-ghost" style={{ marginLeft: "auto", fontSize: 13, padding: "2px 10px", minHeight: 32, color: isDone ? "var(--text-dim)" : "var(--ok, #1a7f37)", fontWeight: 600 }}
+                        aria-label={isDone ? `Vrátiť medzi nevybavené: ${n.title}` : `Označiť ako vybavené: ${n.title}`}
+                        onClick={() => onMarkDone(n.id, !isDone)}>
+                        {isDone ? "Vrátiť" : "✓ Vybavené"}
+                      </button>
+                    )}
+                  </div>
+                );
                 return (
+                  <div key={n.id} style={{ borderBottom: "1px solid var(--border)", opacity: isDone ? 0.8 : 1 }}>
                   <div
-                    key={n.id}
                     role={clickable ? "button" : undefined}
                     tabIndex={clickable ? 0 : undefined}
                     onKeyDown={clickable ? (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } } : undefined}
@@ -17620,8 +17684,7 @@ function NotificationBell({ notifications, unreadCount, currentUserId, onMarkRea
                     }}
                     className={isUnread ? "bell-unread" : undefined}
                     style={{
-                      padding: "10px 14px",
-                      borderBottom: "1px solid var(--border)",
+                      padding: doneRow ? "10px 14px 4px" : "10px 14px",
                       background: isUnread ? "var(--accent-light)" : "transparent",
                       cursor: clickable ? "pointer" : "default",
                     }}
@@ -17634,10 +17697,12 @@ function NotificationBell({ notifications, unreadCount, currentUserId, onMarkRea
                     <div style={{ fontSize: 14, color: "var(--text)", marginBottom: 3, overflowWrap: "anywhere" }}>{nbDates(spacedDates(n.message))}</div>
                     <div style={{ fontSize: 13, color: "var(--text-dim)" }}>{fmtWhen(n.createdAt)}</div>
                   </div>
+                  {doneRow}
+                  </div>
                 );
                 };
                 if (g.items.length === 1) return renderItem(g.items[0]);
-                const unreadIds = g.items.filter((n) => !(n.readBy || []).includes(currentUserId)).map((n) => n.id);
+                const unreadIds = g.items.filter((n) => !(n.readBy || []).includes(currentUserId) && !n.doneBy).map((n) => n.id);
                 const isOpen = expanded.has(g.key);
                 return (
                   <div key={g.key}>
@@ -18820,7 +18885,7 @@ function extractPhone(text) {
   const m = (text || "").match(/(\+?\d[\d \/-]{6,}\d)/);
   return m ? m[1].trim() : null;
 }
-function Header({ onOpenTour, onOpenWhatsNew, onOpenInstall, darkMode, onToggleDarkMode, onExportBackup, onImportBackup, currentUser, onSaveNotificationPrefs, pushEnabled, onEnablePush, onDisablePush, effectiveUser, viewAsRole, onSetViewAsRole, onLogout, onOpenUserAdmin, myNotifications, unreadNotificationCount, onMarkNotificationRead, onMarkAllNotificationsRead, onNavigateNotification, onOpenPhoneDirectory, searchIndex, onSearchNavigate, quickActions, phoneInBar }) {
+function Header({ onOpenTour, onOpenWhatsNew, onOpenInstall, darkMode, onToggleDarkMode, onExportBackup, onImportBackup, currentUser, onSaveNotificationPrefs, pushEnabled, onEnablePush, onDisablePush, effectiveUser, viewAsRole, onSetViewAsRole, onLogout, onOpenUserAdmin, myNotifications, unreadNotificationCount, onMarkNotificationRead, onMarkNotificationDone, onMarkAllNotificationsRead, onNavigateNotification, onOpenPhoneDirectory, searchIndex, onSearchNavigate, quickActions, phoneInBar }) {
   // Skutočná výška hlavičky sa mení (mobile zalomenie na 2 riadky, rôzne
   // zoom/rozlíšenie) — meria sa a ukladá do --header-h, aby sa podľa nej
   // vedeli "prilepiť" hlavičky tabuliek presne POD hlavičku, nie pod ňu.
@@ -18910,6 +18975,7 @@ function Header({ onOpenTour, onOpenWhatsNew, onOpenInstall, darkMode, onToggleD
               unreadCount={unreadNotificationCount}
               currentUserId={currentUser?.id}
               onMarkRead={onMarkNotificationRead}
+              onMarkDone={NOTIF_DONE_ROLES.includes(effectiveUser?.role) ? onMarkNotificationDone : null}
               onMarkAllRead={onMarkAllNotificationsRead}
               onNavigate={onNavigateNotification}
             />
@@ -24886,7 +24952,8 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
   const customerOk = (customerAbsent ? returnPhotos.length > 0 || !!noPhotos : customerSigLocked || (customerSig ? !!customerName.trim() : customerSigOptional)) && photosNeeded === 0;
   const canSave = uploadingPhotos === 0 && checklistComplete && customerOk && (driverSigLocked || (driverSig ? !!driverName.trim() : isCorrection)) && !(plateRequired && !plate.trim());
 
-  function handleSave() {
+  async function handleSave() {
+    if (storing) return;
     const patch = { protocolNumber: protocolNumber.trim() || jobProtocolNumber, checklist };
     const plateKey = isReturnPhase ? "returnPlate" : "handoverPlate";
     patch[plateKey] = normPlate(plate) || null; // kľúč vždy — DB vyžaduje ŠPZ externého šoféra len od platformy 879 (staršia ho neposiela)
@@ -24932,9 +24999,16 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
     // Potvrdenie len po úspešnom uložení — pri konflikte ostane formulár aj s podpismi.
     savingRef.current = true;
     if (onSave(patch, baseRev, isFirstHandover || isFirstReturn, baseSnap) === false) { savingRef.current = false; return; }
-    if (draftKey) dropHpDraft(draftKey); // uložený (aj do fronty bez signálu) — koncept už netreba
-    if (isFirstHandover || isFirstReturn) setScreen(isFirstReturn ? "sentReturn" : "sent");
+    if (!(isFirstHandover || isFirstReturn)) { if (draftKey) dropHpDraft(draftKey); return; }
+    // Potvrdenie (QR) a zmazanie konceptu až keď je protokol v telefóne (fronta) alebo v DB — zavretie platformy hneď po uložení ho nestratí (Rado 3. 12.).
+    setStoring(true);
+    const ok = await whenRecordStored("handoverProtocols", existing?.id || newProtocolId, 20000);
+    setStoring(false);
+    if (ok && draftKey) await dropHpDraft(draftKey);
+    if (!ok) showNotice("Ukladanie protokolu ešte prebieha — chvíľu nezatvárajte platformu.");
+    setScreen(isFirstReturn ? "sentReturn" : "sent");
   }
+  const [storing, setStoring] = useState(false);
   // Tá istá fáza uložená z iného zariadenia (realtime) počas vypĺňania — okno sa zavrie, neponúka „opravu“ (k38 terén D4).
   const savingRef = useRef(false);
   useEffect(() => {
@@ -24955,7 +25029,7 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
     if (!user?.id || !job?.id) return;
     let gone = false;
     myHpDrafts(user.id, "hp").then((list) => {
-      if (gone) return;
+      if (gone || savingRef.current) return; // vlastné uloženie — koncept sa práve maže, nie „uložil niekto iný“
       const mine = list.filter((d) => d.jobId === job.id);
       const done = mine.find((d) => existing?.[d.phase === "vratenie" ? "returnDone" : "handoverDone"]);
       const cur = draftable && mine.find((d) => d.key === draftKey);
@@ -25437,8 +25511,8 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
         )}
       >
         {/* v1.0.805: vždy klikateľné — neúplný formulár neuloží, FormFoot posunie na prvé chýbajúce (data-incomplete). */}
-        <button className="btn btn-accent" data-incomplete={!canSave || undefined} onClick={canSave ? handleSave : undefined}>
-          {isCorrection ? "Uložiť opravu" : isReturnPhase ? "Dokončiť vrátenie" : "Uložiť prevzatie"}
+        <button className="btn btn-accent" data-incomplete={!canSave || undefined} disabled={storing} aria-busy={storing || undefined} onClick={canSave ? handleSave : undefined}>
+          {storing ? "Ukladám protokol do telefónu…" : isCorrection ? "Uložiť opravu" : isReturnPhase ? "Dokončiť vrátenie" : "Uložiť prevzatie"}
         </button>
       </FormFoot>
     </Modal>
