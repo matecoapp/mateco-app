@@ -49,6 +49,10 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.0", items: [
+    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Zvonček: protokoly sú navrchu, ostatné upozornenia pod nimi. „✓ Vybavené“ je len pri upozorneniach, ktoré treba vybaviť — servisné protokoly; v požičovni neuložený protokol šoféra, nesúhlas zákazníka, problém z kontroly checkera, problém s prepravou, nesúlad depa, zvoz bez fotiek a podnety obchodníka." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba", "technik", "admin"], text: "Servisné tikety: stroj, ktorého zákazka skončila, ale vrátenie nie je zapísané, je „Čaká na zvoz: firma“ so štítkom „⚠ zvoz nezapísaný“. Stroj v depe má zákazníka a kontakt z nahlásenia sivo ako „pri nahlásení“ / „Kontakt pri nahlásení“." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Výber šoféra: externý šofér je ako „Firma — Meno“, zoradený podľa firmy — v zozname ho nájdete aj písaním názvu firmy." },
+    { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "fakturant_pozicovna", "technik", "veduci_technik_ba", "sofer", "externy_sofer", "admin"], text: "Upozornenia: pri stroji je najprv model, potom sériové číslo (napr. „stroj Genie Z-45/25J (002/2002-006)“)." },
     { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Protokol o odovzdaní a vrátení: potvrdenie s QR kódom sa ukáže, až keď je protokol bezpečne uložený v telefóne alebo v platforme. Kým tlačidlo píše „Ukladám protokol do telefónu…“, platformu nezatvárajte." },
     { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Upozornenia: spoločné upozornenie pre rolu označíte tlačidlom „✓ Vybavené“ — kolegovia vidia, kto a kedy ho vybavil. Vybavené sa nepočítajú do čísla pri zvončeku a prepínač „Na vybavenie / Všetko“ ich skryje. „Vrátiť“ ho vráti medzi nevybavené." },
     { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: po odoslaní „Odoslané do mailu — ukladám do platformy, nezatvárajte…“; „✓ Protokol odoslaný a uložený — môžete zavrieť“ až keď je protokol bezpečne uložený." },
@@ -3341,9 +3345,10 @@ const empGone = (e) => !!e?.archived || (!!e?.linkedUserId && _inactiveUserIds.h
 function driverOptionsGrouped(drivers, noAccountText = "bez účtu — papierový protokol") {
   const active = drivers.filter((d) => !empGone(d));
   const internal = active.filter((d) => d.role !== "externy_sofer");
-  const external = active.filter((d) => d.role === "externy_sofer");
+  // Externý šofér: najprv firma dopravcu, potom meno — dispečer ho nájde aj podľa firmy (písaním v zozname), zoradené podľa firmy (Rado 3. 12.).
+  const external = active.filter((d) => d.role === "externy_sofer").sort(byKeys((d) => (d.carrierName || d.name || "").toLowerCase(), "name"));
   // Šofér bez účtu / s neaktívnym účtom protokol v platforme nevyplní — nech to dispečer vidí.
-  const label = (d) => d.name + (!d.linkedUserId ? ` (${noAccountText})` : _inactiveUserIds.has(d.linkedUserId) ? " (neaktívny účet)" : "");
+  const label = (d) => (d.role === "externy_sofer" && d.carrierName ? `${d.carrierName} — ${d.name}` : d.name) + (!d.linkedUserId ? ` (${noAccountText})` : _inactiveUserIds.has(d.linkedUserId) ? " (neaktívny účet)" : "");
   return (
     <>
       {internal.map((d) => <option key={d.id} value={d.id}>{label(d)}</option>)}
@@ -4809,6 +4814,14 @@ function whenRecordStored(table, id, ms) {
   if (!d) { let res; const p = new Promise((r) => (res = r)); d = { p, res }; _recordStored.set(k, d); }
   return Promise.race([d.p, sleep(ms).then(() => null)]);
 }
+// Upozornenie: „stroj S-101“ → „stroj Genie GS-1932 (S-101)“ — najprv model, potom sériové číslo (obchodník, Rado 3. 12.).
+let _notifModelCache = { list: null, map: null };
+function notifWithModel(msg, machines) {
+  if (!msg || typeof msg !== "string" || !Array.isArray(machines)) return msg;
+  if (_notifModelCache.list !== machines) _notifModelCache = { list: machines, map: new Map(machines.filter((m) => m?.code && m.type).map((m) => [String(m.code), m.type])) };
+  const map = _notifModelCache.map;
+  return msg.replace(/(\bstroj(?:a|i|om|e)?\s+)([^\s,()„“"]+?)(?=[\s,;:)—–]|\.(?:\s|$)|$)/g, (all, pre, code) => (map.has(code) ? `${pre}${map.get(code)} (${code})` : all));
+}
 function saveRecordRow(table, item, base) {
   // čakateľ, ktorý vznikol pred týmto zápisom, patrí jemu (nie staršiemu zápisu toho istého záznamu)
   const storedW = item?.id ? _recordStored.get(`${table}:${item.id}`) : null;
@@ -5645,6 +5658,13 @@ function DepoSeg({ value, onChange, options = DEPO_OPTIONS }) {
   );
 }
 // Kde je stroj fyzicky (žiadosť vedúceho servisu, 878): u zákazníka = odovzdaný na zákazke alebo čaká na zvoz — rovnako ako text „Depo / Zákazka“ v riadku tiketu.
+// Miesto stroja pre tikety, revízie a ÚS — jedno pravidlo všade (Rado 3. 12.): beží zákazka / zákazka skončila, vrátenie nezapísané / depo.
+function machinePlace(m) {
+  const atJob = m ? (m.handedOut ? m.currentJob : m.awaitingPickup || null) : null; // stroj ešte v depe (čaká na vývoz) — depo, ako servisný protokol (k60)
+  if (atJob && m.handedOut) return { kind: "zakaznik", job: atJob, label: `Zákazka: ${atJob.customer || atJob.toLocation}` };
+  if (atJob) return { kind: "zvoz", job: atJob, label: `Čaká na zvoz: ${atJob.customer || atJob.toLocation}` };
+  return { kind: "depo", job: null, label: `Depo: ${m?.depo || "—"}` };
+}
 const machineAtCustomer = (m) => !!(m && (m.handedOut ? m.currentJob : m.awaitingPickup));
 // Filter „Kde je stroj“ pre zoznam tiketov: vráti vyfiltrovaný zoznam a počty (pred týmto filtrom) pre prepínač.
 function filterWhere(list, where, machineById) {
@@ -9620,6 +9640,7 @@ function DispatcherApp() {
   pushNotificationRef.current = pushNotification; // pre listenery registrované raz (useEffect [])
   // id: pevné id (opakované spracovanie toho istého záznamu nevytvorí druhé upozornenie, 1.1.0).
   function pushNotification({ id, roles, userName, userId: explicitUserId, title, message, link, kind, system, afterProtocolId, deferred, attachTo }) {
+    message = notifWithModel(message, machines);
     // Osobná notifikácia sa páruje aj podľa ID účtu (userId) — meno v profile a v
     // zázname zamestnanca sa môže líšiť (diakritika, preklep) a človeku by nič neprišlo.
     // createdById: autor akcie — sám sebe notifikáciu nedostane.
@@ -17468,11 +17489,17 @@ function NotificationPrefsModal({ currentUser, pushEnabled, onEnablePush, onDisa
 // Kto smie označiť spoločné upozornenie ako vybavené (Rado 2. 12.: servis aj dispečing požičovne; DB step149).
 const NOTIF_DONE_ROLES = ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne", "admin"];
 const notifShared = (n) => Array.isArray(n.roles) && n.roles.length > 0 && !n.userId && !n.userName;
+// „✓ Vybavené“ len pri upozorneniach, ktoré treba vybaviť (Rado 3. 12.): protokoly servisu a problémy požičovne.
+const NOTIF_DONE_TITLES = [/^Protokol odoslaný/, /^Protokol k revízii odoslaný$/, /^Protokol k úradnej skúške odoslaný$/, /^Protokol vypísaný mimo zákazky/, /^Protokol: potrebný ďalší zásah/, /^Protokol k preradenej úlohe$/,
+  /^Protokol šoféra sa neuložil$/, /^Zákazník nesúhlasí so spracovaným protokolom$/, /^Checker našiel problém pri kontrole/, /^Problém s prepravou$/, /^Nesúlad depa pri zvoze$/, /^Zvoz bez fotiek na mieste/, /^Podnet: /, /^Pripomienka: nevybavená rezervácia$/];
+const notifDoneable = (n) => notifShared(n) && NOTIF_DONE_TITLES.some((r) => r.test(n.title || ""));
+const notifIsProtocol = (n) => /protokol/i.test(n?.title || ""); // zvonček: Protokoly navrchu, Ostatné pod nimi
 function NotificationBell({ notifications: allNotifications, unreadCount, currentUserId, onMarkRead, onMarkDone, onMarkAllRead, onNavigate }) {
   // Prepínač Na vybavenie / Všetko — pamätá sa pre používateľa na tomto zariadení.
   const todoKey = `bell_todo_${currentUserId || "anon"}`;
-  const [onlyTodo, setOnlyTodoState] = useState(() => { try { return localStorage.getItem(todoKey) === "1"; } catch { return false; } });
-  const setOnlyTodo = (v) => { setOnlyTodoState(v); try { if (v) localStorage.setItem(todoKey, "1"); else localStorage.removeItem(todoKey); } catch { /* len do obnovenia */ } };
+  // Predvolene Na vybavenie — vybavené sa skryjú (Rado 3. 12.); Všetko si zariadenie zapamätá.
+  const [onlyTodo, setOnlyTodoState] = useState(() => { try { return localStorage.getItem(todoKey) !== "0"; } catch { return true; } });
+  const setOnlyTodo = (v) => { setOnlyTodoState(v); try { localStorage.setItem(todoKey, v ? "1" : "0"); } catch { /* len do obnovenia */ } };
   const notifications = useMemo(() => (onMarkDone && onlyTodo ? (allNotifications || []).filter((n) => !n.doneBy) : allNotifications), [allNotifications, onMarkDone, onlyTodo]);
   const doneCount = useMemo(() => (onMarkDone ? (allNotifications || []).filter((n) => n.doneBy).length : 0), [allNotifications, onMarkDone]);
   const [open, setOpen] = useState(false);
@@ -17523,7 +17550,7 @@ function NotificationBell({ notifications: allNotifications, unreadCount, curren
   const [expanded, setExpanded] = useState(() => new Set());
   const [bellLimit, setBellLimit] = useState(100);
   // len pri zmene upozornení — nie pri každom prekreslení platformy (k65 data V2)
-  const { sorted, groups } = useMemo(() => {
+  const { sorted, groups, protoN } = useMemo(() => {
     const sorted = [...(notifications || [])].sort(byKeys([(n) => Date.parse(n.createdAt) || 0, -1])); // časy z DB („+02:00“) aj z platformy („Z“); pri zhode id (k61 terén D3)
     const groups = [];
     const byKey = new Map();
@@ -17533,7 +17560,10 @@ function NotificationBell({ notifications: allNotifications, unreadCount, curren
       if (!byKey.has(key)) { const g = { key, items: [] }; byKey.set(key, g); groups.push(g); }
       byKey.get(key).items.push(n);
     });
-    return { sorted, groups };
+    // Protokoly navrchu, ostatné pod nimi (Rado 3. 12.) — v rámci časti od najnovšieho.
+    const proto = groups.filter((g) => notifIsProtocol(g.items[0]));
+    const other = groups.filter((g) => !notifIsProtocol(g.items[0]));
+    return { sorted, groups: [...proto, ...other], protoN: proto.length };
   }, [notifications]);
 
   function fmtWhen(iso) {
@@ -17651,12 +17681,16 @@ function NotificationBell({ notifications: allNotifications, unreadCount, curren
             {sorted.length === 0 ? (
               <div style={{ padding: 24, textAlign: "center", color: "var(--text-dim)", fontSize: 14 }}>{onMarkDone && onlyTodo && doneCount > 0 ? "Všetko je vybavené." : "Zatiaľ žiadne upozornenia."}</div>
             ) : (
-              groups.slice(0, bellLimit).map((g) => { // veľa upozornení naraz zasekne mobil (kolo 32)
+              groups.slice(0, bellLimit).map((g, gi) => { // veľa upozornení naraz zasekne mobil (kolo 32)
+                const secHead = protoN > 0 && protoN < groups.length && (gi === 0 || gi === protoN)
+                  ? <div key={`sec-${gi}`} className="bell-sec" role="heading" aria-level={3} style={{ padding: "6px 14px", fontSize: 12, fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase", color: "var(--text-dim)", background: "var(--panel-2)", borderBottom: "1px solid var(--border)" }}>{gi === 0 ? `Protokoly · ${protoN}` : `Ostatné · ${groups.length - protoN}`}</div>
+                  : null;
+                const body = (() => {
                 const renderItem = (n) => {
                 const isDone = !!n.doneBy;
                 const isUnread = !(n.readBy || []).includes(currentUserId) && !isDone;
                 const clickable = isUnread || !!n.link;
-                const canDone = !!onMarkDone && notifShared(n);
+                const canDone = !!onMarkDone && (notifDoneable(n) || isDone); // už vybavené sa dá aj vrátiť
                 const doneRow = (isDone || canDone) && (
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "0 14px 8px", fontSize: 13, background: isUnread ? "var(--accent-light)" : "transparent" }}>
                     {isDone && <span className="bell-done" style={{ color: "var(--ok, #1a7f37)", fontWeight: 600 }}>✓ Vybavil(a) {n.doneBy.name || "kolega"}{n.doneAt ? ` · ${fmtWhen(n.doneAt)}` : ""}</span>}
@@ -17732,6 +17766,8 @@ function NotificationBell({ notifications: allNotifications, unreadCount, curren
                     {isOpen && <div style={{ paddingLeft: 12, background: "var(--panel-2)" }}>{g.items.slice(0, bellLimit).map(renderItem)}{g.items.length > bellLimit && <button type="button" className="btn btn-ghost" style={{ width: "100%", margin: "4px 0" }} onClick={() => setBellLimit((n) => n + 100)}>Zobraziť ďalšie ({g.items.length - bellLimit})</button>}</div>}
                   </div>
                 );
+                })();
+                return secHead ? <React.Fragment key={g.key}>{secHead}{body}</React.Fragment> : body;
               })
             )}
             {groups.length > bellLimit && <button type="button" className="btn btn-ghost" style={{ width: "100%", margin: "6px 0" }} onClick={() => setBellLimit((n) => n + 100)}>Zobraziť staršie ({groups.length - bellLimit})</button>}
@@ -31585,7 +31621,8 @@ function ServiceEventDetailModal({ d, damages, portalRequests, onMerge, technici
   const isUradnaSkuska = d.type === "uradnaSkuska";
   const isSimple = isRevizia || isUradnaSkuska;
   const machine = !isExterna && d.machineId ? machineById[d.machineId] : null;
-  const liveLocation = machineCurrentLocation(machine);
+  const place = machine ? machinePlace(machine) : null;
+  const liveLocation = place?.kind === "zvoz" ? `${place.job.customer || place.job.toLocation || "—"} — čaká na zvoz (vrátenie nezapísané)` : machineCurrentLocation(machine);
   const locationChanged = machine && liveLocation && d.location && liveLocation !== d.location;
   const kindLabel = isRevizia
     ? "Revízna zákazka"
@@ -31815,7 +31852,8 @@ function ServiceEventDetailModal({ d, damages, portalRequests, onMerge, technici
           </>
         )}
         {d.type !== "predaj" && (() => { const ct = ticketContact(d, null, machine); // 878: komu zavolať (predaj má riadok Obchodník predaja)
-          return ct && (ct.meno || ct.telefon) ? <><dt>{ct.rola ? "Obchodník predaja" : "Kontakt"}</dt><dd>{[ct.rola || ct.firma === d.customer ? "" : ct.firma, ct.meno].filter(Boolean).join(" · ")}{ct.telefon && <>{ct.meno || (!ct.rola && ct.firma && ct.firma !== d.customer) ? " · " : ""}<TelText t={ct.telefon} /></>}</dd></> : null; })()}
+          const atDepo = !ct?.rola && d.type !== "externa" && place?.kind === "depo"; // stroj je už v depe — kontakt je len z nahlásenia (Rado 3. 12.)
+          return ct && (ct.meno || ct.telefon) ? <><dt>{ct.rola ? "Obchodník predaja" : atDepo ? "Kontakt pri nahlásení" : "Kontakt"}</dt><dd style={atDepo ? { color: "var(--text-dim)" } : undefined}>{[ct.rola || (ct.firma === d.customer && !atDepo) ? "" : ct.firma || (atDepo ? d.customer : ""), ct.meno].filter(Boolean).join(" · ")}{ct.telefon && <>{ct.meno || (!ct.rola && ct.firma && ct.firma !== d.customer) ? " · " : ""}<TelText t={ct.telefon} /></>}</dd></> : null; })()}
         {locationChanged && d.type !== "predaj" && <><dt>Miesto pri nahlásení</dt><dd>{d.location}</dd></>}
         {d.popis && <><dt>{isSimple ? "Poznámka" : d.type === "predaj" ? "Čo pripraviť" : "Popis poruchy / zákazky"}</dt><dd style={{ whiteSpace: "pre-wrap" }}>{d.popis}</dd></>}
         <DamageWaitingParts d={d} spareParts={spareParts} protocolLogs={protocolLogs} onOpen={onOpenSpareParts} />
@@ -32207,7 +32245,8 @@ function ServiceEventCard({ d, doneProtocol, technicianById, machineById, user, 
             d.popis && <div title={d.popis.length > 120 ? d.popis : undefined} style={{ fontSize: 15, fontWeight: isSimple ? 400 : 600, marginBottom: 2, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{oneLinePopis(d.popis)}</div>
           )}
           <div className="tnum" style={{ fontSize: 13, color: "var(--text-dim)" }}>
-            {locationLabel ? `${locationLabel} · ` : ""}Nahlásené <span style={{ whiteSpace: "nowrap" }}>{fmtDate(d.dateReported)}</span>{(d.currentJobLabel || d.customer) && !(locationLabel || "").includes(d.currentJobLabel || d.customer) ? ` · ${d.currentJobLabel || d.customer}` : ""}{d.customerContact ? ` · ${d.customerContact}` : ""}
+            {locationLabel ? `${locationLabel} · ` : ""}Nahlásené <span style={{ whiteSpace: "nowrap" }}>{fmtDate(d.dateReported)}</span>{(() => { const atDepo = /^Depo: /.test(locationLabel || ""); const who = [(d.currentJobLabel || d.customer) && !(locationLabel || "").includes(d.currentJobLabel || d.customer) ? d.currentJobLabel || d.customer : "", d.customerContact || ""].filter(Boolean).join(" · "); return who ? (atDepo ? ` · pri nahlásení: ${who}` : ` · ${who}`) : ""; })()}
+            {/^Čaká na zvoz: /.test(locationLabel || "") && <>{" "}<span className="spill" style={{ marginLeft: 6, color: "var(--warn-ink, #8a5a00)", background: "var(--warn-bg, #fff4d6)" }} title="Zákazka skončila, ale vrátenie stroja nie je v platforme zapísané — dokončite zvoz na zákazke (alebo nahrajte papierový protokol).">⚠ zvoz nezapísaný</span></>}
           </div>
           {!isSimple && d.poznamkaDispecera && (
             <div style={{ fontSize: 12, color: "var(--accent)", marginTop: 4, display: "flex", gap: 4 }}>
@@ -32401,8 +32440,7 @@ function DamagesView({ damages, protocolLogs, technicians, assignments, machineB
   function locationLabel(d) {
     const m = machineById[d.machineId];
     if (!m) return null;
-    const atJob = m.handedOut ? m.currentJob : m.awaitingPickup || null; // stroj ešte v depe (čaká na vývoz) — depo, ako servisný protokol (k60)
-    return atJob ? `Zákazka: ${atJob.customer || atJob.toLocation}` : `Depo: ${m.depo || "—"}`;
+    return machinePlace(m).label;
   }
 
   const filterButtons = [
@@ -33899,8 +33937,7 @@ function RevisionsView({ damages, technicians, machineById, user, onAssign, onCo
   function locationLabel(d) {
     const m = machineById[d.machineId];
     if (!m) return null;
-    const atJob = m.handedOut ? m.currentJob : m.awaitingPickup || null; // stroj ešte v depe (čaká na vývoz) — depo, ako servisný protokol (k60)
-    return atJob ? `Zákazka: ${atJob.customer || atJob.toLocation}` : `Depo: ${m.depo || "—"}`;
+    return machinePlace(m).label;
   }
 
   let filtered = revisionEvents.filter((d) => activeFilters.has(statusOf(d)));
@@ -35200,8 +35237,7 @@ function UradneSkuskyView({ damages, technicians, machineById, today, user, onAs
   function locationLabel(d) {
     const m = machineById[d.machineId];
     if (!m) return null;
-    const atJob = m.handedOut ? m.currentJob : m.awaitingPickup || null; // stroj ešte v depe (čaká na vývoz) — depo, ako servisný protokol (k60)
-    return atJob ? `Zákazka: ${atJob.customer || atJob.toLocation}` : `Depo: ${m.depo || "—"}`;
+    return machinePlace(m).label;
   }
 
   let filtered = events.filter((d) => activeFilters.has(statusOf(d)));
