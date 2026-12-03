@@ -80,6 +80,8 @@ function buildOfficialProtocolHtml(data, en) {
     return `<div class="sigbox"><div class="siglabel">${esc(label)}${name ? `: ${esc(name)}` : ""}</div>${sigSrc(dataUrl) ? `<img src="${sigSrc(dataUrl)}" class="sigimg">` : `<div class="signone">${L("— zatiaľ bez podpisu —")}</div>`}</div>`;
   }
   const paperBlock = (ret) => `<div style="font-size:11px;padding:8px 0;">${esc(paperProtocolLine(ret, ret ? data.returnDate : data.handoverDate, ret ? data.returnCustomerName : data.handoverDriverName, ret ? data.returnDriverName : data.handoverCustomerName, en))}</div>`;
+  // Poznámka šoféra k fáze (1.1.1) — ako v tlači platformy.
+  const driverNoteBlock = (t) => (t && String(t).trim() ? `<div class="dnote"><div class="dnote-l">${en ? "Note" : "Poznámka"}</div>${esc(String(t).trim())}</div>` : "");
   function checklistCol(statusKey, noteKey) {
     return (en ? HANDOVER_CHECKLIST_ITEMS_EN : HANDOVER_CHECKLIST_ITEMS).map((label, i) => {
       const item = (data.checklist && data.checklist[i]) || {};
@@ -121,6 +123,8 @@ function buildOfficialProtocolHtml(data, en) {
   .mark.bad { color: #c62828; }
   .itemnote { font-size: 11px; color: #c62828; padding: 0 0 4px 4px; }
   .sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+  .dnote { margin: 8px 0 2px; padding: 5px 8px; border: 1px solid #b5b5b5; border-radius: 4px; font-size: 10.5px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .dnote-l { font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #666; margin-bottom: 1px; }
   .sigbox { border: 1px solid #ccc; border-radius: 4px; padding: 7px; }
   .siglabel { font-size: 11px; color: #666; margin-bottom: 4px; }
   .sigimg { max-width: 100%; max-height: 64px; } /* bez pevnej výšky — podpis si zachová pomer strán */
@@ -162,7 +166,7 @@ function buildOfficialProtocolHtml(data, en) {
         ? `<div style="font-size:10.5px;color:#666;padding:8px 0;">${L("Zákazka bola prevzatá zákazníkom pred zavedením tohto systému — prevzatie nie je zdokumentované.")}</div>`
         : data.supplierPickup && !data.handoverDone ? `<div style="font-size:10.5px;color:#666;padding:8px 0;">${en ? "External transport – delivered by the supplier" : "Externá preprava – stroj privezie dodávateľ"}</div>`
         : data.handoverPaper ? paperBlock(false)
-        : `${checklistCol("handoverStatus", "handoverNote")}
+        : `${checklistCol("handoverStatus", "handoverNote")}${driverNoteBlock(data.handoverDriverNote)}
       <div class="sigs">
         ${data.handoverCustomerAbsent ? absentBlock(data.handoverCustomerConfirm, data.handoverAbsentAt, data.handoverDriverName) : sigBlock(data.handoverCustomerSignature, L("Za nájomcu"), data.handoverCustomerName)}
         ${sigBlock(data.handoverDriverSignature, L("Za prenajímateľa"), data.handoverDriverName)}
@@ -172,7 +176,7 @@ function buildOfficialProtocolHtml(data, en) {
       <div class="colhead">${L("VRÁTENIE")} ${data.returnDone ? `(${data.returnDate ? fd(data.returnDate) : "—"})` : ""}</div>
       ${data.returnDone && data.returnPaper ? paperBlock(true)
         : data.returnDone
-        ? `${checklistCol("returnStatus", "returnNote")}
+        ? `${checklistCol("returnStatus", "returnNote")}${driverNoteBlock(data.returnDriverNote)}
       <div class="sigs">
         ${data.returnCustomerAbsent ? absentBlock(data.returnCustomerConfirm, data.returnAbsentAt, data.returnDriverName) : sigBlock(data.returnCustomerSignature, L("Za nájomcu"), data.returnCustomerName)}
         ${sigBlock(data.returnDriverSignature, L("Za prenajímateľa"), data.returnDriverName)}
