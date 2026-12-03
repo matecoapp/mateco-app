@@ -49,6 +49,7 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.1", items: [
+    { roles: ["technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Osobné vrátenie v depe: kontrola po vrátení prevezme 8 záberov, ktoré checker odfotil v protokole o vrátení — netreba fotiť dvakrát. Zábery sa dajú vymeniť." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Papierový protokol: pole šoféra ponúka našich aj externých šoférov a predvyplní šoféra priradeného na vývoz / zvoz (meno sa dá stále napísať ručne). Fotku papiera odfotíte rovno fotoaparátom v mobile alebo pridáte „Zo súborov“." },
     { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady: prenájmy z importu pri spustení platformy, ktoré začali 1. 12. alebo skôr, sa fakturujú od 1. 12. 2026 (nie od dňa importu 2. 12.)." },
     { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady › Ukončené prenájmy: ukončená zákazka je v zozname už pred vrátením so stavom „Čaká na vrátenie a kontrolu“, po protokole o vrátení „Vrátený — čaká na kontrolu“. Spracovať sa dá až po kontrole po vrátení (nafta, motohodiny); číslo v menu ráta len pripravené." },
@@ -25740,7 +25741,12 @@ function CheckerInspectionModal({ assignment, checkerName, job, machine, handove
       : CHECKER_ITEMS.map((x) => ({ key: x.key, checkerStatus: null, severity: null, checkerNote: "", ...(isNewChecklist(assignment.checklist) ? assignment.checklist.find((it) => it.key === x.key) : null) }))
   );
   const [photos, setPhotos] = useState(assignment.checkerPhotos || []);
-  const [shotItems, setShotItems] = useState(() => toShotItems(assignment.checkerPhotos, assignment.checkerPhotoShots));
+  // Osobné vrátenie (Rado 3. 12.): checker fotí v depe už v protokole o vrátení — kontrola tie zábery prevezme, nefotí sa dvakrát (dajú sa vymeniť).
+  const [fromReturnProtocol] = useState(() => assignment.phase === "vratenie" && !!job?.selfReturn && !assignment.resolved && !(assignment.checkerPhotos || []).length
+    && toShotItems(handoverProtocol?.returnPhotos, handoverProtocol?.returnPhotoShots).some((x) => MACHINE_SHOTS.some(([k]) => k === x.shot)));
+  const [shotItems, setShotItems] = useState(() => fromReturnProtocol
+    ? toShotItems(handoverProtocol.returnPhotos, handoverProtocol.returnPhotoShots).filter((x) => MACHINE_SHOTS.some(([k]) => k === x.shot))
+    : toShotItems(assignment.checkerPhotos, assignment.checkerPhotoShots));
   const [clean, setClean] = useState(assignment.cleanliness || {});
   // Dotankovaná nafta (L) — len pri kontrole po vrátení, fakturuje sa (1.0.879; pohon a palivo / batéria sa už nesledujú).
   const [refuel, setRefuel] = useState(assignment.refuelL != null ? String(assignment.refuelL).replace(".", ",") : "");
@@ -26142,6 +26148,7 @@ function CheckerInspectionModal({ assignment, checkerName, job, machine, handove
       {!legacy && (
         <>
           {showForm && <PhotoDutyInfo checker />}
+          {fromReturnProtocol && showForm && <div className="fnote fnote-i" style={{ marginBottom: 10 }}>Zábery sú prevzaté z protokolu o vrátení — netreba fotiť znova. Ťuknutím záber vymeníte.</div>}
           {pairText && showForm && <div className="fnote fnote-i" style={{ marginBottom: 10 }}>Jedna kontrola za obe — {pairText}. Odfoťte {MACHINE_SHOTS.length} záberov.</div>}
           <ShotPhotos items={shotItems} onChange={setShotItems} upload={uploadShot} readOnly={!showForm} prev={prevShots} missing={showForm && photosNeeded > 0}
             reason={returnWhy ? `Fotky z návratu robí checker — ${returnWhy}${(() => { const w = [handoverProtocol?.returnPaperPhoto ? handoverProtocol.returnPaperBy : handoverProtocol?.returnDriverName, dm(handoverProtocol?.returnPaperPhoto ? handoverProtocol.returnPaperAt : handoverProtocol?.returnDate)].filter(Boolean).join(", "); return w ? `, ${w}` : ""; })()} — odfoťte ${MACHINE_SHOTS.length} záberov.` : null}
