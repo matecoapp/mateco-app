@@ -49,6 +49,8 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.1", items: [
+    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Zákazka › Protokol: „Šofér vyviezol iný stroj“ a „Šofér doniesol iný stroj“ (vedúci požičovne, vedúci dispečer, admin). Vývoz: zákazka, protokol a kontrola po vrátení prejdú na stroj, ktorý naozaj odišiel. Zvoz: protokol o vrátení a kontrola prejdú na zákazku stroja, ktorý naozaj prišiel (ten istý zákazník), pôvodný stroj čaká na zvoz. Spracované v ERP sa neopravuje. Oprava je zapísaná v karte zákazky." },
+    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "admin"], text: "Protokol o vrátení (zvoz): nepovinné pole „Doplnenie nafty (L)“. Checkerovi sa predvyplní do kontroly po vrátení (Dotankovaná nafta) s poznámkou, koľko doplnil šofér; vytlačí sa aj na protokole." },
     { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Dnes šoféra: vývoz pred začiatkom prenájmu je označený „Prednávoz — prenájom od D. M. RRRR“ (modrý štítok) — preprava, s ktorou sa netreba ponáhľať." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "admin"], text: "Zákazka: „＋ Ďalší kontakt“ — ďalšie kontakty s označením (Stavba, Obchodník, Iné), aj z karty zákazníka. Šofér ich vidí na Dnes a v Prepravách, sú v mailoch šoférom, v kontakte tiketu pri poškodení a v tlači protokolu o odovzdaní." },
     { roles: ["technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Osobné vrátenie v depe: kontrola po vrátení prevezme 8 záberov, ktoré checker odfotil v protokole o vrátení — netreba fotiť dvakrát. Zábery sa dajú vymeniť." },
@@ -1776,7 +1778,7 @@ function openPrintableHandoverProtocol(job, machine, p, opts = {}) {
       ${p.returnDone && p.returnPlate ? `<div style="font-size:11px;margin:2px 0 4px">${L("ŠPZ vozidla")}: <b>${esc(p.returnPlate)}</b></div>` : ""}
       ${p.returnDone && p.returnPaperPhoto ? paperBlock(true, en)
         : p.returnDone
-        ? `${checklistCol("returnStatus", "returnNote", en)}${driverNoteBlock(p.returnDriverNote, en)}
+        ? `${checklistCol("returnStatus", "returnNote", en)}${driverNoteBlock(p.returnDriverNote, en)}${p.returnRefuelL != null ? `<div style="font-size:11px;margin:4px 0">${en ? "Fuel added by driver" : "Doplnená nafta (šofér)"}: <b>${esc(String(p.returnRefuelL).replace(".", en ? "." : ","))} L</b></div>` : ""}
       <div class="sigs">
         ${p.returnCustomerAbsent ? absentBlock(p.returnAbsentAt, p.returnDriverName, p.returnCustomerConfirm, en) : sigBlock(p.returnCustomerSignature, L("Za nájomcu"), p.returnCustomerName, en)}
         ${sigBlock(p.returnDriverSignature, L("Za prenajímateľa"), p.returnDriverName, en)}
@@ -4521,7 +4523,7 @@ async function applyPendingOutbox(table, rows) {
 const _protocolClashAck = new Map();
 const _subCleanupTried = new Set(); // skončené zástupy checkera, ktoré sa už raz skúsili zmazať
 const PROTOCOL_FIELD_LABELS = { checklist: "body checklistu", returnDate: "dátum vrátenia", handoverDate: "dátum odovzdania", returnPhotos: "fotky pri vrátení",
-  handoverPhotos: "fotky pri odovzdaní", returnNote: "poznámka pri vrátení", handoverNote: "poznámka pri odovzdaní", returnDriverNote: "poznámka šoféra (vrátenie)", handoverDriverNote: "poznámka šoféra (odovzdanie)", returnDepo: "depo vrátenia",
+  handoverPhotos: "fotky pri odovzdaní", returnNote: "poznámka pri vrátení", handoverNote: "poznámka pri odovzdaní", returnDriverNote: "poznámka šoféra (vrátenie)", returnRefuelL: "doplnená nafta šoférom (L)", handoverDriverNote: "poznámka šoféra (odovzdanie)", returnDepo: "depo vrátenia",
   returnCustomerName: "meno zákazníka (vrátenie)", handoverCustomerName: "meno zákazníka (odovzdanie)", protocolNumber: "číslo protokolu",
   returnMth: "motohodiny pri vrátení", handoverMth: "motohodiny pri odovzdaní", handoverPlate: "ŠPZ vozidla (odovzdanie)", returnPlate: "ŠPZ vozidla (vrátenie)", billingAddress: "fakturačná adresa", returnDriverSignature: "podpis šoféra (vrátenie)",
   returnCustomerSignature: "podpis zákazníka (vrátenie)", handoverDriverSignature: "podpis šoféra (odovzdanie)", handoverCustomerSignature: "podpis zákazníka (odovzdanie)" };
@@ -6988,6 +6990,7 @@ function DispatcherApp() {
   const [attachMachineTarget, setAttachMachineTarget] = useState(null); // poškodenie bez stroja, ktorému sa dopĺňa sériové číslo
   const [undoPartialTarget, setUndoPartialTarget] = useState(null); // U20 — potvrdenie zrušenia čiastočného dokončenia ZZ+EZ
   const [reopenTarget, setReopenTarget] = useState(null); // revízia/úradná skúška, ktorá sa otvára znova — dvojkrokové potvrdenie
+  const [fixMachineTarget, setFixMachineTarget] = useState(null); // oprava stroja (šofér vyviezol / doniesol iný), step151
   const [uncompleteJobTarget, setUncompleteJobTarget] = useState(null); // zákazka, ktorej sa ruší ukončenie — dvojkrokové potvrdenie
   const [showExternalReport, setShowExternalReport] = useState(false); // manual external service entry
   const [editExternalTarget, setEditExternalTarget] = useState(null); // existujúca externá zákazka na úpravu
@@ -16272,6 +16275,11 @@ function DispatcherApp() {
           }}
         />
       )}
+      {fixMachineTarget && (
+        <FixWrongMachineModal job={fixMachineTarget.job} mode={fixMachineTarget.mode} machine={machines.find((m) => m.id === fixMachineTarget.job.machineId)}
+          jobs={jobs} machines={machines} handoverProtocols={handoverProtocols}
+          onClose={() => setFixMachineTarget(null)} onDone={(msg) => { setFixMachineTarget(null); showToast(msg); }} />
+      )}
       {uncompleteJobTarget && (
         <UncompleteJobConfirmModal
           job={uncompleteJobTarget}
@@ -16648,6 +16656,7 @@ function DispatcherApp() {
             setCompleteJobTarget(liveJob);
             setJobDetail(null);
           }}
+          onFixMachine={canUncompleteJobs && can(effectiveUser, "job_edit") ? (mode) => setFixMachineTarget({ job: liveJob, mode }) : null}
           onUncomplete={canUncompleteJobs ? () => {
             pushCard("job", liveJob);
             setUncompleteJobTarget(liveJob);
@@ -24894,6 +24903,59 @@ function NoPhotoReasonModal({ initial, onClose, onConfirm }) {
   );
 }
 
+// Oprava stroja (Rado 3. 12., 1.1.1, DB step151): šofér vyviezol / doniesol iný stroj. Len vedúci požičovne, vedúci dispečer, admin.
+// Vývoz: stroj zákazky aj protokolu sa prepíše na stroj, ktorý naozaj odišiel. Zvoz: vrátenie sa presunie na zákazku stroja,
+// ktorý naozaj prišiel (ten istý zákazník); pôvodný stroj ostáva u zákazníka a čaká na zvoz. Spracované v ERP sa neopravuje.
+function FixWrongMachineModal({ job, mode, machine, jobs, machines, handoverProtocols, onClose, onDone }) {
+  const vyvoz = mode === "vyvoz";
+  const [target, setTarget] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const hpOf = (id) => handoverProtocols.find((h) => h.jobId === id);
+  const low = (x) => String(x || "").trim().toLowerCase();
+  const machineOpts = vyvoz ? machines.filter((m) => !m.archived && m.id !== job.machineId).map((m) => ({ value: m.id, label: `${m.code}${m.type ? " — " + m.type : ""}` })).sort((a, b) => a.label.localeCompare(b.label, "sk", { numeric: true })) : [];
+  // 4a: len bežiace zákazky toho istého zákazníka, ktorých stroj je u zákazníka (odovzdaný, nevrátený).
+  const jobOpts = vyvoz ? [] : jobs.filter((j) => j.id !== job.id && !j.notRealized && ((job.customerId && j.customerId === job.customerId) || low(j.customer) === low(job.customer))
+    && hpOf(j.id)?.handoverDone && !hpOf(j.id)?.returnDone);
+  const machineCode = (id) => machines.find((m) => m.id === id)?.code || "—";
+  const missing = [!target && (vyvoz ? "stroj, ktorý naozaj odišiel" : "zákazka stroja, ktorý naozaj prišiel"), !reason.trim() && "dôvod"].filter(Boolean);
+  const save = async () => {
+    setBusy(true); setErr("");
+    let error;
+    try { ({ error } = await supabase.rpc("fix_wrong_machine", { p_job: job.id, p_mode: mode, p_target: target, p_reason: reason.trim() })); } catch (e) { error = e; }
+    setBusy(false);
+    if (error) { setErr(/Failed to fetch|NetworkError|network/i.test(error.message || "") ? "Bez pripojenia — oprava sa neuložila, skúste znova." : error.message || "Oprava sa neuložila."); return; }
+    onDone(vyvoz ? `Opravené — na zákazke je stroj ${machineCode(target)}.` : `Opravené — vrátenie presunuté na zákazku stroja ${machineCode(jobs.find((j) => j.id === target)?.machineId)}; stroj ${machine?.code || "—"} čaká na zvoz.`);
+  };
+  return (
+    <Modal eyebrow="Oprava stroja" title={vyvoz ? "Šofér vyviezol iný stroj" : "Šofér doniesol iný stroj"} onClose={onClose} form elevated>
+      <div className="fnote fnote-i" style={{ marginBottom: 12 }}>
+        {vyvoz
+          ? <>Na zákazke je stroj <b>{machine?.code || "—"}</b>. Vyberte stroj, ktorý šofér naozaj vyviezol — zákazka, protokol o odovzdaní (podpisy, fotky, MTH) a kontrola po vrátení prejdú naň. Stroj {machine?.code || "—"} bude voľný v depe; jeho kontrola pred vývozom ostane pri ňom. Nový stroj nemal kontrolu pred vývozom — skontroluje ho checker po vrátení.</>
+          : <>Protokol o vrátení je zapísaný na stroj <b>{machine?.code || "—"}</b>. Vyberte zákazku stroja, ktorý šofér naozaj doniesol — protokol o vrátení (podpisy, fotky, MTH, nafta) a kontrola po vrátení prejdú na ňu a zákazka sa ukončí. Stroj {machine?.code || "—"} ostáva u zákazníka a zvoz sa vráti do Prepráv.</>}
+      </div>
+      {vyvoz ? (
+        <Field label="Stroj, ktorý naozaj odišiel *"><SearchSelect options={machineOpts} value={target} onChange={setTarget} placeholder="Vybrať stroj…" aria-label="Stroj, ktorý naozaj odišiel" /></Field>
+      ) : jobOpts.length ? (
+        <Field label="Zákazka stroja, ktorý naozaj prišiel *">
+          <select value={target} onChange={(e) => setTarget(e.target.value)} data-miss={!target || undefined} style={{ width: "100%" }} aria-label="Zákazka stroja, ktorý naozaj prišiel">
+            <option value="">— vybrať —</option>
+            {jobOpts.map((j) => <option key={j.id} value={j.id}>{machineCode(j.machineId)} · {j.toLocation || "—"} · od {fmtDate(j.startDate)}{j.status === "completed" ? " · ukončená" : ""}</option>)}
+          </select>
+        </Field>
+      ) : <div className="fnote fnote-r" style={{ marginBottom: 12 }}>Zákazník {job.customer || "—"} nemá iný stroj u seba — opravu zvozu nie je kam presunúť.</div>}
+      <Field label="Dôvod *"><textarea value={reason} onChange={(e) => setReason(e.target.value.slice(0, 300))} data-miss={!reason.trim() || undefined} rows={2} maxLength={300} placeholder="napr. šofér naložil vedľajší stroj, zistené pri kontrole" style={{ width: "100%", resize: "vertical" }} aria-label="Dôvod opravy" /></Field>
+      {err && <div className="fnote fnote-r" role="alert" style={{ marginBottom: 10 }}>{err}</div>}
+      <FormFoot missing={missing}>
+        <button type="button" className="btn btn-accent" disabled={missing.length > 0 || busy} onClick={save}>{busy ? "Opravujem…" : "Opraviť"}</button>
+      </FormFoot>
+    </Modal>
+  );
+}
+// Zápis opráv stroja na zákazke (machineFixes) jednou vetou.
+const machineFixText = (f) => `${f.phase === "vyvoz" ? `Vývoz: stroj opravený z ${f.fromCode || "—"} na ${f.toCode || "—"}` : `Zvoz: šofér doniesol ${f.toCode || "—"} namiesto ${f.fromCode || "—"} — vrátenie presunuté`} (${f.by || "—"}, ${f.at ? fmtDate(String(f.at).slice(0, 10)) : "—"}) · ${f.reason || ""}`;
+
 // Papierový protokol (A5): kancelária prepíše odovzdanie / vrátenie z papiera — dátum, kto odovzdal, kto prevzal, povinná fotka
 // papiera namiesto podpisov, 8 záberov nepovinných (pri vrátení ich robí checker v depe). DB to povolí len kancelárii požičovne.
 function PaperProtocolModal({ job, machine, phase, existing, drivers = [], onClose, onSave }) {
@@ -25061,6 +25123,10 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
   // Poznámka šoféra k fáze — tlačí sa na protokole, vidí ju aj zákazník (Rado 3. 12., 1.1.1).
   const noteInit = (ph) => existing?.[ph === "vratenie" ? "returnDriverNote" : "handoverDriverNote"] || "";
   const [driverNote, setDriverNote] = useState(() => noteInit(phase));
+  // Doplnená nafta šoférom pri zvoze (Rado 3. 12., 1.1.1) — nepovinné; predvyplní sa checkerovi do kontroly po vrátení.
+  const [driverRefuel, setDriverRefuel] = useState(() => (existing?.returnRefuelL != null ? String(existing.returnRefuelL).replace(".", ",") : ""));
+  const driverRefuelNum = Number(driverRefuel.trim().replace(",", "."));
+  const driverRefuelOk = driverRefuel.trim() === "" || (/^\d{1,3}([.,]\d)?$/.test(driverRefuel.trim()) && driverRefuelNum <= 999);
   const normPlate = (v) => String(v || "").toUpperCase().replace(/\s+/g, " ").trim().slice(0, 15); // DB pustí najviac 15 znakov
   const plateRequired = !isCorrection && !plateSelf(phase) && user?.role === "externy_sofer";
   // Fotky stavu stroja pri zvoze od zákazníka (len fáza "vrátenie") — porovnanie
@@ -25151,13 +25217,14 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
   // Pri odovzdaní bez zákazníka sa fotka nevyžaduje (Rado 3. 12.) — pri vrátení ostáva aspoň 1 fotka alebo dôvod.
   const absentPhotoNeeded = customerAbsent && isReturnPhase && !noPhotos;
   const customerOk = (customerAbsent ? !absentPhotoNeeded || returnPhotos.length > 0 : customerSigLocked || (customerSig ? !!customerName.trim() : customerSigOptional)) && photosNeeded === 0;
-  const canSave = uploadingPhotos === 0 && checklistComplete && customerOk && (driverSigLocked || (driverSig ? !!driverName.trim() : isCorrection)) && !(plateRequired && !plate.trim());
+  const canSave = uploadingPhotos === 0 && checklistComplete && customerOk && (driverSigLocked || (driverSig ? !!driverName.trim() : isCorrection)) && !(plateRequired && !plate.trim()) && driverRefuelOk;
 
   async function handleSave() {
     if (storing) return;
     const patch = { protocolNumber: protocolNumber.trim() || jobProtocolNumber, checklist };
     const plateKey = isReturnPhase ? "returnPlate" : "handoverPlate";
     patch[isReturnPhase ? "returnDriverNote" : "handoverDriverNote"] = driverNote.trim().slice(0, 500) || null;
+    if (isReturnPhase && !job?.selfReturn) patch.returnRefuelL = driverRefuel.trim() !== "" && driverRefuelOk ? driverRefuelNum : null;
     patch[plateKey] = normPlate(plate) || null; // kľúč vždy — DB vyžaduje ŠPZ externého šoféra len od platformy 879 (staršia ho neposiela)
     const isFirstHandover = !isReturnPhase && !existing?.handoverDone;
     const absentAt = customerAbsent ? (isReturnPhase ? existing?.returnAbsentAt : existing?.handoverAbsentAt) || new Date(serverNowMs()).toISOString() : null;
@@ -25580,6 +25647,12 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
           onAllOk={() => { setCklCollapsed(true); setTimeout(() => photosStepRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }} />
       )}
 
+      {isReturnPhase && !job?.selfReturn && (
+        <Field label="Doplnenie nafty (L, nepovinné)">
+          <input type="text" inputMode="decimal" value={driverRefuel} onChange={(e) => setDriverRefuel(e.target.value.replace(/[^\d.,]/g, "").slice(0, 5))} aria-invalid={!driverRefuelOk || undefined} data-miss={!driverRefuelOk || undefined} placeholder="napr. 20" aria-label="Doplnenie nafty v litroch" style={{ width: 140, maxWidth: "100%" }} />
+          <div className="fhint" style={!driverRefuelOk ? { color: "var(--danger-text)" } : undefined}>{driverRefuelOk ? "Ak ste u zákazníka dotankovali naftu. Uvidí to checker v kontrole po vrátení." : "Zadajte 0 až 999 L, najviac jedno desatinné miesto."}</div>
+        </Field>
+      )}
       <Field label="Poznámka (nepovinná)">
         <textarea value={driverNote} onChange={(e) => setDriverNote(e.target.value.slice(0, 500))} rows={3} maxLength={500} aria-describedby="hp-note-hint"
           placeholder="napr. príslušenstvo navyše, kde stroj stojí, čo zákazník hlásil…" style={{ width: "100%", resize: "vertical" }} />
@@ -25760,7 +25833,9 @@ function CheckerInspectionModal({ assignment, checkerName, job, machine, handove
     : toShotItems(assignment.checkerPhotos, assignment.checkerPhotoShots));
   const [clean, setClean] = useState(assignment.cleanliness || {});
   // Dotankovaná nafta (L) — len pri kontrole po vrátení, fakturuje sa (1.0.879; pohon a palivo / batéria sa už nesledujú).
-  const [refuel, setRefuel] = useState(assignment.refuelL != null ? String(assignment.refuelL).replace(".", ",") : "");
+  // Šofér pri zvoze zadal doplnenú naftu (Rado 3. 12.) — predvyplní sa, kým checker naftu nezadal.
+  const driverRefuelL = assignment.phase === "vratenie" && handoverProtocol?.returnRefuelL != null ? handoverProtocol.returnRefuelL : null;
+  const [refuel, setRefuel] = useState(assignment.refuelL != null ? String(assignment.refuelL).replace(".", ",") : driverRefuelL != null && !assignment.resolved ? String(driverRefuelL).replace(".", ",") : "");
   // Body s otvorenou podskupinou „Problém“ (k60 A2).
   const [probOpen, setProbOpen] = useState(() => new Set(CHECKER_CHAPTERS.filter((ch) => ch.items.some((x) => (assignment.checklist || []).find((it) => it?.key === x.key)?.checkerStatus === "problem")).map((ch) => ch.n)));
   // null = platforma navrhuje; checker môže zmeniť (D len ručne s poznámkou).
@@ -26159,6 +26234,7 @@ function CheckerInspectionModal({ assignment, checkerName, job, machine, handove
       {!legacy && (
         <>
           {showForm && <PhotoDutyInfo checker />}
+          {phase === "vratenie" && showForm && (job?.machineFixes || []).some((f) => f.phase === "vyvoz" && f.toCode === machine?.code) && <div className="fnote fnote-y" style={{ marginBottom: 10 }}>Stroj odišiel bez kontroly pred vývozom — šofér vyviezol iný stroj, než bol na zákazke. Skontrolujte ho dôkladne.</div>}
           {fromReturnProtocol && showForm && <div className="fnote fnote-i" style={{ marginBottom: 10 }}>Zábery sú prevzaté z protokolu o vrátení — netreba fotiť znova. Ťuknutím záber vymeníte.</div>}
           {pairText && showForm && <div className="fnote fnote-i" style={{ marginBottom: 10 }}>Jedna kontrola za obe — {pairText}. Odfoťte {MACHINE_SHOTS.length} záberov.</div>}
           <ShotPhotos items={shotItems} onChange={setShotItems} upload={uploadShot} readOnly={!showForm} prev={prevShots} missing={showForm && photosNeeded > 0}
@@ -26198,7 +26274,7 @@ function CheckerInspectionModal({ assignment, checkerName, job, machine, handove
       {!legacy && phase === "vratenie" && showForm && (
         <Field label="Dotankovaná nafta (L) *">
           <input type="text" inputMode="decimal" value={refuel} onChange={(e) => setRefuel(e.target.value.replace(/[^\d.,]/g, "").slice(0, 5))} data-miss={!refuelValid || undefined} aria-invalid={(refuel.trim() !== "" && !refuelOk) || undefined} placeholder="napr. 20" aria-label="Dotankovaná nafta v litroch" style={{ width: 120 }} />
-          <div className="fhint" role={refuel.trim() !== "" && !refuelOk ? "alert" : undefined} style={refuel.trim() !== "" && !refuelOk ? { color: "var(--danger-text)" } : undefined}>{refuel.trim() !== "" && !refuelOk ? "Zadajte 0 až 999 L, najviac jedno desatinné miesto." : "Koľko litrov nafty sa po vrátení dotankovalo — fakturuje sa zákazníkovi. Ak sa netankovalo, zadajte 0."}</div>
+          <div className="fhint" role={refuel.trim() !== "" && !refuelOk ? "alert" : undefined} style={refuel.trim() !== "" && !refuelOk ? { color: "var(--danger-text)" } : undefined}>{refuel.trim() !== "" && !refuelOk ? "Zadajte 0 až 999 L, najviac jedno desatinné miesto." : "Koľko litrov nafty sa po vrátení dotankovalo — fakturuje sa zákazníkovi. Ak sa netankovalo, zadajte 0."}{driverRefuelL != null && <div className="fnote fnote-i" style={{ marginTop: 6 }}>Šofér pri zvoze doplnil <b className="tnum">{String(driverRefuelL).replace(".", ",")} L</b>{assignment.refuelL == null ? " — predvyplnené" : ""}. Ak ste dotankovali aj vy, pripočítajte.</div>}</div>
         </Field>
       )}
       {!legacy && !showForm && fuelFields(assignment).length > 0 && <div style={{ fontSize: 14, marginBottom: 6 }}>{fuelText(assignment)}</div>}
@@ -26591,7 +26667,7 @@ function PrivateJobNote({ value, by, onSave }) {
     <div className="fhint" aria-live="polite" style={{ marginBottom: savedAt ? 12 : 0 }}>{savedAt && !clash ? `Uložené ${savedAt}` : ""}</div>
   </>);
 }
-function JobDetailModal({ privNote, privNoteBy, onSavePrivNote, saleTicket, onOpenSale, job, machine, machineById, customerRec, driverById, drivers, dispatchers, actingDispatcher, onSetDispatcher, onAssignDriver, onAssignReturnDriver, technicianById, depoCheckers, checkerSubstitutions, salespeople, handoverProtocol, myEmployee, user, assignments, onOpenCheckerInspection, onClose, onEdit, onComplete, onUncomplete, onReportDamage, onOpenHandoverProtocol, onBack, onOpenMachineCard, onReportTransportIssue, onResolveTransportIssue, onGeneratePortalLink, onTogglePortalRevoked, onRotatePortalToken, portalRequests, onApprovePortalExtension, onRejectPortalRequest, onConvertPortalProblem , onEmailDriver, onEmailCustomer, machineDamages, onOpenDamage, onResolveDispute, onSavePaperProtocol, onSaveSupplierDocs}) {
+function JobDetailModal({ onFixMachine, privNote, privNoteBy, onSavePrivNote, saleTicket, onOpenSale, job, machine, machineById, customerRec, driverById, drivers, dispatchers, actingDispatcher, onSetDispatcher, onAssignDriver, onAssignReturnDriver, technicianById, depoCheckers, checkerSubstitutions, salespeople, handoverProtocol, myEmployee, user, assignments, onOpenCheckerInspection, onClose, onEdit, onComplete, onUncomplete, onReportDamage, onOpenHandoverProtocol, onBack, onOpenMachineCard, onReportTransportIssue, onResolveTransportIssue, onGeneratePortalLink, onTogglePortalRevoked, onRotatePortalToken, portalRequests, onApprovePortalExtension, onRejectPortalRequest, onConvertPortalProblem , onEmailDriver, onEmailCustomer, machineDamages, onOpenDamage, onResolveDispute, onSavePaperProtocol, onSaveSupplierDocs}) {
   const [binderTab, setBinderTab, forgetBinder] = useBinderTab("job:" + job.id); // null | "kontroly" | "protokol" | "zakaznik"
   const showPortalPanel = binderTab === "zakaznik";
   const [confirmDispute, setConfirmDispute] = useState(null); // "handover" | "return" — potvrdenie „Vybavené“ pri nesúhlase zákazníka
@@ -26804,6 +26880,7 @@ function JobDetailModal({ privNote, privNoteBy, onSavePrivNote, saleTicket, onOp
           </>
         ) : binderTab === "protokol" ? (
           <>
+      {(job.machineFixes || []).length > 0 && <div className="fnote fnote-y" style={{ marginBottom: 10 }}>{job.machineFixes.map((f, i) => <div key={i}>Oprava stroja — {machineFixText(f)}</div>)}</div>}
       <SupplierDocs job={job} canEdit={canSupplierDocs} userName={user?.name} onSave={(ph, list) => onSaveSupplierDocs?.(job.id, ph, list)} />
       {handoverProtocol && (
         <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 10 }}>
@@ -26863,6 +26940,14 @@ function JobDetailModal({ privNote, privNoteBy, onSavePrivNote, saleTicket, onOp
           )
         )}
               {/* Kto protokol neupravuje (fakturant, obchodník…), ho aspoň vidí — náhľad na čítanie/tlač. */}
+              {onFixMachine && handoverProtocol?.handoverDone && (() => {
+                const erp = handoverProtocol.erpProcessed || job.erpProcessed || (handoverProtocol.erpMonthly || []).length > 0;
+                const t = erp ? "Zákazka je spracovaná v ERP podkladoch — najprv nech fakturant zruší spracovanie." : undefined;
+                return <>
+                  <button className="btn btn-ghost" disabled={erp} title={t} onClick={() => onFixMachine("vyvoz")}>Šofér vyviezol iný stroj</button>
+                  {handoverProtocol.returnDone && <button className="btn btn-ghost" disabled={erp} title={t} onClick={() => onFixMachine("zvoz")}>Šofér doniesol iný stroj</button>}
+                </>;
+              })()}
               {machine && handoverProtocol && !(can(user, "handover_protocol_write") || can(user, "handover_protocol_edit_locked")) && (
                 <button className="btn btn-ghost" onClick={() => openPrintableHandoverProtocol(job, machine, handoverProtocol, { billingAddress: customerRec?.fakturacnaAdresa })}><NavIcon id="protokol" size={16} /> Zobraziť protokol</button>
               )}
