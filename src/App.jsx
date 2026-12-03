@@ -42,12 +42,18 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.1";
+const APP_VERSION = "1.1.3";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.3", items: [
+    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Náhradné diely: pri objednanom diele tlačidlo „Dodané“ (kto a kedy; omylom sa dá zrušiť). Keď sú dodané všetky diely, na ktoré tiket čaká, tiket sa prepne na „Diely dodané — naplánovať“ a servis dostane upozornenie. Pridelením nového termínu je tiket znova „Pridelené“." },
+  ] },
+  { v: "1.1.2", items: [
+    { roles: ["dispecer_servisu", "veduci_servisu", "technik", "veduci_technik_ba", "fakturant_servis", "admin"], text: "Servisný tiket sa prepne podľa protokolu technika: „Nedokončené“ → „Potrebný ďalší servisný zásah“, „Závažná porucha“ → „Závažná porucha“ (ako doteraz „Čaká na diely“). Technik na tikete ostáva. Nový termín zruší „Potrebný ďalší servisný zásah“ (tiket je znova Pridelené); závažná porucha ostáva do Opravené. Odpojený protokol vráti stav tiketu spred neho (aj pri „Čaká na diely“)." },
+  ] },
   { v: "1.1.1", items: [
     { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Zákazka › Protokol: „Šofér vyviezol iný stroj“ a „Šofér doniesol iný stroj“ (vedúci požičovne, vedúci dispečer, admin). Vývoz: zákazka, protokol a kontrola po vrátení prejdú na stroj, ktorý naozaj odišiel. Zvoz: protokol o vrátení a kontrola prejdú na zákazku stroja, ktorý naozaj prišiel (ten istý zákazník), pôvodný stroj čaká na zvoz. Spracované v ERP sa neopravuje. Oprava je zapísaná v karte zákazky." },
     { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "admin"], text: "Protokol o vrátení (zvoz): nepovinné pole „Doplnenie nafty (L)“. Checkerovi sa predvyplní do kontroly po vrátení (Dotankovaná nafta) s poznámkou, koľko doplnil šofér; vytlačí sa aj na protokole." },
@@ -2792,6 +2798,7 @@ const DAMAGE_STAV_META = {
   opravene: { label: "Opravené", color: "var(--ok)", bg: "var(--ok-bg)" },
   dalsi_zasah: { label: "Potrebný ďalší servisný zásah", color: "var(--warn)", bg: "var(--warn-bg)" },
   caka_diely: { label: "Čaká na diely", color: "var(--warn)", bg: "var(--warn-bg)" },
+  diely_dodane: { label: "Diely dodané — naplánovať", color: "var(--warn)", bg: "var(--warn-bg)" }, // 1.1.3, DB step153
   zavazna_porucha: { label: "Závažná porucha", color: "var(--danger)", bg: "var(--danger-bg)" },
 };
 // Pridelený tiket — technicianIds (viac technikov) aj staré technicianId, rovnako ako Dnes a Plán.
@@ -2838,7 +2845,7 @@ function damageLabel(d) {
 // modrá = informačný stav / prebieha: Nové (tiket, revízia, ÚS — všade rovnako, k41), na zákazke, rezervácia · fialová = pridelené · sivomodrá = čaká na vývoz · zelená = hotovo, voľný · sivá = naplánovaná.
 const STATUS_CLS = {
   zavazna_porucha: "spill-problem", broken: "spill-problem", noDriver: "spill-problem", late: "spill-problem",
-  overdue: "spill-wait", caka_diely: "spill-wait", dalsi_zasah: "spill-wait", prep: "spill-wait",
+  overdue: "spill-wait", caka_diely: "spill-wait", diely_dodane: "spill-wait", dalsi_zasah: "spill-wait", prep: "spill-wait",
   nove: "spill-active", noveRevizia: "spill-active", active: "spill-active", pridelene: "spill-assigned", reservation: "spill-active",
   awaitingOut: "spill-out",
   completed: "spill-done", free: "spill-done", opravene: "spill-done",
@@ -11973,7 +11980,8 @@ function DispatcherApp() {
     return [...new Set([...live, ...inTransit])].filter((t) => !picked.includes(t));
   }
   // Nové pridelenie tiketu „Čaká na diely“ na dnes/neskôr = diely sú, tiket ide na „Pridelené“ — inak by úlohu technik na Dnes nevidel (k66 terén V1).
-  const partsArrived = (d, ids, date) => (d.stav === "caka_diely" && ids.length && date >= todayISO() ? { stav: "", stavAt: new Date(serverNowMs()).toISOString(), _rev: (d._rev || 0) + 1 } : {});
+  // Aj „Potrebný ďalší servisný zásah“ z protokolu (1.1.2, Rado 3. 12.): nový termín = ďalší zásah je naplánovaný; závažná porucha ostáva.
+  const partsArrived = (d, ids, date) => (["caka_diely", "dalsi_zasah", "diely_dodane"].includes(d.stav) && ids.length && date >= todayISO() ? { stav: "", stavAt: new Date(serverNowMs()).toISOString(), _rev: (d._rev || 0) + 1 } : {});
   function assignDamage(damageId, technicianIds, date, baseIds) {
     if (officeOffline("damages", null, true)) return; // pridelenie len online (aj vedúci technik BA v teréne)
     const damage = allDamages.find((d) => d.id === damageId);
@@ -15205,6 +15213,7 @@ function DispatcherApp() {
             onUpdate={(id, patch) => {
               if (!can(effectiveUser, "sparepart_manage") || !sparePartInMyDepos(id)) return;
               const p = spareParts.find((x) => x.id === id);
+              if (patch.dodaneAt) patch = { ...patch, dodaneBy: currentUser?.name || "" }; // Dodané (1.1.3) — kto
               persistSpareParts((spareParts) => spareParts.map((x) => (x.id === id ? { ...x, ...patch } : x)));
               if (p?.requestedBy && patch.stav === SPAREPART_STAV.OBJEDNANE && p.stav !== SPAREPART_STAV.OBJEDNANE) {
                 pushNotification({ attachTo: id,
@@ -31922,26 +31931,27 @@ const PERM_GROUP = {
    z nahlásenia + (len pri externej) tlačidlo Upraviť zákazku
 --------------------------------------------------------- */
 // Tiket čaká na diely z protokolu (výsledok „Dodať diely“) — ktoré a v akom stave je žiadosť (1.0.875).
-const SP_PART_STAV = { "Čaká na schválenie": ["Žiadosť čaká na schválenie", "spill-wait"], "Čaká na objednanie": ["Schválené, čaká na objednanie", "spill-wait"], "Objednané": ["Objednané", "spill-done"], "Zamietnuté": ["Žiadosť zamietnutá", "spill-problem"] };
+const SP_PART_STAV = { "Čaká na schválenie": ["Žiadosť čaká na schválenie", "spill-wait"], "Čaká na objednanie": ["Schválené, čaká na objednanie", "spill-wait"], "Objednané": ["Objednané", "spill-done"], "Zamietnuté": ["Žiadosť zamietnutá", "spill-problem"], "Dodané": ["Dodané", "spill-done"] };
 function DamageWaitingParts({ d, spareParts, protocolLogs, onOpen }) {
-  if (d.resolved || d.stav !== "caka_diely") return null;
+  if (d.resolved || !["caka_diely", "diely_dodane"].includes(d.stav)) return null;
   const all = (spareParts || []).filter((p) => p.damageId === d.id && p.protocolId);
   if (!all.length) return null;
   const lastId = [...all].sort(byKeys("-requestedAt"))[0].protocolId;
   const parts = all.filter((p) => p.protocolId === lastId).sort(byKeys("id"));
   const prot = (protocolLogs || []).find((p) => p.id === lastId);
-  const stavy = [...new Set(parts.map((p) => p.stav))];
+  const partStav = (p) => (p.stav === "Objednané" && p.dodaneAt ? "Dodané" : p.stav);
+  const stavy = [...new Set(parts.map(partStav))];
   return (
     <>
       <dt className="sr-only">Čaká na diely</dt>
       <dd className="dmg-wait" style={{ gridColumn: "1 / -1" }}>
         <div className="dmg-wait-h">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z" /><path d="M3 8l9 5 9-5M12 13v8" /></svg>
-          <b>Čaká na tieto diely</b>
+          <b>{d.stav === "diely_dodane" ? "Diely dodané — naplánujte zásah" : "Čaká na tieto diely"}</b>
           <span>z protokolu {fmtDate(prot?.createdAt || parts[0].requestedAt).replace(/ \d{4}$/, "")} · {prot?.technicianName || parts[0].requestedBy || "—"}</span>
         </div>
         {parts.map((p) => (
-          <div key={p.id} className="dmg-wait-r"><b>{p.popisDielu || "—"}</b><span>{p.cisloDielu ? `P/N ${p.cisloDielu}` : "bez P/N"}</span><b className="tnum">{p.pocetKusov || "—"} ks</b></div>
+          <div key={p.id} className="dmg-wait-r"><b>{p.popisDielu || "—"}</b><span>{p.cisloDielu ? `P/N ${p.cisloDielu}` : "bez P/N"}{p.dodaneAt ? ` · dodané ${fmtDate(baDayOf(p.dodaneAt))}` : ""}</span><b className="tnum">{p.pocetKusov || "—"} ks</b></div>
         ))}
         <div className="dmg-wait-f">
           {stavy.map((st) => <span key={st} className={"spill " + (SP_PART_STAV[st]?.[1] || "spill-wait")}>{SP_PART_STAV[st]?.[0] || st}</span>)}
@@ -33257,7 +33267,7 @@ function saleStatusInfo(d) {
   if (d.saleStatus === "ziadost") return ["spill-wait", "Čaká na schválenie"];
   if (d.saleStatus === "schvalena") return ["spill-out", "Schválené — čaká na vrátenie z nájmu"];
   if (d.resolved) return ["spill-done", "Hotové — pripravené na predaj"];
-  if (["caka_diely", "zavazna_porucha", "dalsi_zasah"].includes(d.stav)) return [d.stav === "zavazna_porucha" ? "spill-problem" : "spill-wait", DAMAGE_STAV_META[d.stav].label]; // Rado 14a
+  if (["caka_diely", "zavazna_porucha", "dalsi_zasah", "diely_dodane"].includes(d.stav)) return [d.stav === "zavazna_porucha" ? "spill-problem" : "spill-wait", DAMAGE_STAV_META[d.stav].label]; // Rado 14a
   return damageHasTech(d) ? ["spill-assigned", "Pridelené"] : ["spill-active", "Nepridelené"];
 }
 // Údaje úlohy technika podľa tiketu. Príprava na predaj (877, k73 servis S2): stroj z flotily, miesto (depo / kde je) a termín
@@ -35849,6 +35859,8 @@ function DamageAssignModal({ contact, damage, technicians, user, assignments, to
         return again.length > 0 && <div className="fnote fnote-y" style={{ marginBottom: 10 }}>{again.map((id) => technicians.find((t) => t.id === id)?.name).filter(Boolean).join(", ")} už {fmtDate(date)} k tomuto tiketu protokol {again.length > 1 ? "vypísali" : "vypísal"} — uložením pribudne druhý zásah v ten istý deň.</div>;
       })()}
       {damage.stav === "caka_diely" && <div className="fnote fnote-y" style={{ marginBottom: 10 }}>Tiket čaká na diely — pridelením na dnes alebo neskôr ho prepnete na „Pridelené“.</div>}
+      {damage.stav === "diely_dodane" && <div className="fnote fnote-y" style={{ marginBottom: 10 }}>Diely sú dodané — pridelením na dnes alebo neskôr tiket prepnete na „Pridelené“.</div>}
+      {damage.stav === "dalsi_zasah" && <div className="fnote fnote-y" style={{ marginBottom: 10 }}>Potrebný ďalší servisný zásah — pridelením na dnes alebo neskôr ho prepnete na „Pridelené“.</div>}
       <FormFoot cancel={false} missing={[!technicianIds.length && "technik", !okDay(date) && "deň"].filter(Boolean)} left={hasExistingAssignment && (
           <button
             className="btn btn-ghost"
@@ -41441,7 +41453,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                             const newStav = e.target.value;
                             if (p.stav === SPAREPART_STAV.OBJEDNANE) {
                               if (!(await askConfirm({ title: "Vrátiť do objednania?", message: `Diel ${p.cisloDielu || p.popisDielu || ""}${p.nakupnaObjednavka ? ` (objednávka ${p.nakupnaObjednavka})` : ""} sa presunie späť do „Čaká na objednanie“ a dá sa znova upravovať.`, confirmLabel: "Vrátiť do objednania" }))) return;
-                              onUpdate(p.id, { stav: newStav });
+                              onUpdate(p.id, { stav: newStav, dodaneAt: null, dodaneBy: null });
                               return;
                             }
                             // Objednané len s dodávateľom a číslom objednávky (rozhodnutie 23. 10.).
@@ -41463,6 +41475,15 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                           {p.stav}
                         </span>
                       )}
+                      {/* Dodané (1.1.3, Rado 3. 12.): posledný dodaný diel tiketu prepne tiket na „Diely dodané — naplánovať“ (DB step153). */}
+                      {p.stav === SPAREPART_STAV.OBJEDNANE && (p.dodaneAt ? (
+                        <div className="part-dodane" style={{ marginTop: 4, fontSize: 12 }}>
+                          <span className="spill spill-done">Dodané {fmtDate(baDayOf(p.dodaneAt))}</span>
+                          {canManage && <button type="button" className="sp-link" style={{ marginLeft: 6 }} onClick={() => onUpdate(p.id, { dodaneAt: null, dodaneBy: null })} aria-label={`Zrušiť dodané: ${p.popisDielu || p.cisloDielu || "diel"}`}>zrušiť</button>}
+                        </div>
+                      ) : canManage && (
+                        <button type="button" className="btn btn-ghost" style={{ marginTop: 4, minHeight: 32, fontSize: 13 }} onClick={() => onUpdate(p.id, { dodaneAt: new Date().toISOString() })}>Dodané</button>
+                      ))}
                     </td>
                     {showDate && <td data-label="Dátum objednania">
                       {edit ? (
