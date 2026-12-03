@@ -6,11 +6,11 @@ const { photoDuty, departureInspection, inspectionPair } = _testFoto;
 const done = (x) => ({ kind: "kontrolaStroja", resolved: true, machineId: "m1", checkerDate: "2026-11-10", ...x });
 
 describe("photoDuty", () => {
-  it("odchod: checker, ak kontrolu urobil; inak protokol; bez zákazníka obaja", () => {
+  it("odchod: checker, ak kontrolu urobil; inak protokol; bez zákazníka už len checker", () => {
     const a = [done({ id: "k", jobId: "j", phase: "vyvoz" })];
     expect(photoDuty({ id: "j", machineId: "m1" }, {}, "vyvoz", a, [])).toBe("checker");
     expect(photoDuty({ id: "j", machineId: "m1" }, {}, "vyvoz", [], [])).toBe("protokol");
-    expect(photoDuty({ id: "j", machineId: "m1" }, { handoverCustomerAbsent: true }, "vyvoz", a, [])).toBe("oba");
+    expect(photoDuty({ id: "j", machineId: "m1" }, { handoverCustomerAbsent: true }, "vyvoz", a, [])).toBe("checker"); // Rado 3. 12.: bez zákazníka už nie „oba“
     expect(photoDuty({ id: "j", machineId: "m1" }, { handoverPaperPhoto: "x" }, "vyvoz", [], [])).toBe("nikto");
     expect(photoDuty({ id: "j", machineId: "m1" }, { migratedWithoutHandover: true }, "vyvoz", [], [])).toBe("nikto");
   });
