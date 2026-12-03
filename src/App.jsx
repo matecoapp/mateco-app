@@ -49,6 +49,7 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
   { v: "1.1.3", items: [
+    { roles: null, text: "Rýchlejšie otvorenie a návrat do platformy: sťahujú sa len zmeny od poslednej návštevy, nie všetky dáta znova (menej mobilných dát)." },
     { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Náhradné diely: pri objednanom diele tlačidlo „Dodané“ (kto a kedy; omylom sa dá zrušiť). Keď sú dodané všetky diely, na ktoré tiket čaká, tiket sa prepne na „Diely dodané — naplánovať“ a servis dostane upozornenie. Pridelením nového termínu je tiket znova „Pridelené“." },
   ] },
   { v: "1.1.2", items: [
@@ -4459,24 +4460,60 @@ async function selectAllRows(table) {
   if (table === "jobs") { const r = await selectAllRowsFrom("jobs"); return r.error || r.data.length ? r : selectAllRowsFrom("jobs_sales"); }
   return selectAllRowsFrom(table);
 }
-async function selectAllRowsFrom(table) {
+async function selectAllRowsFrom(table, cols = "id, data, updated_at", filter = null) {
   const PAGE = 1000;
   let all = [];
   // Podľa kľúča (id > posledné), nie posunom — súbežné zmazanie/vloženie nevynechá ani nezdvojí riadok (audit 23. 10.).
   for (let last = null; ;) {
-    let q = supabase.from(table).select("id, data").order("id").limit(PAGE);
+    let q = supabase.from(table).select(cols).order("id").limit(PAGE);
+    if (filter) q = filter(q);
     if (last !== null) q = q.gt("id", last);
     const { data, error } = await q;
     if (error) return { data: null, error };
     all = all.concat(data || []);
-    if (!data || data.length < PAGE) return { data: all, error: null };
+    if (!data || data.length < PAGE) { if (cols.includes("updated_at")) noteSync(table, all); return { data: all, error: null, src: table }; }
     last = data[data.length - 1].id;
   }
+}
+// Prenos dát (egress, Rado 3. 12.): po návrate do platformy a pri otvorení sa nesťahujú celé tabuľky, len riadky zmenené od
+// poslednej synchronizácie (updated_at, DB trigger set_updated_at) + zoznam id (zmazané riadky). Raz za 12 h celé (istota).
+const _sync = {}; // table → { since, full, src, uid }
+let _syncUid = null;
+const SYNC_MARGIN_MS = 5 * 60 * 1000; // zápis s neskorším commitom než jeho updated_at
+const SYNC_FULL_MS = 12 * 3600 * 1000;
+function noteSync(table, rows, partial) {
+  const max = rows.reduce((m, r) => (r.updated_at && r.updated_at > m ? r.updated_at : m), "");
+  const key = table === "jobs_sales" ? "jobs" : table;
+  const cur = _sync[key]?.uid === _syncUid ? _sync[key] : {};
+  _sync[key] = { since: max > (cur.since || "") ? max : cur.since || max, full: partial ? cur.full : Date.now(), src: partial ? cur.src : table, uid: _syncUid };
+  idbPut("tables", key + "@sync", _sync[key]);
+}
+async function selectDeltaRows(table, base) {
+  if (!Array.isArray(base)) return null;
+  let meta = _sync[table];
+  if (!meta) { try { meta = await idbGet("tables", table + "@sync"); } catch { meta = null; } if (meta) _sync[table] = meta; }
+  if (!meta?.since || !meta.full || !_syncUid || meta.uid !== _syncUid || Date.now() - meta.full > SYNC_FULL_MS) return null;
+  const src = meta.src || table;
+  const since = new Date(Date.parse(meta.since) - SYNC_MARGIN_MS).toISOString();
+  const [ch, ids] = await Promise.all([selectAllRowsFrom(src, "id, data, updated_at", (q) => q.gte("updated_at", since)), selectAllRowsFrom(src, "id")]);
+  if (ch.error || ids.error) return null;
+  noteSync(src, ch.data, true);
+  const alive = new Set(ids.data.map((r) => r.id));
+  const changed = new Map(ch.data.filter((r) => alive.has(r.id)).map((r) => [r.id, { id: r.id, data: r.data }]));
+  const out = [];
+  for (const r of base) { if (!alive.has(r.id)) continue; out.push(changed.get(r.id) || { id: r.id, data: r }); changed.delete(r.id); }
+  changed.forEach((r) => out.push(r));
+  return { data: out, error: null };
+}
+// Celá tabuľka alebo len zmeny oproti „base“ (riadky v pamäti / offline kópii).
+async function selectRowsSince(table, base) {
+  try { const d = await selectDeltaRows(table, base); if (d) return d; } catch (e) { console.warn("delta sync", table, e); }
+  return selectAllRows(table);
 }
 async function loadRecordTable(table, onLate) {
   _cacheOff = false; // nové prihlásenie — offline kópia sa znova udržiava
   let usedCache = false;
-  const live = selectAllRows(table).then(async ({ data, error }) => {
+  const live = idbGet("tables", table).catch(() => null).then((base) => selectRowsSince(table, base)).then(async ({ data, error }) => {
     if (error) throw error;
     const rows = (data || []).map((row) => ({ ...row.data, id: row.id }));
     idbPut("tables", table, rows);
@@ -7435,6 +7472,7 @@ function DispatcherApp() {
       return;
     }
     // Nové prihlásenie (nie zmena roly naživo) — kým dáta neprídu, načítavanie, nie prázdne „Na dnes žiadne prepravy“.
+    _syncUid = session.user.id; // delta sync len pre toho istého používateľa (iné RLS = iné riadky)
     if (loadedUserRef.current !== session.user.id) { loadedUserRef.current = session.user.id; setLoaded(false); }
     _initialLoadDone = false;
     (async () => {
@@ -7705,7 +7743,7 @@ function DispatcherApp() {
         if (me?.active === false) return;
         await Promise.all(Object.entries(tableSetters).map(async ([table, setState]) => {
           if (_cacheOff) return; // medzitým odhlásenie
-          const { data, error } = await selectAllRows(table);
+          const { data, error } = await selectRowsSince(table, await idbGet("tables", table).catch(() => null)); // len zmeny (egress, Rado 3. 12.)
           if (error) return;
           const rows = await applyPendingOutbox(table, (data || []).map((r) => ({ ...r.data, id: r.id })));
           if (_cacheOff) return; // medzitým odhlásenie — offline kópia sa už nezapisuje
