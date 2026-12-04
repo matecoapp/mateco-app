@@ -42,16 +42,19 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.6";
+const APP_VERSION = "1.1.7";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.7", items: [
+    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes: tiket, ku ktorému technik dnes poslal protokol „Nedokončené“ alebo „Závažná porucha“, je v „Bez termínu“ hneď — nie až na druhý deň." },
+  ] },
   { v: "1.1.6", items: [
     { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes bez veľkých dlaždíc: čo má na Dnes vlastný zoznam (nepridelené tikety, prepravy bez šoféra, končia, požiadavky na diely…), už nie je druhýkrát hore ako dlaždica — počet a „Otvoriť zoznam ›“ sú v hlavičke skupiny. Hore ostal nízky pás odkazov len na to, čo na Dnes zoznam nemá (revízie, úradné skúšky, EZ merania, prípravy na predaj, prepravy dnes…); na mobile sa posúva do strany." },
     { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes: „Na uzavretie — stroj je OK“ je navrchu v „Treba riešiť teraz“, rozbalené — hotový servis, ktorý čaká len na uzavretie a informáciu pre dispečing." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Tiket so stavom „Závažná porucha“, „Potrebný ďalší servisný zásah“ alebo „Diely dodané“ sa po novom hotovom servisnom protokole znova ukáže v „Na uzavretie“."},
+    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Tiket so stavom „Závažná porucha“, „Potrebný ďalší servisný zásah“ alebo „Diely dodané“ sa po novom hotovom servisnom protokole znova ukáže v „Na uzavretie“." },
   ] },
   { v: "1.1.5", items: [
     { roles: null, text: "Zvonček na mobile: neprečítané upozornenia sú podfarbené ako na PC (nielen červená bodka)." },
@@ -40616,7 +40619,8 @@ function todayOfficeModel({ user, myEmployee, today, tomorrow, jobs, reservation
     const srvDamages = (damages || []).filter((d) => inDepo(dDepo(d)));
     const open = (d) => !d.resolved && (d.type === "poskodenie" || d.type === "externa");
     // Pridelený tiket bez dnešnej ani budúcej úlohy (meškajúca zmazaná, protokol „Nedokončené“) — nesmie visieť (k64 servis P6, P7); „Čaká na diely“ nie.
-    const liveTermDamageIds = new Set((assignments || []).filter((a) => !a.kind && a.damageId && (a.date || "") >= today).map((a) => a.damageId));
+    // Dnešná úloha s odoslaným protokolom už nie je termín — „Nedokončené“ / závažná porucha z dneška je v Bez termínu hneď (1.1.6, Rado 4. 12.).
+    const liveTermDamageIds = new Set((assignments || []).filter((a) => !a.kind && a.damageId && (a.date || "") >= today && !hasServiceProtocol(a)).map((a) => a.damageId));
     // Množiny raz pre všetky tikety, nie some() cez všetky úlohy pri každom tikete (kolo 1.1.0c O-01).
     const openTaskIds = (pred) => new Set((assignments || []).filter((a) => !a.kind && a.damageId && pred(a.date || "") && !hasServiceProtocol(a)).map((a) => a.damageId));
     const lateOpenIds = openTaskIds((dt) => dt && dt < today);
