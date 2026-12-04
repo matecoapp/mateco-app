@@ -42,12 +42,18 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.9";
+const APP_VERSION = "1.1.10";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.10", items: [
+    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Dnes: v deň vývozu uvidíte stroj, ktorého kontrolu ste urobili spolu s kontrolou po vrátení — „Netreba — kontrola platí“ ju potvrdí, „Urobiť novú kontrolu“ ju rozdelí a otvorí novú kontrolu pred vývozom." },
+    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Dnes: časť „Zajtra“ ukazuje najbližší pracovný deň (v piatok pondelok) a kontrolu odtiaľ otvoríte tlačidlom „Skontrolovať vopred“." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Dnes › Nepridelené tikety: aj prípravy na predaj bez technika (štítok PREDAJ, tlačidlo Prideliť); prípravy do požičovne (štítok PRÍPRAVA) tam sú tiež." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Upozornenie „Kontrola pred vývozom platí“, keď checker potvrdí, že spoločná kontrola s kontrolou po vrátení stačí." },
+  ] },
   { v: "1.1.9", items: [
     { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kontrola stroja po vrátení platí aj ako kontrola pred vývozom ďalšej zákazky len vtedy, keď stroj odchádza najneskôr nasledujúci pracovný deň. Pri neskoršom vývoze ostane samostatná kontrola pred vývozom." },
   ] },
@@ -10502,6 +10508,29 @@ function DispatcherApp() {
     moveToTrash("reservation", "reservations", record, record?.customer);
     persistReservations((reservations) => reservations.filter((r) => r.id !== id));
   }
+  // Spoločná kontrola za obe zákazky (A3) v deň vývozu: checker potvrdí „Netreba“ alebo ju rozdelí a urobí novú (1.1.10, DB step159).
+  async function confirmPairedInspection(ret) {
+    if (officeOffline("assignments")) return;
+    const { error } = await supabase.rpc("confirm_paired_inspection", { p_id: ret.id });
+    if (error) { showNotice(error.message); return; }
+    const depJob = jobs.find((j) => j.id === ret.pairJobId), m = machineById[ret.machineId];
+    const checker = technicianByIdTop[ret.technicianId]?.name || currentUser?.name || "checker";
+    if (depJob) notifyDispatchers({ kind: "checker_inspection", title: "Kontrola pred vývozom platí",
+      message: `Stroj ${m?.code || "—"} (${depJob.customer || "—"}), vývoz ${fmtDate(depJob.departureDate || depJob.startDate)}: platí kontrola z ${fmtDate(String(ret.checkerDate || ret.date).slice(0, 10))} urobená spolu s kontrolou po vrátení (${checker}). ${currentUser?.name || checker} potvrdil(a), že novú netreba.`,
+      link: { module: "poziciovna", view: "jobs", jobId: depJob.id } }, { job: depJob });
+    showToast("Potvrdené — kontrola pred vývozom platí.");
+    loadRecordTable("assignments", setAssignments).catch(() => {});
+  }
+  async function splitPairedInspection(ret) {
+    if (officeOffline("assignments")) return;
+    if (!(await askConfirm({ title: "Urobiť novú kontrolu pred vývozom?", message: "Spoločná kontrola ostane len ako kontrola po vrátení a k vývozu sa založí nová kontrola, ktorú hneď otvoríte.", confirmLabel: "Urobiť novú kontrolu" }))) return;
+    const { data: newId, error } = await supabase.rpc("split_paired_inspection", { p_id: ret.id });
+    if (error) { showNotice(error.message); return; }
+    const rows = await loadRecordTable("assignments", setAssignments).catch(() => null);
+    const fresh = (rows || []).find((a) => a.id === newId);
+    if (rows) setAssignments(rows);
+    if (fresh) setCheckerInspectionTarget(fresh);
+  }
   // „Vrátiť rezerváciu“ zo zvončeka — rezervácia zmazaná po 48 pracovných hodinách (DB step157).
   async function restoreExpiredReservation(trashIds) {
     if (officeOffline("reservations")) return;
@@ -14691,6 +14720,8 @@ function DispatcherApp() {
             hasServiceProtocol={hasServiceProtocol}
             onProtocol={(a) => openProtocol(protocolParamsForAssignment(a))}
             onInspection={(a) => setCheckerInspectionTarget(a)}
+            onConfirmPair={confirmPairedInspection}
+            onSplitPair={splitPairedInspection}
             onEzDay={(date) => myEmployee && setEzDayTarget({ technicianId: myEmployee.id, date })}
             onPartHandover={(rec, prefill) => setPartHandoverUi({ kind: "sign", rec, prefill })}
             onOpenDamage={(d) => setServiceEventDetail(d)}
@@ -39888,7 +39919,7 @@ function TechWeekStrip({ assignments, weeklyDuty, myId, today, onGo, lateN = 0, 
   );
 }
 function TodayView({ saleTickets, blockedItems, hpDrafts, draftsOnCards, onOpenHpDraft, allAssignments, onDiscardBlocked, onRetryBlocked, jobDispatcher, user, myEmployee, today, tomorrow, assignments, handoverProtocols, damages, jobs, machineById, partHandovers, ezMeasurements, weeklyDuty, hasServiceProtocol,
-  onProtocol, onInspection, onEzDay, onPartHandover, onOpenDamage, whoPanel, transportsPanel, onAskDaily, employees, depoCheckers, checkerSubstitutions, onGo, onDriverReport }) {
+  onProtocol, onInspection, onConfirmPair, onSplitPair, onEzDay, onPartHandover, onOpenDamage, whoPanel, transportsPanel, onAskDaily, employees, depoCheckers, checkerSubstitutions, onGo, onDriverReport }) {
   const role = user?.role;
   const isDriver = role === "sofer" || role === "externy_sofer";
   const myId = myEmployee?.id;
@@ -40029,7 +40060,10 @@ function TodayView({ saleTickets, blockedItems, hpDrafts, draftsOnCards, onOpenH
   const damageById = Object.fromEntries((damages || []).map((d) => [d.id, d]));
   const jobById = Object.fromEntries((jobs || []).map((j) => [j.id, j]));
   // Bez spodnej hranice — neurobená úloha ostáva v „Mešká“, kým ju technik nevybaví (rozhodnutie 7. 10.).
-  const mine = (assignments || []).filter((a) => myId && isMyTask(a, myId) && a.date && a.date <= tomorrow);
+  // „Zajtra“ = najbližší pracovný deň (v piatok pondelok) — kontroly na ďalší deň sa dajú urobiť vopred (1.1.10, Rado 4. 12.).
+  const nextDay = restDayNote(tomorrow) ? nextWorkdayISO(today) : tomorrow;
+  const nextDayLabel = nextDay === tomorrow ? "Zajtra" : (() => { const w = new Date(nextDay + "T00:00:00").toLocaleDateString("sk-SK", { weekday: "long" }); return `${w.charAt(0).toUpperCase() + w.slice(1)} ${fmtDate(nextDay).replace(/ \d{4}$/, "")}`; })();
+  const mine = (assignments || []).filter((a) => myId && isMyTask(a, myId) && a.date && a.date <= nextDay);
   // Osobný odber: po kontrole ostáva na Dnes, kým checker neodovzdá stroj zákazníkovi protokolom.
   const selfAwaiting = (a) => a.kind === "kontrolaStroja" && a.resolved && a.self && a.phase !== "vratenie" && !(handoverProtocols || []).some((h) => h.jobId === a.jobId && h.handoverDone) && jobById[a.jobId]?.status !== "completed";
   const open = (a) => (a.kind === "kontrolaStroja" ? !a.resolved || selfAwaiting(a) : !a.kind ? !hasServiceProtocol(a) : false);
@@ -40088,20 +40122,32 @@ function TodayView({ saleTickets, blockedItems, hpDrafts, draftsOnCards, onOpenH
   const doneOn = (a) => (a.kind === "kontrolaStroja" ? (a.checkerAt ? baDayOf(a.checkerAt) : a.checkerDate || a.date) : a.date);
   const rejectedIds = new Set((blockedItems || []).filter((x) => x.table === "assignments").map((x) => x.item?.id)); // odmietnuté DB nie sú hotové (k61 terén S3)
   const doneToday = mine.filter((a) => !rejectedIds.has(a.id) && (a.kind === "kontrolaStroja" || !a.kind) && !a.skipped && !open(a) && (a.kind ? doneOn(a) === today : hasServiceProtocol(a, today))).length;
-  const tomorrowList = mine.filter((a) => a.date === tomorrow && isWork(a)).sort(byKeys("createdAt")); // hotové nie, ako Môj týždeň (k63 terén D2)
+  const tomorrowList = mine.filter((a) => a.date > today && a.date <= nextDay && isWork(a)).sort(byKeys("date", "createdAt")); // hotové nie, ako Môj týždeň (k63 terén D2)
+  // Spoločná kontrola za obe zákazky (A3): v deň vývozu ju checker potvrdí alebo urobí novú (1.1.10, Rado 4. 12.: 1c).
+  const pairedToday = (allAssignments || assignments || []).filter((a) => a.kind === "kontrolaStroja" && a.phase === "vratenie" && a.resolved && a.pairJobId && !a.pairConfirmedAt && !a.cancelledAt
+    && myId && (a.technicianId === myId || a.originalTechnicianId === myId) && (() => { const j = jobById[a.pairJobId]; const dep = j && [j.startDate, j.departureDate].filter(Boolean).sort()[0];
+      return !!dep && dep <= today && !(handoverProtocols || []).some((h) => h.jobId === a.pairJobId && h.handoverDone); })());
+  const pairItem = (a) => { const j = jobById[a.pairJobId]; const m = machineById[a.machineId || j?.machineId];
+    const when = fmtDate(String(a.checkerDate || a.date).slice(0, 10));
+    return { key: "pair-" + a.id, tag: "KONTROLA PRED VÝVOZOM · SPOLOČNÁ", ...TODAY_TAG.chk,
+      title: `${m ? `${m.code}${m.type ? ` · ${m.type}` : ""}` : "Kontrola stroja"}`, sub: `${j?.customer || "—"} · vývoz ${fmtDate(j?.departureDate || j?.startDate)} · kontrolu ste urobili ${when} spolu s kontrolou po vrátení`,
+      head: m?.code || "Kontrola stroja", headSmall: m?.type, heroSub: `${j?.customer || "—"} · kontrolu ste urobili ${when} spolu s kontrolou po vrátení — platí aj pred vývozom`,
+      rowTitle: `Kontrola pred vývozom · ${jobMachineName(m, j)} — urobená ${when}`, rowSub: [j?.customer, `vývoz ${fmtDate(j?.departureDate || j?.startDate)}`, "spoločná s kontrolou po vrátení"].filter(Boolean).join(" · "),
+      actions: [onConfirmPair && { label: "Netreba — kontrola platí", onClick: () => onConfirmPair(a) }, onSplitPair && { label: "Urobiť novú kontrolu", onClick: () => onSplitPair(a) }].filter(Boolean) }; };
   const infos = mine.filter((a) => a.date === today && a.kind && a.kind !== "kontrolaStroja");
   const ez = (ezMeasurements || []).filter((m) => myId && m.assignedTechnicianId === myId && !m.processed && m.assignedDate && m.assignedDate <= today).sort(byKeys("assignedDate", "date", "createdAt"));
   const duty = (weeklyDuty || []).some((w) => myId && w.technicianId === myId && w.weekStart && w.weekStart <= today && (w.weekEnd || addDaysISO(w.weekStart, 6)) >= today);
   const partsToday = waitingParts.filter((p) => (p.date || "") <= today).length; // zajtrajšie výdaje sa nerátajú
-  const total = late.length + todays.length + partsToday + (ez.length ? 1 : 0);
+  const total = late.length + todays.length + pairedToday.length + partsToday + (ez.length ? 1 : 0);
   const ezTitle = `${ez.length} ${ez.length === 1 ? "meranie" : ez.length < 5 ? "merania" : "meraní"} na spracovanie`;
   // „Úlohy“ = len otvorené úlohy (ako Môj týždeň, rozhodnutie 17); výdaje dielov a EZ merania sa vypíšu zvlášť.
-  const tasks = late.length + todays.length;
+  const tasks = late.length + todays.length + pairedToday.length;
   const todayWhat = [tasks && `${plural(tasks, "úlohu", "úlohy", "úloh")}${late.length ? `, ${plural(late.length, "mešká", "meškajú", "mešká")}` : ""}`,
     partsToday && plural(partsToday, "výdaj dielov", "výdaje dielov", "výdajov dielov"), ez.length && ezTitle].filter(Boolean).join(" · ");
   const allItems = [
     ...late.map((a) => itemFor(a, true)),
     ...todays.map((a) => itemFor(a, false)),
+    ...pairedToday.map(pairItem),
     ez.length > 0 && { key: "ez", tag: "EZ MERANIA", ...TODAY_TAG.srv, title: ezTitle, sub: ez.slice(0, 4).map((m) => m.machineCode || "—").join(", "),
       head: ezTitle, rowTitle: `EZ merania · ${ez.length}`, actions: [{ label: "Otvoriť", onClick: () => onEzDay(ez.every((m) => m.assignedDate === ez[0].assignedDate) ? ez[0].assignedDate : null) }] },
     ...partItems,
@@ -40120,7 +40166,7 @@ function TodayView({ saleTickets, blockedItems, hpDrafts, draftsOnCards, onOpenH
       <TechWeekStrip assignments={assignments} weeklyDuty={weeklyDuty} myId={myId} today={today} onGo={onGo} lateN={late.length} isWork={isWork} />
       {((total === 0 && tomorrowN > 0) || duty || infos.length > 0) && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12, fontSize: 14 }}>
-          {total === 0 && tomorrowN > 0 && <button type="button" className="btn btn-ghost" style={{ border: "none", padding: "0 6px", fontSize: 14 }} onClick={() => document.getElementById("today-zajtra")?.scrollIntoView({ behavior: "smooth" })}>Zajtra: {tomorrowN} ›</button>}
+          {total === 0 && tomorrowN > 0 && <button type="button" className="btn btn-ghost" style={{ border: "none", padding: "0 6px", fontSize: 14 }} onClick={() => document.getElementById("today-zajtra")?.scrollIntoView({ behavior: "smooth" })}>{nextDayLabel}: {tomorrowN} ›</button>}
           {duty && <span className="badge badge-warn">Tento týždeň máte službu na telefóne</span>}
           {infos.map((a) => <span key={a.id} className="badge">{a.kind === "udalost" ? a.poznamka || "Udalosť" : { pohotovost: "Pohotovosť", dovolenka: "Dovolenka", pn: "PN / Doktor" }[a.kind] || a.kind}</span>)}
         </div>
@@ -40133,12 +40179,17 @@ function TodayView({ saleTickets, blockedItems, hpDrafts, draftsOnCards, onOpenH
       {hero && todayRest.length === 0 && <div style={{ fontSize: 14, color: "var(--text-dim)", marginBottom: 10 }}>Na dnes nič ďalšie.</div>}
       {tomorrowN > 0 && (
         <>
-          <div className="today-sec" id="today-zajtra">Zajtra · {tomorrowN}</div>
+          <div className="today-sec" id="today-zajtra">{nextDayLabel} · {tomorrowN}</div>
           {laterRest.map(asRow)}
           {tomorrowList.length > 0 && <div className="panel" style={{ padding: "8px 12px", marginBottom: 14, fontSize: 14 }}>
             {tomorrowList.map((a) => {
               const d = a.damageId ? damageById[a.damageId] : null;
               const m = machineById[a.machineId || d?.machineId || jobById[a.jobId]?.machineId];
+              if (a.kind === "kontrolaStroja") return ( // kontrolu na ďalší deň urobí aj vopred (1.1.10)
+                <div key={a.id} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", padding: "4px 0" }}>
+                  <span style={{ flex: "1 1 180px", minWidth: 0 }}>Kontrola {a.phase === "vratenie" ? "po vrátení" : "pred vývozom"} · {m?.code || "—"}{jobById[a.jobId]?.customer ? ` · ${jobById[a.jobId].customer}` : ""}</span>
+                  <button type="button" className="btn btn-outline" style={{ minHeight: 40, fontSize: 14 }} onClick={() => onInspection(a)} aria-label={`Skontrolovať vopred: ${m?.code || ""}`}>Skontrolovať vopred</button>
+                </div>);
               return <div key={a.id} style={{ padding: "3px 0" }}>{a.kind === "kontrolaStroja" ? "Kontrola" : "Servis"} · {m?.code || a.stroj || "—"}{a.firma || d?.customer || jobById[a.jobId]?.customer ? ` · ${a.firma || d?.customer || jobById[a.jobId]?.customer}` : ""}</div>;
             })}
           </div>}
@@ -40725,6 +40776,11 @@ function todayOfficeModel({ user, myEmployee, today, tomorrow, jobs, reservation
     unassigned.forEach((d) => rows.push({ key: d.id, grp: "tik", tag: ticketKindTag(d), kind: ticketKind(d), tone: "red", alert: d.type !== "externa", title: `${extNoSerialLabel(d) || d.code || "bez stroja"} — ${(d.popis || "—").length > 140 ? d.popis.slice(0, 140).trimEnd() + "…" : d.popis || "—"}`, // dlhý popis celý v detaile
       sub: [d.customer, d.location, d.dateReported ? `nahlásené ${fmtDate(d.dateReported)}` : ""].filter(Boolean).join(" · "),
       actions: [(d.machineId || d.type === "externa") && can(user, d.type === "externa" ? "external_assign" : "damage_assign") && { label: "Prideliť", onClick: () => onAssignDamage(d) }, { label: "Detail", onClick: () => onOpenDamage(d) }] }));
+    // Príprava na predaj bez technika — tiež medzi nepridelenými (1.1.10, Rado 4. 12.); príprava do požičovne (nový stroj) je tiket požičovne a je tu vždy.
+    salePreps.filter((d) => !damageHasTech(d)).forEach((d) => { const m = machineById?.[d.saleMachineId];
+      rows.push({ key: d.id, grp: "tik", tag: ticketKindTag(d), kind: ticketKind(d), tone: "red", title: `${m?.code || d.code || "stroj z flotily"} — Príprava na predaj${d.customer ? ` · ${d.customer}` : ""}`,
+        sub: [d.handoverDate ? `odovzdanie kupujúcemu ${fmtDate(d.handoverDate)}` : "", d.salesRepName ? `obchodník ${d.salesRepName}` : ""].filter(Boolean).join(" · "),
+        actions: [can(user, "damage_assign") && { label: "Prideliť", onClick: () => onAssignDamage(d) }, { label: "Detail", onClick: () => onOpenDamage(d) }] }); });
     toClose.forEach((d) => { const p = doneProtocolOf(protocolLogs, d);
       rows.push({ key: d.id, grp: "close", tag: ticketKindTag(d), kind: ticketKind(d), tone: "info", title: `${extNoSerialLabel(d) || d.code || "bez stroja"} — ${oneLinePopis(d.popis || "—")}`,
         sub: [`protokol ${fmtDate(baDayOf(p.createdAt))}${p.technicianName ? ` · ${p.technicianName}` : ""}`, d.customer || d.location].filter(Boolean).join(" · "),
