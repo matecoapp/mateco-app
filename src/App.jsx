@@ -42,12 +42,17 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.5";
+const APP_VERSION = "1.1.6";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.6", items: [
+    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes bez veľkých dlaždíc: čo má na Dnes vlastný zoznam (nepridelené tikety, prepravy bez šoféra, končia, požiadavky na diely…), už nie je druhýkrát hore ako dlaždica — počet a „Otvoriť zoznam ›“ sú v hlavičke skupiny. Hore ostal nízky pás odkazov len na to, čo na Dnes zoznam nemá (revízie, úradné skúšky, EZ merania, prípravy na predaj, prepravy dnes…); na mobile sa posúva do strany." },
+    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes: „Na uzavretie — stroj je OK“ je navrchu v „Treba riešiť teraz“, rozbalené — hotový servis, ktorý čaká len na uzavretie a informáciu pre dispečing." },
+    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Tiket so stavom „Závažná porucha“, „Potrebný ďalší servisný zásah“ alebo „Diely dodané“ sa po novom hotovom servisnom protokole znova ukáže v „Na uzavretie“."},
+  ] },
   { v: "1.1.5", items: [
     { roles: null, text: "Zvonček na mobile: neprečítané upozornenia sú podfarbené ako na PC (nielen červená bodka)." },
     { roles: ["veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Vedúci technik BA píše a upravuje poznámku k tiketom depa Bratislava a Nitra rovnako ako dispečing servisu." },
@@ -18649,11 +18654,14 @@ const OWN_H1_VIEWS = new Set(["dnes", "dokumenty", "erp_pozicovna", "kos", "zame
 // Rezervácia čakajúca na schválenie, ktorá ešte neuplynula (Zákazky › „Rezervácie čakajúce na schválenie“).
 const resPendingLive = (r, today) => r.status === "pending" && (r.expectedEnd || r.expectedStart || "9999") >= today;
 // Tiket čaká už len na uzavretie: hotový protokol, nečaká na diely ani na ďalší zásah, žiadna dnešná/budúca otvorená úloha (Dnes „Na uzavretie“, RS-01).
-// Stavy čakajúce na ďalší zásah (1.1.2/1.1.3) — aj ručne zvolené pri „Uzavrieť“ — tiket presunú do „Bez termínu“ (Rado 4. 12.).
+// Stavy čakajúce na ďalší zásah (1.1.2/1.1.3) — aj ručne zvolené pri „Uzavrieť“ — tiket presunú do „Bez termínu“, kým nepríde novší hotový protokol (Rado 4. 12.).
 const TICKET_NOT_CLOSE_STAV = new Set(["caka_diely", "dalsi_zasah", "zavazna_porucha", "diely_dodane"]);
 function ticketCloseReady(assignments, protocolLogs, today, hasServiceProtocol) {
   const pendingTermIds = new Set((assignments || []).filter((a) => !a.kind && a.damageId && (a.date || "") >= today && !hasServiceProtocol(a)).map((a) => a.damageId));
-  return (d) => !d.resolved && (d.type === "poskodenie" || d.type === "externa") && !TICKET_NOT_CLOSE_STAV.has(d.stav) && !!doneProtocolOf(protocolLogs, d) && !pendingTermIds.has(d.id);
+  // Nový hotový protokol PO nastavení stavu (napr. závažná porucha, ktorá ostáva aj cez nový termín) → tiket opäť čaká na uzavretie.
+  return (d) => { if (d.resolved || (d.type !== "poskodenie" && d.type !== "externa") || pendingTermIds.has(d.id)) return false;
+    const p = doneProtocolOf(protocolLogs, d);
+    return !!p && (!TICKET_NOT_CLOSE_STAV.has(d.stav) || (!!d.stavAt && (p.createdAt || "") > d.stavAt)); };
 }
 // Servisné tikety: nepridelené (požičovňa / externé, bez tých na uzavretie), príprava na predaj, na uzavretie — podľa práv roly.
 function ticketNavCounts(user, damages, saleTickets, mkCloseReady, machineById) {
@@ -40409,9 +40417,9 @@ const TODAY_GROUPS = [
   ["diel", "Požiadavky na diely", /^DIEL$/, /^Požiadavky na diely/, true],
   ["kontrola", "Kontroly stroja po termíne", /^KONTROLA$/, /^Kontroly stroja po termíne/, true],
   ["zastup", "Checker bez zástupu", /^ZÁSTUP$/, /^Checker bez zástupu/, true],
-  ["close", "Na uzavretie", /^NA UZAVRETIE$/, /^Na uzavretie/, false],
+  ["close", "Na uzavretie — stroj je OK", /^NA UZAVRETIE$/, /^Na uzavretie/, false], // vždy navrchu, modré (1.1.5, Rado 4. 12.)
   ["resv", "Rezervácie", /^(REZERVÁCIA|ŽIADOSŤ O ZÁKAZKU)$/, /^(Rezervácie na schválenie|Moje rezervácie)/, false],
-  ["fakt", "Na fakturáciu", /^NA FAKTURÁCIU$/, null, false],
+  ["fakt", "Na fakturáciu", /^NA FAKTURÁCIU$/, /^Výdaje dielov na fakturáciu/, true],
 ];
 const TODAY_TIER = { red: 0, warn: 1 };
 const TODAY_TIER_LABEL = ["Treba riešiť teraz", "Dnes vybaviť", "Keď bude čas"];
@@ -40420,14 +40428,28 @@ function todayGroupOf(tag) {
   return g ? { key: g[0], title: g[1] } : { key: "t:" + tag, title: String(tag || "Ostatné").charAt(0) + String(tag || "Ostatné").slice(1).toLowerCase() };
 }
 // Dlaždica, ktorá má skupinu riadkov, filtruje zoznam na Dnes (ťuk znova = všetko); ostatné vedú do modulu ako doteraz.
-function todayTilesWithFilter(tiles, groupKeys, filter, setFilter) {
-  return tiles.map((t) => {
-    const g = TODAY_GROUPS.find((x) => x[3] && x[3].test(t.label || ""));
-    if (!g || !groupKeys.has(g[0])) return t;
-    return { ...t, active: filter === g[0], onClick: () => setFilter(filter === g[0] ? null : g[0]), go: g[4] ? t.onClick : null, group: g[0] };
-  });
+// Dlaždica s vlastnou skupinou na Dnes je duplicita — nezobrazuje sa, jej odkaz je „Otvoriť zoznam ›“ v hlavičke skupiny (1.1.5, Rado 4. 12.).
+const todayTileGroup = (t) => TODAY_GROUPS.find((g) => g[3] && g[3].test(t.label || ""));
+// Pás odkazov (1.1.5): len veci bez vlastného zoznamu na Dnes — klik otvorí modul.
+function TodayLinks({ tiles }) {
+  const list = tiles.filter((t) => t.n > 0 || t.always);
+  if (!list.length) return null;
+  return (
+    <nav className="today-links" aria-label="Odkazy">
+      {list.map((t) => {
+        const Tag = t.onClick ? "button" : "div";
+        return (
+          <Tag key={t.label} type={t.onClick ? "button" : undefined} className={`today-link${t.n > 0 ? "" : " zero"}`} onClick={t.onClick}>
+            <b className={`tnum${t.n > 0 ? { red: " problem", warn: " warn" }[t.tone] || "" : ""}`}>{t.n}</b>
+            <span>{t.label}</span>
+            {t.onClick && <span className="today-link-go" aria-hidden="true">›</span>}
+          </Tag>
+        );
+      })}
+    </nav>
+  );
 }
-function TodayGroups({ rows, filter, onClearFilter, links, empty, userId }) {
+function TodayGroups({ rows, links, empty, userId }) {
   const closedKey = `dnes_zbalene_${userId || "anon"}`; // pre používateľa — zdieľané PC (kolo 1.1.4, T1)
   const [closed, setClosed] = useState(() => { try { return JSON.parse(localStorage.getItem(closedKey) || "null"); } catch { return null; } });
   const groups = [];
@@ -40439,22 +40461,22 @@ function TodayGroups({ rows, filter, onClearFilter, links, empty, userId }) {
     x.rows.push(r);
     x.tier = Math.min(x.tier, TODAY_TIER[r.tone] ?? 2);
   });
-  groups.sort((a, b) => a.tier - b.tier);
-  const shown = filter ? groups.filter((g) => g.key === filter) : groups;
+  groups.forEach((g) => { if (g.key === "close") g.tier = 0; }); // hotový servis — stroj je OK, info pre dispečing (1.1.5)
+  groups.sort((a, b) => a.tier - b.tier || (b.key === "close") - (a.key === "close"));
+  const shown = groups;
   // Predvolene rozbalené červené a oranžové, zbalené ostatné; voľbu si platforma pamätá (localStorage).
-  const isClosed = (g) => (filter ? false : closed && g.key in closed ? closed[g.key] : g.tier === 2);
+  const isClosed = (g) => (closed && g.key in closed ? closed[g.key] : g.tier === 2);
   const toggle = (g) => setClosed((c) => { const next = { ...(c || {}), [g.key]: !isClosed(g) }; try { localStorage.setItem(closedKey, JSON.stringify(next)); } catch { /* súkromné okno */ } return next; });
   if (!rows.length) return <div><div className="today-sec">Na vybavenie</div><div className="panel" style={{ padding: 0 }}><EmptyLift text={empty || "✓ Všetko vybavené"} /></div></div>;
   return (
     <div className="today-groups">
-      {filter && <div className="today-filter"><span>Zobrazené: <b>{shown[0]?.title || "—"}</b></span><button type="button" className="btn btn-ghost" onClick={onClearFilter}>Zobraziť všetko</button></div>}
       {shown.map((g, i) => {
         const open = !isClosed(g);
-        const tone = g.tier === 0 ? "red" : g.tier === 1 ? "warn" : "info";
+        const tone = g.key === "close" ? "info" : g.tier === 0 ? "red" : g.tier === 1 ? "warn" : "info";
         const go = links?.[g.key];
         return (
           <React.Fragment key={g.key}>
-            {!filter && (i === 0 || shown[i - 1].tier !== g.tier) && <div className="today-sec" role="heading" aria-level={2}>{TODAY_TIER_LABEL[g.tier]}</div>}
+            {(i === 0 || shown[i - 1].tier !== g.tier) && <div className="today-sec" role="heading" aria-level={2}>{TODAY_TIER_LABEL[g.tier]}</div>}
             <div className="panel today-grp" data-group={g.key}>
               <div className="today-grp-h">
                 <button type="button" className="today-grp-t" aria-expanded={open} onClick={() => toggle(g)}>
@@ -40729,11 +40751,7 @@ function todayOfficeModel({ user, myEmployee, today, tomorrow, jobs, reservation
     resv.forEach((r) => rows.push({ key: r.id, tag: "REZERVÁCIA", tone: "info", title: `${r.customer || "—"} · ${isModelPiece(r) ? r.model : mcode(r.machineId)} od ${fmtDate(r.expectedStart)}`, sub: isModelPiece(r) ? "čaká na pridelenie stroja" : r.status === "pending" ? "čaká na schválenie dispečerom" : "schválená, čaká na zákazku", actions: [{ label: "Otvoriť", onClick: () => onOpenReservation(r) }] }));
   }
 
-  // ───────── Fakturant požičovne: ERP podklady priamo tu ─────────
-  if (fakPoz) {
-    const pending = erpRentalRows(handoverProtocols || [], jobs || []).filter((h) => h.returnDone && !h.erpProcessed && erpReturnState(h, (jobs || []).find((j) => j.id === h.jobId), assignments) === "ok").length;
-    tiles.push({ n: pending, label: "Ukončené prenájmy do ERP", tone: "info", always: true });
-  }
+  // Fakturant požičovne: ERP podklady sú priamo pod nadpisom (erpPozPanel) — dlaždica s tým istým číslom zrušená (1.1.5, Rado 4. 12.).
 
   return { tiles, rows, side };
 }
@@ -40817,11 +40835,8 @@ function TodayOffice(props) {
   const srvDepoSeg = role === "veduci_servisu" || role === "dispecer_servisu";
   const [srvDepo, setSrvDepo] = useDepoMemo("dnes-servis");
   const { tiles: rawTiles, rows, side } = todayOfficeModel({ ...props, srvDepo: srvDepoSeg ? srvDepo : null });
-  const [filter, setFilter] = useState(null);
-  const groupKeys = new Set(rows.map((r) => todayGroupOf(String(r.tag || "")).key));
-  const activeFilter = filter && groupKeys.has(filter) ? filter : null; // skupina sa medzitým vyprázdnila → späť na všetko
-  const tiles = todayTilesWithFilter(rawTiles, groupKeys, activeFilter, setFilter);
-  const links = Object.fromEntries(tiles.filter((t) => t.group && t.go).map((t) => [t.group, t.go]));
+  const tiles = rawTiles.filter((t) => !todayTileGroup(t));
+  const links = Object.fromEntries(rawTiles.map((t) => [todayTileGroup(t), t]).filter(([g, t]) => g && g[4] && t.onClick).map(([g, t]) => [g[0], t.onClick]));
   const admin = isAdminUser(user);
   const poz = admin || POZ_OFFICE_ROLES.includes(role);
   const sales = role === "obchodnik";
@@ -40841,11 +40856,11 @@ function TodayOffice(props) {
       <InstallBand />
       {!fakPoz && whoPanel /* fakturant rieši všetky depá — pás depa nepotrebuje (ako podnadpis) */}
       {srvDepoSeg && <div style={{ marginBottom: 14 }}><DepoSeg value={srvDepo} onChange={setSrvDepo} /></div>}
-      <TodayTiles tiles={tiles} />
+      <TodayLinks tiles={tiles} />
       {poz && !fakPoz && <FleetOutlook {...props} />}
       {fakPoz ? (<>{rows.length > 0 && <div style={{ marginBottom: 16 }}><TodayList title="Na vybavenie" rows={rows} empty="" /></div>}{erpPozPanel}</>) : (
         <div className="resp-grid today-cols" style={{ display: "grid", gridTemplateColumns: side ? "minmax(0, 1.4fr) minmax(0, 1fr)" : "1fr", gap: 16, alignItems: "start" }}>
-          <TodayGroups userId={user?.id} rows={rows} filter={activeFilter} onClearFilter={() => setFilter(null)} links={links} empty={_lateEmpty.has("jobs") ? "Zákazky sa ešte načítavajú…" : sales ? "✓ Nič netreba vybaviť" : "✓ Všetko vybavené"} />
+          <TodayGroups userId={user?.id} rows={rows} links={links} empty={_lateEmpty.has("jobs") ? "Zákazky sa ešte načítavajú…" : sales ? "✓ Nič netreba vybaviť" : "✓ Všetko vybavené"} />
           {side && <div><div className="today-sec today-side-h" role="heading" aria-level={2}>Prehľad dňa</div>{side}</div>}
         </div>
       )}
@@ -42935,7 +42950,6 @@ function GlobalStyle() {
       .today-grp-go { white-space: nowrap; font-size: 13px; }
       .tg-short { display: none; }
       @media (max-width: 640px) { .tg-full { display: none; } .tg-short { display: inline; } }
-      .today-filter { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 12px 0 8px; font-size: 14px; }
       .panel.today-tile.on { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
       .today-sec { font-family: 'Barlow Condensed', sans-serif; font-size: 15px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); margin: 16px 0 8px; }
       .today-sec.red { color: var(--danger-text); }
@@ -42950,6 +42964,16 @@ function GlobalStyle() {
       .today-tile-n { font-size: 28px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
       .today-tile-n.problem { color: var(--danger-text); }
       .today-tile-n.warn { color: var(--warn); }
+      .today-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+      .today-link { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; white-space: nowrap; text-align: left; }
+      button.today-link { cursor: pointer; }
+      button.today-link:hover { border-color: var(--text-dim); }
+      .today-link b { font-size: 16px; }
+      .today-link b.problem { color: var(--danger-text); }
+      .today-link b.warn { color: var(--warn); }
+      .today-link.zero { opacity: .6; }
+      .today-link-go { color: var(--text-dim); font-size: 18px; line-height: 1; }
+      @media (max-width: 640px) { .today-links { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 0 16px 4px; scrollbar-width: none; } .today-link { min-height: 44px; } }
       .today-tile.zero .today-tile-n, .today-tile.zero .today-tile-go { color: var(--text-dim); }
       .today-tile.zero { background: transparent; }
       .panel.stat-click { width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
