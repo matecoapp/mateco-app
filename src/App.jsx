@@ -42,12 +42,18 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.4";
+const APP_VERSION = "1.1.5";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.5", items: [
+    { roles: null, text: "Zvonček na mobile: neprečítané upozornenia sú podfarbené ako na PC (nielen červená bodka)." },
+    { roles: ["veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Vedúci technik BA píše a upravuje poznámku k tiketom depa Bratislava a Nitra rovnako ako dispečing servisu." },
+    { roles: ["veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Náhradné diely: vedúci technik BA zadáva žiadosti o diely ako technik, len si vyberie depo Bratislava alebo Nitra. Schvaľuje, objednáva a označuje Dodané len dispečing a vedúci servisu." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes › Na uzavretie: tiket so stavom „Potrebný ďalší servisný zásah“, „Závažná porucha“ alebo „Diely dodané — naplánovať“ (aj zvolený ručne pri Uzavrieť) sa presunie do „Bez termínu“ (s technikom) alebo medzi nepridelené — už nečaká na uzavretie." },
+  ] },
   { v: "1.1.4", items: [
     { roles: ["obchodnik"], text: "Servisné tikety: predvolene len „Moje“ — tikety strojov z vašich zákaziek. Prepínačom „Všetky“ uvidíte všetky; voľbu si platforma pamätá." },
     { roles: null, text: "Zvonček: upozornenie otvorí zákazku alebo tiket — po zatvorení karty sa zvonček otvorí znova na tom istom mieste." },
@@ -1600,8 +1606,9 @@ const PERM = {
   handover_protocol_edit_locked: ["dispecer_pozicovne", "veduci_pozicovne"],
   // Náhradné diely — technik zadáva požiadavky (len na svoje depo), vedúci/dispečer
   // servisu schvaľuje, zadáva priamo a rieši samotné objednanie.
-  sparepart_request: ["technik"],
-  sparepart_manage: ["veduci_servisu", "dispecer_servisu", "veduci_technik_ba"],
+  // Vedúci technik BA len žiada ako technik, ale na depá Bratislava a Nitra (Rado 4. 12., 1.1.5; DB step155).
+  sparepart_request: ["technik", "veduci_technik_ba"],
+  sparepart_manage: ["veduci_servisu", "dispecer_servisu"],
   // Predaj strojov (1.0.876): obchodník predaja zakladá prípravu, vedúci požičovne rozhoduje o stroji z flotily (aj DB step141).
   sale_request: ["obchodnik_predaja"],
   sale_decide: ["veduci_pozicovne"],
@@ -10681,7 +10688,8 @@ function DispatcherApp() {
     const canManage = can(effectiveUser, "sparepart_manage");
     if (!canManage && !can(effectiveUser, "sparepart_request")) return;
     const machine = record.machineId ? machineById[record.machineId] : null;
-    const depo = (canManage ? myEmployee?.depo || machine?.depo : myEmployee?.depo) || "";
+    const leadDepos = myAssignableDepos(effectiveUser);
+    const depo = (canManage ? myEmployee?.depo || machine?.depo : leadDepos?.includes(machine?.depo) ? machine.depo : myEmployee?.depo) || "";
     if (!depo) { showNotice("Protokol je uložený, ale žiadosť o diely sa nevytvorila — nemáte na karte zamestnanca depo. Požiadajte vedúceho servisu, nech vám ho doplní a diely zadajte v Náhradných dieloch."); return; }
     const have = new Set((sparePartsRef.current || []).map((x) => x.id));
     const nowIso = new Date(serverNowMs()).toISOString();
@@ -10700,7 +10708,7 @@ function DispatcherApp() {
     if (!canManage) {
       pushNotification({ attachTo: rows[0].id,
         kind: "spare_parts",
-        roles: ["veduci_servisu", "dispecer_servisu", ...((LEAD_TECHNICIAN_DEPOS.veduci_technik_ba || []).includes(depo) ? ["veduci_technik_ba"] : [])],
+        roles: ["veduci_servisu", "dispecer_servisu"],
         title: "Nová požiadavka na náhradné diely",
         message: `${myEmployee?.name || "Technik"} žiada ${rows.length === 1 ? `${rows[0].pocetKusov}× ${rows[0].popisDielu}` : plural(rows.length, "položku", "položky", "položiek")} (${depo}) — zo servisného protokolu${record.machineSerial ? `, stroj ${record.machineSerial}` : ""}`,
         link: { module: "servis", view: "diely", depo, partId: rows[0].id },
@@ -14425,10 +14433,10 @@ function DispatcherApp() {
       return n;
     }, 0);
     const depos = myAssignableDepos(effectiveUser);
-    // Počty len tomu, koho sa týkajú: diely na schválenie dispečer/vedúci servisu a vedúci technik BA (svoje depá),
+    // Počty len tomu, koho sa týkajú: diely na schválenie dispečer/vedúci servisu,
     // výdaje na kontrolu dispečer/vedúci servisu, výdaje na fakturáciu všetci traja, ERP podklady len fakturant servisu.
     const billing = isAdminUser(effectiveUser) || r === "fakturant_servis";
-    const diely = ((isAdminUser(effectiveUser) || ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba"].includes(r)) ? spareParts.filter((x) => x.stav === SPAREPART_STAV.CAKA_NA_SCHVALENIE && (!depos || depos.includes(x.depo))).length : 0)
+    const diely = ((isAdminUser(effectiveUser) || ["dispecer_servisu", "veduci_servisu"].includes(r)) ? spareParts.filter((x) => x.stav === SPAREPART_STAV.CAKA_NA_SCHVALENIE && (!depos || depos.includes(x.depo))).length : 0)
       + partHandovers.filter((x) => (phCanManage(effectiveUser) && x.status === "check") || (phCanBill(effectiveUser) && x.status === "billing")).length;
     const podklady = billing
       ? assignments.filter((a) => checkHoursForErp(a) && !a.erpProcessed).length + erpServiceProtocols(protocolLogs, allDamages).filter((x) => !x.erpProcessed).length : 0;
@@ -15197,7 +15205,7 @@ function DispatcherApp() {
               // Technik smie žiadať len na svoje depo, "vedúci technik" len na
               // svoje depá — vynútené aj tu, nie len vo formulári, nech to
               // nejde obísť priamym API voľaním.
-              const forcedDepo = !canManage ? myEmployee?.depo : null;
+              const forcedDepo = !canManage && !allowedDepos ? myEmployee?.depo : null;
               const depo = forcedDepo || items[0]?.depo || "";
               // Diel bez depa by nikto v zozname nevidel (zoznam je po depách).
               if (!depo) { showNotice(canManage ? "Vyberte depo." : "Nemáte na karte zamestnanca depo — požiadajte vedúceho servisu, nech vám ho doplní."); return false; }
@@ -15221,7 +15229,7 @@ function DispatcherApp() {
                 pushNotification({ attachTo: newIds[0],
                   kind: "spare_parts",
                   // Vedúci technik dostane požiadavky len zo svojich dep (BA + NR).
-                  roles: ["veduci_servisu", "dispecer_servisu", ...((LEAD_TECHNICIAN_DEPOS.veduci_technik_ba || []).includes(depo) ? ["veduci_technik_ba"] : [])],
+                  roles: ["veduci_servisu", "dispecer_servisu"],
                   title: "Nová požiadavka na náhradné diely",
                   message:
                     items.length === 1
@@ -18640,10 +18648,12 @@ const OWN_H1_VIEWS = new Set(["dnes", "dokumenty", "erp_pozicovna", "kos", "zame
 // ── Počty v menu (1.1.0, fix12) — ten istý výpočet ukazuje aj cieľová obrazovka (žiadne „ghost“ číslo). ──
 // Rezervácia čakajúca na schválenie, ktorá ešte neuplynula (Zákazky › „Rezervácie čakajúce na schválenie“).
 const resPendingLive = (r, today) => r.status === "pending" && (r.expectedEnd || r.expectedStart || "9999") >= today;
-// Tiket čaká už len na uzavretie: hotový protokol, nečaká na diely, žiadna dnešná/budúca otvorená úloha (Dnes „Na uzavretie“, RS-01).
+// Tiket čaká už len na uzavretie: hotový protokol, nečaká na diely ani na ďalší zásah, žiadna dnešná/budúca otvorená úloha (Dnes „Na uzavretie“, RS-01).
+// Stavy čakajúce na ďalší zásah (1.1.2/1.1.3) — aj ručne zvolené pri „Uzavrieť“ — tiket presunú do „Bez termínu“ (Rado 4. 12.).
+const TICKET_NOT_CLOSE_STAV = new Set(["caka_diely", "dalsi_zasah", "zavazna_porucha", "diely_dodane"]);
 function ticketCloseReady(assignments, protocolLogs, today, hasServiceProtocol) {
   const pendingTermIds = new Set((assignments || []).filter((a) => !a.kind && a.damageId && (a.date || "") >= today && !hasServiceProtocol(a)).map((a) => a.damageId));
-  return (d) => !d.resolved && (d.type === "poskodenie" || d.type === "externa") && d.stav !== "caka_diely" && !!doneProtocolOf(protocolLogs, d) && !pendingTermIds.has(d.id);
+  return (d) => !d.resolved && (d.type === "poskodenie" || d.type === "externa") && !TICKET_NOT_CLOSE_STAV.has(d.stav) && !!doneProtocolOf(protocolLogs, d) && !pendingTermIds.has(d.id);
 }
 // Servisné tikety: nepridelené (požičovňa / externé, bez tých na uzavretie), príprava na predaj, na uzavretie — podľa práv roly.
 function ticketNavCounts(user, damages, saleTickets, mkCloseReady, machineById) {
@@ -32092,7 +32102,8 @@ function ServiceEventDetailModal({ d, damages, portalRequests, onMerge, technici
   // Ďalší otvorený tiket toho istého stroja — kancelária servisu a admin ich porovnajú a zlúčia (k61 B1).
   const mergeCandidates = d.type === "poskodenie" && !d.resolved && !d.prepCheck && d.machineId && onMerge && (isAdminUser(user) || ["dispecer_servisu", "veduci_servisu"].includes(user?.role))
     ? (damages || []).filter((x) => x.id !== d.id && x.machineId === d.machineId && x.type === "poskodenie" && !x.resolved && !x.prepCheck) : [];
-  const canEditNote = !isSimple && onSaveNote && (can(user, "damage_status") || can(user, "external_status"));
+  // Vedúci technik BA píše poznámku k tiketom svojich dep (BA, NR) ako dispečing servisu (1.1.5, Rado 4. 12.; DB lead_technician_scope_guard).
+  const canEditNote = !isSimple && onSaveNote && (can(user, "damage_status") || can(user, "external_status") || (user?.role === "veduci_technik_ba" && damageInDeposOf(user, d, machineById)));
   const canEditContact = !isSimple && onSaveContact && (can(user, "damage_status") || can(user, "external_status"));
   // Pre stroj z databázy filtrujeme podľa machineId. Externá zákazka (bez machineId)
   // nemá "svoj" stroj na filtrovanie — ponúkni všetky celkom nepriradené protokoly
@@ -41508,7 +41519,8 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
   const allowedDepos = myAssignableDepos(user);
   const depoOptions = [...(allowedDepos || DEPO_OPTIONS.filter((d) => d !== "Externé")), ...(!allowedDepos && spareParts.some((p) => !p.depo) ? [""] : [])];
   // Najprv vlastné depo (ak ho smie spravovať), inak prvé povolené.
-  const [activeDepo, setActiveDepo] = useState(canManage ? (depoOptions.includes(myDepo) ? myDepo : depoOptions[0]) : myDepo);
+  const canPickDepo = canManage || !!allowedDepos; // vedúci technik BA žiada na BA aj NR
+  const [activeDepo, setActiveDepo] = useState(canPickDepo ? (depoOptions.includes(myDepo) ? myDepo : depoOptions[0]) : myDepo);
   const [dodavatelFilter, setDodavatelFilter] = useState(null); // null = všetko zaškrtnuté (predvolené)
   const [periodMode, setPeriodMode] = useState("month"); // month | all | custom
   const [customStart, setCustomStart] = useState(today.slice(0, 8) + "01");
@@ -41524,7 +41536,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
   // Prišli sme sem kliknutím na notifikáciu o konkrétnom diele — prepneme
   // rovno na jeho depo, nech ho vedúci/dispečer nemusí ručne hľadať.
   useEffect(() => {
-    if (targetDepo && canManage && (!allowedDepos || allowedDepos.includes(targetDepo))) {
+    if (targetDepo && canPickDepo && (!allowedDepos || allowedDepos.includes(targetDepo))) {
       setActiveDepo(targetDepo);
       setDodavatelFilter(null);
       onTargetDepoConsumed?.();
@@ -41532,7 +41544,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetDepo]);
 
-  const depo = canManage ? activeDepo : myDepo;
+  const depo = canPickDepo ? activeDepo : myDepo;
   const { start, end } = periodBounds(periodMode, today, customStart, customEnd);
 
   const depoRows = spareParts.filter((p) => (depo == null ? depoOptions.includes(p.depo || "") : (p.depo || "") === depo)); // null = Všetky
@@ -41575,7 +41587,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
 
   // Vyhľadávanie histórie — v zvolenom depe, pri „Všetky“ naprieč depami (Rado 2. 12.; technik len svoje),
   // CELÝM časom, nezávisle od filtra obdobia.
-  const searchScope = canManage
+  const searchScope = canPickDepo
     ? (depo != null ? spareParts.filter((p) => (p.depo || "") === depo) : allowedDepos ? spareParts.filter((p) => allowedDepos.includes(p.depo)) : spareParts)
     : spareParts.filter((p) => p.depo === myDepo);
   const q = searchQuery.trim().toLowerCase();
@@ -41741,7 +41753,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
   return (
     <div>
       <div className="tbar">
-        {canManage ? (
+        {canPickDepo ? (
           <div className="seg" role="group" aria-label="Depo">
             <button type="button" className={activeDepo == null ? "on" : ""} aria-pressed={activeDepo == null} onClick={() => { setActiveDepo(null); setDodavatelFilter(null); }}>Všetky</button>
             {depoOptions.map((d) => (
@@ -41971,7 +41983,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
 
       {showAdd && (
         <AddSparePartModal
-          canManage={canManage}
+          canManage={canPickDepo}
           defaultDepo={depo ?? myDepo}
           depoOptions={depoOptions}
           machines={machines}
@@ -44393,7 +44405,7 @@ function GlobalStyle() {
         .dropdown-panel.bell-panel { padding-top: 0 !important; } /* nad lepivou hlavičkou nepresvitá obsah — prebije mobilné .panel { padding } (k63 portál D6, dizajn D3) */
         .bell-panel .bell-head { position: sticky; top: 0; padding-top: 12px; z-index: 1; background: var(--panel); }
         .bell-panel .bell-title { font-size: 17px !important; }
-        .bell-panel :is(.bell-unread, .bell-unread-g) { background: transparent !important; }
+        /* Neprečítané podfarbené aj na mobile, ako na PC (1.1.5, Rado 4. 12.) — predtým len bodka a riadok „Vybavené“ bol podfarbený napoly. */
 
         /* Tlačidlá pre technikov (Vypísať protokol, VTZ EZ...) — na mobile
            naťahovali hlavičku a zalamovali sa nečitateľne. Namiesto toho sa
