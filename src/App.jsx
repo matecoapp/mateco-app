@@ -42,12 +42,15 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.8";
+const APP_VERSION = "1.1.9";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.9", items: [
+    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kontrola stroja po vrátení platí aj ako kontrola pred vývozom ďalšej zákazky len vtedy, keď stroj odchádza najneskôr nasledujúci pracovný deň. Pri neskoršom vývoze ostane samostatná kontrola pred vývozom." },
+  ] },
   { v: "1.1.8", items: [
     { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes › Na uzavretie: aj revízie a úradné skúšky s hotovým protokolom — „Uzavrieť“ otvorí okno revízie (ZZ / EZ) alebo úradnej skúšky. Protokol k revízii a k úradnej skúške už nechodí do zvončeka." },
     { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Revízia ZZ+EZ uzavretá len z časti (napr. len EZ): hotová časť sa uzavrie, zvyšok ostane otvorený ako nepridelená revízia (technik sa z nej zloží, robí ju iný) a do Na uzavretie sa vráti až s novým protokolom." },
@@ -2710,13 +2713,17 @@ const isJobInspection = (a, jobId, phase) => a?.kind === "kontrolaStroja" && !!j
   && ((a.jobId === jobId && (a.phase || "vyvoz") === phase) || (a.pairJobId === jobId && (a.phase || "vyvoz") !== phase));
 // Jedna kontrola za obe (A3): otvorená kontrola toho istého stroja v opačnej fáze u toho istého checkera — po vrátení (stroj vrátený)
 // a pred vývozom (stroj ešte neodišiel). Uloží sa do kontroly po vrátení s pairJobId; kontrolu pred vývozom potom zmaže server.
-function inspectionPair(a, assignments, handoverProtocols) {
+// Spojí sa len pri vývoze najneskôr nasledujúci pracovný deň po kontrole (1.1.9, Rado 4. 12.: 1b) — inak ostane samostatná kontrola pred vývozom (aj DB step158).
+function inspectionPair(a, assignments, handoverProtocols, jobs, today) {
   if (a?.kind !== "kontrolaStroja" || a.resolved || a.cancelledAt || a.pairJobId) return null;
   const other = (assignments || []).find((o) => o.id !== a.id && o.kind === "kontrolaStroja" && o.machineId === a.machineId && o.jobId !== a.jobId && !o.resolved
     && !o.cancelledAt && !o.pairJobId && (o.phase || "vyvoz") !== (a.phase || "vyvoz") && o.technicianId === a.technicianId);
   if (!other) return null;
   const [ret, dep] = a.phase === "vratenie" ? [a, other] : [other, a];
   const hp = (id) => (handoverProtocols || []).find((h) => h.jobId === id);
+  const depJob = (jobs || []).find((j) => j.id === dep.jobId);
+  const depDate = depJob ? [depJob.startDate, depJob.departureDate].filter(Boolean).sort()[0] : null;
+  if (!depDate || depDate > nextWorkdayISO(today || todayISO())) return null;
   return hp(ret.jobId)?.returnDone && !hp(dep.jobId)?.handoverDone ? { ret, dep } : null;
 }
 // Hotová kontrola pred vývozom platí len pre stroj zákazky, kým stroj po nej (a pred vývozom tejto zákazky) neodišiel na inú zákazku
@@ -17028,7 +17035,7 @@ function DispatcherApp() {
         // na assignments zázname (checklist/checkerPhotos/checkerBy/checkerDate).
         const handoverForJob = job ? handoverProtocols.find((h) => h.jobId === job.id) : null;
         // Jedna kontrola za obe (A3): uloží sa do kontroly po vrátení s pairJobId (tiket so zákazníkom, ktorý stroj vrátil).
-        const pair = inspectionPair(checkerInspectionTarget, assignments, handoverProtocols);
+        const pair = inspectionPair(checkerInspectionTarget, assignments, handoverProtocols, jobs, todayISO());
         const pairOther = pair && jobs.find((j) => j.id === (pair.ret === checkerInspectionTarget ? pair.dep : pair.ret).jobId);
         const pairJob = pair ? jobs.find((j) => j.id === pair.ret.jobId) || null : null;
         const pairSave = (savePatch) => {

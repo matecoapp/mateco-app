@@ -47,14 +47,19 @@ describe("inspectionPair (A3)", () => {
   const ret = { id: "r", kind: "kontrolaStroja", phase: "vratenie", jobId: "x", machineId: "m1", technicianId: "t" };
   const dep = { id: "d", kind: "kontrolaStroja", phase: "vyvoz", jobId: "y", machineId: "m1", technicianId: "t" };
   const hp = [{ jobId: "x", returnDone: true }];
-  it("spojí otvorenú kontrolu po vrátení a pred vývozom toho istého stroja a checkera", () => {
-    expect(inspectionPair(dep, [ret, dep], hp)).toEqual({ ret, dep });
-    expect(inspectionPair(ret, [ret, dep], hp)).toEqual({ ret, dep });
+  const FRI = "2026-12-04"; // piatok → nasledujúci pracovný deň pondelok 7. 12.
+  const jobs = [{ id: "y", startDate: "2026-12-07" }];
+  it("spojí otvorenú kontrolu po vrátení a pred vývozom toho istého stroja a checkera (vývoz najneskôr nasledujúci pracovný deň)", () => {
+    expect(inspectionPair(dep, [ret, dep], hp, jobs, FRI)).toEqual({ ret, dep });
+    expect(inspectionPair(ret, [ret, dep], hp, jobs, FRI)).toEqual({ ret, dep });
+    expect(inspectionPair(ret, [ret, dep], hp, [{ id: "y", startDate: "2026-12-10", departureDate: "2026-12-04" }], FRI)).toEqual({ ret, dep }); // skorší odchod
   });
-  it("nespojí: hotová po vrátení, iný checker, stroj nevrátený, stroj už odišiel", () => {
-    expect(inspectionPair(dep, [{ ...ret, resolved: true }, dep], hp)).toBe(null);
-    expect(inspectionPair(dep, [{ ...ret, technicianId: "u" }, dep], hp)).toBe(null);
-    expect(inspectionPair(dep, [ret, dep], [])).toBe(null);
-    expect(inspectionPair(dep, [ret, dep], [...hp, { jobId: "y", handoverDone: true }])).toBe(null);
+  it("nespojí: hotová po vrátení, iný checker, stroj nevrátený, stroj už odišiel, vývoz neskôr (1.1.9)", () => {
+    expect(inspectionPair(dep, [{ ...ret, resolved: true }, dep], hp, jobs, FRI)).toBe(null);
+    expect(inspectionPair(dep, [{ ...ret, technicianId: "u" }, dep], hp, jobs, FRI)).toBe(null);
+    expect(inspectionPair(dep, [ret, dep], [], jobs, FRI)).toBe(null);
+    expect(inspectionPair(dep, [ret, dep], [...hp, { jobId: "y", handoverDone: true }], jobs, FRI)).toBe(null);
+    expect(inspectionPair(dep, [ret, dep], hp, [{ id: "y", startDate: "2026-12-08" }], FRI)).toBe(null); // utorok — 2. pracovný deň
+    expect(inspectionPair(dep, [ret, dep], hp, [], FRI)).toBe(null); // zákazka neznáma
   });
 });
