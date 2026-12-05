@@ -42,12 +42,21 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.10";
+const APP_VERSION = "1.1.11";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.11", items: [
+    { roles: null, text: "Hľadanie ignoruje bodky, pomlčky, medzery a diakritiku — „DMV“ nájde aj „D.M.V.“, „S103“ aj „S-103“ (všetky zoznamy aj hľadanie v hlavičke)." },
+    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Kontrola stroja: ak je stroj už nahlásený v servise (otvorený tiket), checker to vidí hneď navrchu — popis, kto a kedy, stav." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "admin"], text: "Dovolenka a PN od–do sa zapíšu len na pracovné dni — víkendy a štátne sviatky sa vynechajú." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár: mriežka dní cez zákazku je tenká sivá (nie biela cez text); poznámka vedenia je za textom zákazky v žltej pilulke." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Zákazka: „Stroj ako náhrada za iný model“ (a ktorý model nahrádza) hneď pod výberom stroja; Štatistiky požičovne › Náhrady iným modelom." },
+    { roles: ["veduci_pozicovne"], text: "ERP podklady požičovne vidíte aj vy (len na čítanie — spracováva fakturant)." },
+    { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne"], text: "Nezáväzná rezervácia obchodníka len podľa modelu a počtu kusov — konkrétny stroj pridelí dispečer pri schválení." },
+  ] },
   { v: "1.1.10", items: [
     { roles: ["technik", "veduci_technik_ba", "admin"], text: "Dnes: v deň vývozu uvidíte stroj, ktorého kontrolu ste urobili spolu s kontrolou po vrátení — „Netreba — kontrola platí“ ju potvrdí, „Urobiť novú kontrolu“ ju rozdelí a otvorí novú kontrolu pred vývozom." },
     { roles: ["technik", "veduci_technik_ba", "admin"], text: "Dnes: časť „Zajtra“ ukazuje najbližší pracovný deň (v piatok pondelok) a kontrolu odtiaľ otvoríte tlačidlom „Skontrolovať vopred“." },
@@ -1594,7 +1603,7 @@ const PERM = {
   erp_view: ["fakturant_servis", "dispecer_servisu", "veduci_servisu"],
   // ERP podklady (požičovňa) — rovnaký princíp ako erp_view vyššie, len pre
   // ukončené protokoly o vrátení (zvoz), navyše k tomu, čo vidí Obchodník.
-  erp_pozicovna_view: ["fakturant_pozicovna"],
+  erp_pozicovna_view: ["fakturant_pozicovna", "veduci_pozicovne"], // vedúci požičovne len číta (1.1.11, Rado 5. 12.: 2a)
   // Revízie EZ — záložka a fronta na spracovanie vidia dispečer aj vedúci
   // servisu (len na dohľad, nesmú spracovať), samotné spracovanie (tlačidlo
   // "Spracované") je navyše k tomu viazané na příznak employees.alsoEzTechnik
@@ -5386,6 +5395,15 @@ function findOtherLock(recordLocks, table, recordId, myUserId) {
 }
 
 // k71e: hľadanie viacerých výrazov oddelených čiarkou („1330, 2632“) — položka sedí, ak sedí aspoň na jeden; prázdne časti sa ignorujú.
+// Hľadanie ignoruje bodky, pomlčky, medzery a diakritiku („D.M.V.“ = „DMV“, „S-103“ = „S103“) — 1.1.11, Rado 5. 12.
+const _hitCache = new Map();
+const _compact = (x) => { let c = _hitCache.get(x); if (c === undefined) { c = x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, ""); if (_hitCache.size > 50000) _hitCache.clear(); _hitCache.set(x, c); } return c; };
+function textHit(hay, q) {
+  const h = String(hay ?? "").toLowerCase();
+  if (h.includes(q)) return true;
+  const c = _compact(String(q || "").toLowerCase());
+  return c.length >= 2 && _compact(h).includes(c);
+}
 function searchTerms(s) {
   return String(s || "").toLowerCase().split(",").map((t) => t.trim()).filter(Boolean);
 }
@@ -5632,7 +5650,7 @@ function SearchSelect({ options, value, onChange, placeholder, disabled, free, u
   const selected = free ? null : options.find((o) => o.value === value);
   const terms = searchTerms(query);
   const matched = terms.length
-    ? options.filter((o) => terms.some((t) => o.label.toLowerCase().includes(t)))
+    ? options.filter((o) => terms.some((t) => textHit(o.label, t)))
     : options;
   const typed = free && useText && query.trim() && !options.some((o) => o.value.toLowerCase() === query.trim().toLowerCase()) ? [{ value: query, label: `Použiť: ${query.trim()}`, use: true }] : [];
   const filtered = [...typed, ...matched.slice(0, 60)];
@@ -9136,6 +9154,7 @@ function DispatcherApp() {
   const persistJobPrivateNotes = useCallback(makeRecordPersist("job_private_notes", setJobPrivateNotes), []);
   const privNoteByJob = useMemo(() => new Map(jobPrivateNotes.filter((n) => (n.text || "").trim()).map((n) => [n.id, n])), [jobPrivateNotes]);
   const canPrivNote = ["admin", "veduci_pozicovne"].includes(effectiveUser?.role);
+  const erpPozRO = effectiveUser?.role === "veduci_pozicovne"; // ERP podklady požičovne: vedúci len číta
   const savePrivNote = (jobId, text) => persistJobPrivateNotes((cur) => {
     const t = (text || "").slice(0, 2000);
     return cur.some((n) => n.id === jobId) ? cur.map((n) => (n.id === jobId ? { ...n, text: t } : n)) : [...cur, { id: jobId, jobId, text: t }];
@@ -12319,22 +12338,26 @@ function DispatcherApp() {
     const newAssignments = [];
     let dupAbsence = null;
     const skippedDates = [];
+    // Dovolenka a PN len na pracovné dni — víkendy a štátne sviatky (deň pracovného pokoja) sa vynechajú (1.1.11, Rado 5. 12.: 3b).
+    const workdaysOnly = kind === "dovolenka" || kind === "pn";
+    let restDays = 0;
     for (let i = 0; i < dayCount; i++) {
       const date = addDaysISO(startDate, i);
+      if (workdaysOnly && restDayNote(date)) { restDays++; continue; }
       const dup = assignments.find((a) => a.technicianId === technicianId && a.date === date && sameQuickSlot(a.kind, kind));
       if (dup) { dupAbsence = dupAbsence || dup; skippedDates.push(date); continue; }
       newAssignments.push({ id: uid(), technicianId, date, kind, stroj: label, umiestnenie: "", firma: "", poznamka: label });
     }
     // Všetky dni už zapísané — nič nové, ani druhé upozornenie či náhrada checkera (rozhodnutie C15c).
     if (!newAssignments.length) {
-      showToast(`${QUICK_KIND_LABELS[dupAbsence?.kind] || label} má technik v ${dayCount === 1 ? "tento deň" : "týchto dňoch"} už zapísanú.`, true);
+      showToast(!dupAbsence && restDays ? `${label}: v zvolenom období sú len víkendy a sviatky — nič sa nezapísalo.` : `${QUICK_KIND_LABELS[dupAbsence?.kind] || label} má technik v ${dayCount === 1 ? "tento deň" : "týchto dňoch"} už zapísanú.`, true);
       return false;
     }
     // Súvislé úseky nových dní — náhrada checkera aj texty len na ne, nie na dni, čo neprítomnosť už majú (inak prekrývajúca sa náhrada).
     const runs = [];
     newAssignments.forEach(({ date }) => {
       const last = runs[runs.length - 1];
-      if (last && addDaysISO(last.end, 1) === date) last.end = date;
+      if (last && (addDaysISO(last.end, 1) === date || (workdaysOnly && nextWorkdayISO(last.end) === date))) last.end = date; // cez víkend jeden úsek
       else runs.push({ start: date, end: date });
     });
     const inRuns = (d) => runs.some((r) => d >= r.start && d <= r.end);
@@ -12768,10 +12791,10 @@ function DispatcherApp() {
     if (terms.length) {
       list = list.filter(
         (m) => terms.some((q) =>
-          (m.code || "").toLowerCase().includes(q) ||
-          (m.type || "").toLowerCase().includes(q) ||
-          (m.depo || "").toLowerCase().includes(q) ||
-          (m.currentJob?.customer || "").toLowerCase().includes(q))
+          textHit((m.code || ""), q) ||
+          textHit((m.type || ""), q) ||
+          textHit((m.depo || ""), q) ||
+          textHit((m.currentJob?.customer || ""), q))
       );
     }
     return list;
@@ -14963,9 +14986,9 @@ function DispatcherApp() {
             handoverProtocols={handoverProtocols}
             jobs={jobs}
             machineById={enrichedMachineById}
-            onMark={markHandoverProtocolErpProcessed}
-            onRevert={revertHandoverProtocolErpProcessed}
-            onMonthly={setHandoverErpMonthly}
+            onMark={erpPozRO ? null : markHandoverProtocolErpProcessed}
+            onRevert={erpPozRO ? null : revertHandoverProtocolErpProcessed}
+            onMonthly={erpPozRO ? null : setHandoverErpMonthly}
             onOpenProtocol={(job) => setShowHandoverProtocol(job)}
             customers={customers}
             onSetContract={["fakturant_pozicovna", "dispecer_pozicovne", "veduci_pozicovne"].includes(effectiveUser?.role) || isAdminUser(effectiveUser) ? setJobContractNumber : null}
@@ -18561,7 +18584,7 @@ function GlobalSearch({ searchIndex, onNavigate }) {
 
   const terms = searchTerms(query).filter((t) => t.length >= 2);
   // Do 8 výsledkov na každý výraz, nech druhý výraz nezatlačí prvý.
-  const results = [...new Set(terms.flatMap((t) => (searchIndex || []).filter((r) => r.searchText.includes(t)).slice(0, 8)))];
+  const results = [...new Set(terms.flatMap((t) => (searchIndex || []).filter((r) => textHit(r.searchText, t)).slice(0, 8)))];
 
   return (
     <div
@@ -20718,12 +20741,12 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
     if (terms.length) {
       const m = machineById[j.machineId];
       const hit = terms.some((q) =>
-        (m?.code || "").toLowerCase().includes(q) ||
-        (m?.type || "").toLowerCase().includes(q) ||
-        (j.fromDepo || "").toLowerCase().includes(q) ||
-        (j.returnDepo || "").toLowerCase().includes(q) ||
-        (j.customer || "").toLowerCase().includes(q) ||
-        (j.machineDisplayName || "").toLowerCase().includes(q));
+        textHit((m?.code || ""), q) ||
+        textHit((m?.type || ""), q) ||
+        textHit((j.fromDepo || ""), q) ||
+        textHit((j.returnDepo || ""), q) ||
+        textHit((j.customer || ""), q) ||
+        textHit((j.machineDisplayName || ""), q));
       if (!hit) return false;
     }
     return true;
@@ -20740,11 +20763,11 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
     const terms = searchTerms(search);
     if (terms.length) {
       const hit = terms.some((q) =>
-        (m?.code || "").toLowerCase().includes(q) ||
-        (m?.type || "").toLowerCase().includes(q) ||
-        (m?.depo || "").toLowerCase().includes(q) ||
-        (r.model || "").toLowerCase().includes(q) || // kus rezervácie na model ešte nemá stroj (k71d)
-        (r.customer || "").toLowerCase().includes(q));
+        textHit((m?.code || ""), q) ||
+        textHit((m?.type || ""), q) ||
+        textHit((m?.depo || ""), q) ||
+        textHit((r.model || ""), q) || // kus rezervácie na model ešte nemá stroj (k71d)
+        textHit((r.customer || ""), q));
       if (!hit) return false;
     }
     return true;
@@ -20791,13 +20814,13 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
     filtered = filtered.filter((j) => {
       const m = machineById[j.machineId];
       return terms.some((q) =>
-        (m?.code || "").toLowerCase().includes(q) ||
-        (m?.type || "").toLowerCase().includes(q) ||
-        (j.fromDepo || "").toLowerCase().includes(q) ||
-        (j.returnDepo || "").toLowerCase().includes(q) ||
-        (j.customer || "").toLowerCase().includes(q) ||
-        (j.toLocation || "").toLowerCase().includes(q) ||
-        (j.machineDisplayName || "").toLowerCase().includes(q)
+        textHit((m?.code || ""), q) ||
+        textHit((m?.type || ""), q) ||
+        textHit((j.fromDepo || ""), q) ||
+        textHit((j.returnDepo || ""), q) ||
+        textHit((j.customer || ""), q) ||
+        textHit((j.toLocation || ""), q) ||
+        textHit((j.machineDisplayName || ""), q)
       );
     });
   }
@@ -21533,11 +21556,11 @@ function TransportsOverview({ dnes, damages, jobs, drivers, jobDispatcher, machi
     if (terms.length) {
       const m = machineById[t.machineId];
       const hit = terms.some((q) =>
-        (m?.code || "").toLowerCase().includes(q) ||
-        (m?.type || "").toLowerCase().includes(q) ||
-        t.from.toLowerCase().includes(q) ||
-        t.to.toLowerCase().includes(q) ||
-        (t.customer || "").toLowerCase().includes(q));
+        textHit((m?.code || ""), q) ||
+        textHit((m?.type || ""), q) ||
+        textHit(t.from, q) ||
+        textHit(t.to, q) ||
+        textHit((t.customer || ""), q));
       if (!hit) return false;
     }
     return true;
@@ -21590,11 +21613,11 @@ function TransportsOverview({ dnes, damages, jobs, drivers, jobDispatcher, machi
     filtered = filtered.filter((t) => {
       const m = machineById[t.machineId];
       return terms.some((q) =>
-        (m?.code || "").toLowerCase().includes(q) ||
-        (m?.type || "").toLowerCase().includes(q) ||
-        t.from.toLowerCase().includes(q) ||
-        t.to.toLowerCase().includes(q) ||
-        (t.customer || "").toLowerCase().includes(q)
+        textHit((m?.code || ""), q) ||
+        textHit((m?.type || ""), q) ||
+        textHit(t.from, q) ||
+        textHit(t.to, q) ||
+        textHit((t.customer || ""), q)
       );
     });
   }
@@ -22031,7 +22054,7 @@ function AdministrativaView({ employees, profiles, user, onAdd, onEdit, onArchiv
   const mine = employees.filter((e) => manageableRoles.includes(e.role) && (showArchived || !e.archived));
   const depoOptions = [...new Set(mine.map((e) => e.depo).filter(Boolean))].sort(depoSort);
   const visible = mine.filter(
-    (e) => (!terms.length || terms.some((q) => e.name.toLowerCase().includes(q))) && (!roleFilter || e.role === roleFilter) && (!depoFilter || e.depo === depoFilter)
+    (e) => (!terms.length || terms.some((q) => textHit(e.name, q))) && (!roleFilter || e.role === roleFilter) && (!depoFilter || e.depo === depoFilter)
   ).sort(byKeys("name"));
   const profileById = Object.fromEntries(profiles.map((p) => [p.id, p]));
 
@@ -22456,7 +22479,7 @@ function CustomersView({ customers, jobs, blacklist, user, onAdd, onImport, onOp
   const missingOf = (c) => [!String(c.ico || "").trim() && "IČO", !String(c.fakturacnaAdresa || "").trim() && "adresa"].filter(Boolean);
   const missingCount = customers.filter((c) => missingOf(c).length).length;
   const [onlyMissing, setOnlyMissing] = useState(false);
-  const visible = (terms.length ? customers.filter((c) => terms.some((t) => (c.firma || "").toLowerCase().includes(t))) : customers)
+  const visible = (terms.length ? customers.filter((c) => terms.some((t) => textHit((c.firma || ""), t))) : customers)
     .filter((c) => !onlyMissing || missingOf(c).length)
     .sort(byKeys("firma"));
   // Po 200 ako Zákazky (rozhodnutie 24. 10.) — pri tisícoch zákazníkov sa nevykresľujú všetci naraz.
@@ -23527,7 +23550,7 @@ function PhoneDirectoryModal({ employees, onClose }) {
   const q = search.trim().toLowerCase();
   const list = (employees || [])
     .filter((e) => !e.archived && e.phone)
-    .filter((e) => !q || e.name.toLowerCase().includes(q) || roleLabel(e.role).toLowerCase().includes(q) || (e.depo || "").toLowerCase().includes(q))
+    .filter((e) => !q || textHit(e.name, q) || textHit(roleLabel(e.role), q) || textHit((e.depo || ""), q))
     .sort(byKeys("name"));
   return (
     <Modal title="Telefónny zoznam" onClose={onClose}>
@@ -26399,6 +26422,9 @@ function CheckerInspectionModal({ assignment, checkerName, job, machine, handove
           {showForm && <PhotoDutyInfo checker />}
           {phase === "vratenie" && showForm && (job?.machineFixes || []).some((f) => f.phase === "vyvoz" && f.toCode === machine?.code) && <div className="fnote fnote-y" style={{ marginBottom: 10 }}>Stroj odišiel bez kontroly pred vývozom — šofér vyviezol iný stroj, než bol na zákazke. Skontrolujte ho dôkladne.</div>}
           {fromReturnProtocol && showForm && <div className="fnote fnote-i" style={{ marginBottom: 10 }}>Zábery sú prevzaté z protokolu o vrátení — netreba fotiť znova. Ťuknutím záber vymeníte.</div>}
+          {/* Stroj už má otvorený servisný tiket (napr. porucha nahlásená pri zvoze) — checker ju nezakladá druhýkrát (1.1.11, Rado 5. 12.). */}
+          {showForm && machine?.hasOpenDamage && machine.openDamage && (() => { const d = machine.openDamage; const by = d.reportedBy || d.createdBy || d.reportedByName;
+            return <div className="fnote fnote-y" role="note" style={{ marginBottom: 10 }}><b>Stroj je už nahlásený v servise</b> — {d.popis || "porucha"}{d.dateReported ? ` · nahlásené ${fmtDate(d.dateReported)}` : ""}{by ? ` (${by})` : ""} · {damageLabel(d)}. Novú poruchu zakladajte len pri inom probléme.</div>; })()}
           {pairText && showForm && <div className="fnote fnote-i" style={{ marginBottom: 10 }}>Jedna kontrola za obe — {pairText}. Odfoťte {MACHINE_SHOTS.length} záberov.</div>}
           <ShotPhotos items={shotItems} onChange={setShotItems} upload={uploadShot} readOnly={!showForm} prev={prevShots} missing={showForm && photosNeeded > 0}
             reason={returnWhy ? `Fotky z návratu robí checker — ${returnWhy}${(() => { const w = [handoverProtocol?.returnPaperPhoto ? handoverProtocol.returnPaperBy : handoverProtocol?.returnDriverName, dm(handoverProtocol?.returnPaperPhoto ? handoverProtocol.returnPaperAt : handoverProtocol?.returnDate)].filter(Boolean).join(", "); return w ? `, ${w}` : ""; })()} — odfoťte ${MACHINE_SHOTS.length} záberov.` : null}
@@ -27375,9 +27401,12 @@ function AddReservationModal({ machines, jobs, reservations, damages, salespeopl
   const [requestedAsJob, setRequestedAsJob] = useState(src?.requestedAsJob || false);
   const canConvert = can(currentUser, "reservation_convert"); // dispečer/vedúci — rezervácia je hneď schválená
   // Na model (1.0.875): modely + počet kusov a depo; konkrétne stroje pridelí dispečer depa pri schválení.
-  const [byModel, setByModel] = useState(!!src?.items);
-  const [items, setItems] = useState(src?.items || [{ model: "", qty: 1 }]);
-  const [depo, setDepo] = useState(src?.depo || "");
+  // Obchodník novú rezerváciu zadáva len podľa modelu — stroj pridelí dispečer (1.1.11, Rado 5. 12.); z riadku stroja v kalendári model a depo toho stroja.
+  const salesModelOnly = !canConvert && !existing;
+  const prefMachine = salesModelOnly && prefillMachineId ? (machines || []).find((m) => m.id === prefillMachineId) : null;
+  const [byModel, setByModel] = useState(!!src?.items || salesModelOnly);
+  const [items, setItems] = useState(src?.items || [{ model: prefMachine?.type || "", qty: 1 }]);
+  const [depo, setDepo] = useState(src?.depo || prefMachine?.depo || "");
   const models = useMemo(() => rentalModels(machines), [machines]);
   const freeOf = (model) => {
     const pool = machines.filter((m) => !m.archived && m.type === model && m.depo === depo);
@@ -27434,7 +27463,7 @@ function AddReservationModal({ machines, jobs, reservations, damages, salespeopl
       <div className="job-form-cols">
         <fieldset>
           <legend>REZERVÁCIA</legend>
-        {!existing && !prefillMachineId && (
+        {!existing && !prefillMachineId && !salesModelOnly && (
           <div className="seg" role="radiogroup" aria-label="Rezervácia na" style={{ display: "flex", width: "100%", marginBottom: 14 }}>
             {[[false, "Konkrétny stroj"], [true, "Model a počet kusov"]].map(([v, l]) => (
               <button key={l} type="button" role="radio" aria-checked={byModel === v} className={byModel === v ? "on" : ""} onClick={() => setByModel(v)}>{l}</button>
@@ -27782,6 +27811,9 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
   const [saveTried, onSaveTry] = useSaveTry();
   const otherLock = existing ? findOtherLock(recordLocks, "jobs", existing.id, currentUser?.id) : null;
   const [machineId, setMachineId] = useState(init?.machineId || prefillReservation?.machineId || prefillMachineId || "");
+  // Náhrada za iný model (1.1.11, Rado 5. 12.) — štatistika náhrad v Štatistikách požičovne.
+  const [substitute, setSubstitute] = useState(!!init?.substituteFor);
+  const [substituteFor, setSubstituteFor] = useState(init?.substituteFor || "");
   const [driverId, setDriverId] = useState(init?.driverId || "");
   const [returnDriverId, setReturnDriverId] = useState(init?.returnDriverId || "");
   const [carrierNote, setCarrierNote] = useState(init?.carrierNote || "");
@@ -27951,12 +27983,13 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
     existing?.status === "completed" && !existing.notRealized && !endDate && "koniec",
     !selfPickup && !(isExt && supplierPickup) && driverId === ONEOFF_DRIVER_ID && !carrierNote.trim() && "kto vezie (vývoz)",
     extraIds.some((x) => !x) && "ďalší stroj (vyberte alebo odoberte)",
+    substitute && !substituteFor && "nahrádzaný model",
     !selfReturn && !(isExt && supplierReturn) && returnDriverId === ONEOFF_DRIVER_ID && !returnCarrierNote.trim() && "kto vezie (zvoz)",
     ...newCustMiss,
   ].filter(Boolean);
   // Ukončená (realizovaná) zákazka musí mať koniec — bez neho zmizne zvoz z Prepráv a stroj ostane obsadený navždy.
   const endRequired = existing?.status === "completed" && !existing.notRealized;
-  const canSave = !missingFields.some((m) => m.startsWith("kto vezie") || m.startsWith("ďalší stroj")) && !extraConflicts.some(Boolean) && machineId && (!isExt || machineDisplayName.trim()) && fromDepo.trim() && (selfPickup || toLocation.trim()) && customer.trim() && obchodnik && startDate && (!endRequired || endDate) && !conflict && !pendingPrep && !dateOrderInvalid && !newCustMiss.length;
+  const canSave = !missingFields.some((m) => m.startsWith("kto vezie") || m.startsWith("ďalší stroj") || m === "nahrádzaný model") && !extraConflicts.some(Boolean) && machineId && (!isExt || machineDisplayName.trim()) && fromDepo.trim() && (selfPickup || toLocation.trim()) && customer.trim() && obchodnik && startDate && (!endRequired || endDate) && !conflict && !pendingPrep && !dateOrderInvalid && !newCustMiss.length;
   const lastPickedRef = useRef(init?.customerId || null);
   const pickCustomer = (c) => {
     // Iná firma: kontakt, ktorý pochádzal z predošlej firmy (kartotéka), sa nahradí — inak by e-mail s portálom a „Zavolať“ išli inej firme (k78 požičovňa S1).
@@ -27997,6 +28030,21 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
             {conflict && conflict.type !== "converted" && (
               <div role="alert" style={{ background: "var(--danger-bg)", color: "var(--danger)", padding: "8px 12px", borderRadius: 6, fontSize: 13, fontWeight: 600, marginTop: 6 }}>
                 ⚠ Stroj na tento termín nie je voľný — {conflict.type === "job" ? "má už inú zákazku" : "má schválenú nezáväznú rezerváciu"} ({conflict.label}). Zmeňte stroj alebo termín.
+              </div>
+            )}
+            {!isExt && (
+              <div className="job-subst" style={{ marginTop: 8 }}>
+                <label className="fck" style={{ margin: 0 }}>
+                  <input type="checkbox" checked={substitute} onChange={(e) => setSubstitute(e.target.checked)} />
+                  <span>Stroj ako náhrada za iný model</span>
+                </label>
+                {substitute && (
+                  <div style={{ marginTop: 6 }} data-miss={!substituteFor || undefined}>
+                    <SearchSelect aria-label="Nahrádza model" options={[...new Set((machines || []).filter((m) => !m.archived && m.type && m.objekt !== "Externý stroj" && m.type !== machine?.type).map((m) => m.type))].sort((a, b) => a.localeCompare(b, "sk")).map((t) => ({ value: t, label: t }))}
+                      value={substituteFor} onChange={setSubstituteFor} placeholder="Nahrádza model…" />
+                    <div className="fhint" style={{ marginTop: 4 }}>Zákazník chcel tento model — dávate mu iný. Ráta sa do štatistiky náhrad.</div>
+                  </div>
+                )}
               </div>
             )}
           </Field>
@@ -28306,6 +28354,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
               _baseRev: existing ? existing._rev || 0 : undefined, // ponytail: kontrola len na klientovi — dve uloženia v tej istej sekunde sa stále prepíšu; podmienený UPDATE v DB, ak to bude treba
               machineId,
               machineDisplayName: machine?.objekt === "Externý stroj" ? machineDisplayName.trim() : "",
+              substituteFor: substitute && !isExt ? substituteFor : "",
               driverId: selfPickup || supOut ? null : driverId || null,
               selfPickup,
               selfReturn,
@@ -28462,7 +28511,7 @@ function ContactPicker({ contacts, onSelect, onAddNew, onAddingChange, label = "
 function CustomerAutocomplete({ value, onChange, customers, onSelectCustomer, placeholder }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const filtered = value && value.trim() ? customers.filter((c) => c.firma.toLowerCase().includes(value.toLowerCase())).slice(0, 8) : [];
+  const filtered = value && value.trim() ? customers.filter((c) => textHit(c.firma, value.trim().toLowerCase())).slice(0, 8) : [];
   const shown = open && filtered.length > 0;
   // Klávesnica: šípky vyberú návrh, Enter ho prevezme (neodošle formulár), Esc zavrie len zoznam.
   const onKeyDown = (e) => {
@@ -30425,9 +30474,9 @@ const CalendarGrid = React.memo(function CalendarGrid({
                         position: "absolute",
                         inset: 0,
                         background: nr ? undefined : bg,
-                        // Mriežka dní aj cez pás zákazky (dispečing, Rado 3. 12.) — tenká svetlá čiara na konci každého dňa.
-                        // Krok = stĺpec dňa + medzera mriežky (gap: 2) — čiara presne na medzere medzi dňami, bez posunu pri dlhej zákazke.
-                        ...(nr ? {} : { backgroundImage: "linear-gradient(to right, transparent calc(100% - 2px), rgba(255,255,255,.6) calc(100% - 2px))", backgroundSize: `calc((100% + 2px) / ${endCol - startCol + 1}) 100%` }),
+                        // Mriežka dní aj cez pás zákazky (dispečing, Rado 3. 12.) — tenká sivá čiara ako v Exceli (1.1.11, Rado 5. 12.: biela rušila text).
+                        // Krok = stĺpec dňa + medzera mriežky (gap: 2); čiara na poslednom pixeli dňa — presne nad čiarou bunky (borderRight), nie v medzere.
+                        ...(nr ? {} : { backgroundImage: "linear-gradient(to right, transparent calc(100% - 3px), rgba(128,128,128,.45) calc(100% - 3px), rgba(128,128,128,.45) calc(100% - 2px), transparent calc(100% - 2px))", backgroundSize: `calc((100% + 2px) / ${endCol - startCol + 1}) 100%` }),
                         opacity: isDone && !nr ? 0.45 : 1,
                         outline: jobBreak ? "3px solid var(--danger)" : isDone ? "none" : st === "overdue" ? "2px solid var(--s-wait)" /* jantárová ako stav „po termíne“ inde */ : noEnd ? "2px dashed var(--warn)" : "none",
                         outlineOffset: jobBreak ? "-3px" : !isDone && (st === "overdue" || noEnd) ? "-1px" : 0,
@@ -30462,10 +30511,11 @@ const CalendarGrid = React.memo(function CalendarGrid({
                       <div className={nr ? "gantt-nr-label" : undefined} style={{ maxWidth: visLabelW(startCol, endCol, Math.min(barWidths[j.id] || 100, 260)), overflow: "hidden", padding: compactMode ? "1px 6px" : "3px 6px", lineHeight: 1.3 }}>
                         {(() => {
                           const text = <>
-                            {privNote ? <span className="gantt-priv" title="Poznámka vedenia požičovne" aria-label="Poznámka vedenia požičovne"><NavIcon id="zamok" size={11} /></span> : ""}
                             {compactMode && hasNote ? <><NavIcon id="podpis" size={11} /> </> : ""}
                             {supDir ? <span className="gantt-sup">dodávateľ</span> : j.selfPickup || j.selfReturn ? <><NavIcon id="budova" size={11} /> </> : ""}
                             {jobBreak ? "⚠ " : ""}{nr ? `Nerealizovaná · ${label}` : isDone ? `✓ ${label}` : noEnd ? `⚠ ${label}` : label}
+                            {/* Poznámka vedenia (napr. EXT €/mesiac) za textom v žltej pilulke — začiatok textu, celé v bubline (1.1.11, Rado 5. 12.). */}
+                            {privNote ? <span className="gantt-priv-pill" title={`Poznámka vedenia: ${privNote}`} aria-label={`Poznámka vedenia: ${privNote}`}><NavIcon id="zamok" size={10} /> {privNote.split("\n")[0].slice(0, 28)}{privNote.length > 28 || privNote.includes("\n") ? "…" : ""}</span> : ""}
                           </>;
                           return extName ? (
                             <div style={{ display: "flex", whiteSpace: "nowrap" }}>
@@ -30887,7 +30937,7 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
     // k70d: viac výrazov oddelených čiarkou = stroj sedí aspoň na jeden („1330, 2632“)
     const terms = searchTerms(search);
     if (terms.length) {
-      const has = (v) => terms.some((q) => (v || "").toLowerCase().includes(q));
+      const has = (v) => terms.some((q) => textHit((v || ""), q));
       // Zákazník sa hľadá naprieč VŠETKÝMI zákazkami a rezerváciami stroja (nie
       // len tou aktuálne prebiehajúcou), nech sa dá stroj nájsť aj podľa
       // budúcej/minulej zákazky pre danú firmu — presne na to je tento kalendár.
@@ -31844,7 +31894,7 @@ function QuickDamagePickerModal({ machines, onClose, onPick, onUnknownSerial, on
   const [showList, setShowList] = useState(false);
   const options = [...machines].filter((m) => !m.archived).sort(byKeys("code"));
   const q = text.trim().toLowerCase();
-  const filtered = q ? options.filter((m) => (m.code || "").toLowerCase().includes(q) || (m.type || "").toLowerCase().includes(q)) : options;
+  const filtered = q ? options.filter((m) => textHit((m.code || ""), q) || textHit((m.type || ""), q)) : options;
   const selected = options.find((m) => m.id === selectedId);
   const [act, onListKey] = useListKeys(filtered.slice(0, 50), q, showList, setShowList, (m) => { setSelectedId(m.id); setText(m.code || ""); setShowList(false); });
 
@@ -31975,7 +32025,7 @@ function AttachMachineModal({ damage, machines, onClose, onAttach }) {
   const [showList, setShowList] = useState(false);
   const options = [...machines].filter((m) => !m.archived).sort(byKeys("code"));
   const q = text.trim().toLowerCase();
-  const filtered = q ? options.filter((m) => (m.code || "").toLowerCase().includes(q) || (m.type || "").toLowerCase().includes(q)) : options;
+  const filtered = q ? options.filter((m) => textHit((m.code || ""), q) || textHit((m.type || ""), q)) : options;
   const selected = options.find((m) => m.id === selectedId);
   const [act, onListKey] = useListKeys(filtered.slice(0, 50), q, showList, setShowList, (m) => { setSelectedId(m.id); setText(m.code || ""); setShowList(false); });
 
@@ -32940,11 +32990,11 @@ function DamagesView({ jobs, damages, protocolLogs, technicians, assignments, ma
     statusFiltered = statusFiltered.filter((d) => {
       const m = machineById[d.machineId];
       return terms.some((q) =>
-        (d.code || "").toLowerCase().includes(q) ||
-        (d.model || "").toLowerCase().includes(q) ||
-        (m?.depo || "").toLowerCase().includes(q) ||
-        (m?.currentJob?.customer || m?.currentJob?.toLocation || "").toLowerCase().includes(q) ||
-        (d.popis || "").toLowerCase().includes(q)
+        textHit((d.code || ""), q) ||
+        textHit((d.model || ""), q) ||
+        textHit((m?.depo || ""), q) ||
+        textHit((m?.currentJob?.customer || m?.currentJob?.toLocation || ""), q) ||
+        textHit((d.popis || ""), q)
       );
     });
   }
@@ -32963,7 +33013,7 @@ function DamagesView({ jobs, damages, protocolLogs, technicians, assignments, ma
     const m = machineById[p.machineId];
     if (depoFilter && machineDispatchDepo(m).toLowerCase() !== depoFilter.toLowerCase()) return false;
     return !looseTerms.length || looseTerms.some((q) =>
-      [m?.code, m?.type, machineDispatchDepo(m), p.machineSerial, p.machineModel, p.technicianName, p.workDescription, fmtDate(p.createdAt)].some((v) => (v || "").toLowerCase().includes(q))
+      [m?.code, m?.type, machineDispatchDepo(m), p.machineSerial, p.machineModel, p.technicianName, p.workDescription, fmtDate(p.createdAt)].some((v) => textHit((v || ""), q))
     );
   }).sort(byKeys("-createdAt"));
 
@@ -33171,9 +33221,9 @@ function ExternalServiceView({ damages, protocolLogs, technicians, user, onAdd, 
   const unassignedTerms = searchTerms(unassignedSearch);
   if (unassignedTerms.length) {
     unassignedFiltered = unassignedFiltered.filter((p) => unassignedTerms.some((q) =>
-      (p.clientName || "").toLowerCase().includes(q) ||
-      (p.machineModel || "").toLowerCase().includes(q) ||
-      (p.machineSerial || "").toLowerCase().includes(q))
+      textHit((p.clientName || ""), q) ||
+      textHit((p.machineModel || ""), q) ||
+      textHit((p.machineSerial || ""), q))
     );
   }
   unassignedFiltered = [...unassignedFiltered].sort(byKeys("-createdAt"));
@@ -33212,13 +33262,13 @@ function ExternalServiceView({ damages, protocolLogs, technicians, user, onAdd, 
   if (terms.length) {
     statusFiltered = statusFiltered.filter((d) => {
       return terms.some((q) =>
-        (d.code || "").toLowerCase().includes(q) ||
-        (d.model || "").toLowerCase().includes(q) ||
-        (d.serialNumber || "").toLowerCase().includes(q) ||
-        (d.assignedDepo || "").toLowerCase().includes(q) ||
-        (d.location || "").toLowerCase().includes(q) ||
-        (d.customer || "").toLowerCase().includes(q) ||
-        (d.popis || "").toLowerCase().includes(q)
+        textHit((d.code || ""), q) ||
+        textHit((d.model || ""), q) ||
+        textHit((d.serialNumber || ""), q) ||
+        textHit((d.assignedDepo || ""), q) ||
+        textHit((d.location || ""), q) ||
+        textHit((d.customer || ""), q) ||
+        textHit((d.popis || ""), q)
       );
     });
   }
@@ -33508,7 +33558,7 @@ function SalePrepView({ tickets, machineById, jobs, reservations, handoverProtoc
   const chips = [["ziadost", "Žiadosti o stroj"], ["otvorene", "V príprave"], ["hotove", "Hotové"], ["zrusene", "Zrušené a zamietnuté"]];
   const terms = searchTerms(search);
   const list = tickets.filter((d) => filters.has(bucket(d)))
-    .filter((d) => !terms.length || terms.some((q) => [saleMachineLabel(d, machineById), d.customer, d.popis, d.location, d.assignedDepo, d.salesRepName].some((v) => (v || "").toLowerCase().includes(q))))
+    .filter((d) => !terms.length || terms.some((q) => [saleMachineLabel(d, machineById), d.customer, d.popis, d.location, d.assignedDepo, d.salesRepName].some((v) => textHit((v || ""), q))))
     .sort(byKeys((d) => (d.resolved || d.saleStatus === "zrusena" || d.saleStatus === "zamietnuta" ? 1 : 0), "handoverDate", "-createdAt"));
   const count = (id) => tickets.filter((d) => bucket(d) === id).length;
   return (
@@ -33669,7 +33719,7 @@ function NewSalePrepModal({ machines, onClose, onSave }) {
   const [machineId, setMachineId] = useState(null);
   const [q, setQ] = useState("");
   const terms = searchTerms(q);
-  const pool = (machines || []).filter((m) => !m.archived && m.objekt !== "Externý stroj" && (!terms.length || terms.some((t) => [m.code, m.type, m.manufacturer, m.depo].some((v) => (v || "").toLowerCase().includes(t)))))
+  const pool = (machines || []).filter((m) => !m.archived && m.objekt !== "Externý stroj" && (!terms.length || terms.some((t) => [m.code, m.type, m.manufacturer, m.depo].some((v) => textHit((v || ""), t)))))
     .sort(byKeys("code")).slice(0, 50);
   const machine = machineId ? (machines || []).find((m) => m.id === machineId) : null;
   const missing = [
@@ -34023,7 +34073,7 @@ function EzMeasurementModal({ machine, machines, onClose, onSave }) {
   const [showList, setShowList] = useState(false);
   const options = (machines || []).filter((m) => !m.archived).sort(byKeys("code"));
   const q = text.trim().toLowerCase();
-  const filtered = q ? options.filter((m) => (m.code || "").toLowerCase().includes(q) || (m.type || "").toLowerCase().includes(q)) : options;
+  const filtered = q ? options.filter((m) => textHit((m.code || ""), q) || textHit((m.type || ""), q)) : options;
   // Cudzí stroj zákazníka, ktorý nie je v zozname (Rado 3. 12., 1.1.1) — typ, sériové číslo a zákazník ručne.
   const [foreign, setForeign] = useState(false);
   const [fModel, setFModel] = useState("");
@@ -34345,7 +34395,7 @@ function EzMeasurementsView({ measurements, myEmployee, user, technicians, onPro
     return (measurements || [])
       .filter((m) => (showHistory ? m.processed : !m.processed))
       .filter((m) => assignFilter === "all" || (assignFilter === "unassigned" ? !m.assignedTechnicianId : m.assignedTechnicianId === myEmployee?.id))
-      .filter((m) => !terms.length || terms.some((q) => (m.machineCode || "").toLowerCase().includes(q) || (m.createdBy || "").toLowerCase().includes(q) || (m.assignedTechnicianName || "").toLowerCase().includes(q)))
+      .filter((m) => !terms.length || terms.some((q) => textHit((m.machineCode || ""), q) || textHit((m.createdBy || ""), q) || textHit((m.assignedTechnicianName || ""), q)))
       .sort(showHistory ? byKeys("-date", "-createdAt") : byKeys("date", "createdAt")); // nespracované od najstaršieho (k64 D6)
   }, [measurements, showHistory, search, assignFilter, myEmployee?.id]);
   const confirming = (measurements || []).find((m) => m.id === confirmId);
@@ -34509,10 +34559,10 @@ function RevisionsView({ damages, technicians, machineById, user, onAssign, onCo
     filtered = filtered.filter((d) => {
       const m = machineById[d.machineId];
       return terms.some((q) =>
-        (d.code || "").toLowerCase().includes(q) ||
-        (d.model || "").toLowerCase().includes(q) ||
-        (m?.depo || "").toLowerCase().includes(q) ||
-        (m?.currentJob?.customer || m?.currentJob?.toLocation || "").toLowerCase().includes(q)
+        textHit((d.code || ""), q) ||
+        textHit((d.model || ""), q) ||
+        textHit((m?.depo || ""), q) ||
+        textHit((m?.currentJob?.customer || m?.currentJob?.toLocation || ""), q)
       );
     });
   }
@@ -35428,7 +35478,7 @@ function ErpMonthlyView({ handoverProtocols, jobById, machineById, onMonthly, on
     return running
       .map((x) => ({ ...x, p: erpMonthlyPeriod(x.h, x.out, month) }))
       .filter(({ p }) => p.entry || p.days > 0)
-      .filter(({ job, machine }) => !terms.length || terms.some((q) => [machine?.type, machine?.code, job?.customer, job?.cisloZmluvy].some((v) => (v || "").toLowerCase().includes(q))))
+      .filter(({ job, machine }) => !terms.length || terms.some((q) => [machine?.type, machine?.code, job?.customer, job?.cisloZmluvy].some((v) => textHit((v || ""), q))))
       .sort(byKeys((x) => x.job?.customer, (x) => x.machine?.code, (x) => x.out)); // predvolene zákazník A–Z (fakturantka, Rado 25. 11.)
   }, [running, month, search]);
   const open = rows.filter((r) => !r.p.entry);
@@ -35457,7 +35507,7 @@ function ErpMonthlyView({ handoverProtocols, jobById, machineById, onMonthly, on
         <SearchInput placeholder="Hľadať model, sériové číslo, zákazníka, číslo zmluvy…" value={search} onChange={setSearch} style={{ minWidth: 340 }} />
         <SortSelect ls={ls} cols={[["stroj", "Stroj"], ["zakaznik", "Zákazník"], ["zmluva", "Č. zmluvy"], ["obdobie", "Obdobie"], ["dni", "Počet dní"]]} when="1280" />
       </div>
-      {open.length > 0 && (
+      {onMonthly && open.length > 0 && (
         <div className="tbar" style={{ alignItems: "center" }}>
           <label style={{ display: "inline-flex", alignItems: "center", gap: 8, minHeight: 44, cursor: "pointer", fontSize: 14 }}>
             <input type="checkbox" style={{ width: 24, height: 24 }} /* ako políčka v riadkoch (k78 dizajn D7) */ checked={allSel} ref={(el) => { if (el) el.indeterminate = picked.length > 0 && !allSel; }} onChange={() => setSel(allSel ? new Set() : new Set(open.map((r) => r.h.id)))} />
@@ -35497,7 +35547,7 @@ function ErpMonthlyView({ handoverProtocols, jobById, machineById, onMonthly, on
                 <tr key={h.id}>
                   <td className="td-plain">
                     <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                      {!e && <input type="checkbox" checked={sel.has(h.id)} onChange={() => toggleSel(h.id)} aria-label={`Označiť na fakturáciu: ${job?.customer || "—"}, stroj ${machine?.code || "—"}`} style={{ marginTop: 3, flexShrink: 0 }} />}
+                      {!e && onMonthly && <input type="checkbox" checked={sel.has(h.id)} onChange={() => toggleSel(h.id)} aria-label={`Označiť na fakturáciu: ${job?.customer || "—"}, stroj ${machine?.code || "—"}`} style={{ marginTop: 3, flexShrink: 0 }} />}
                       <div>
                         {machine?.objekt === "Externý stroj" && job?.machineDisplayName
                           ? <><strong>{job.machineDisplayName}</strong><div className="cell-sub tnum">{machine.code}</div></>
@@ -35593,7 +35643,7 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
       .filter(({ h }) => (showHistory ? h.erpProcessed : !h.erpProcessed))
       .filter(({ job, machine }) => {
         if (!terms.length) return true;
-        return terms.some((q) => [machine?.type, machine?.code, job?.customer, job?.cisloZmluvy].some((v) => (v || "").toLowerCase().includes(q)));
+        return terms.some((q) => [machine?.type, machine?.code, job?.customer, job?.cisloZmluvy].some((v) => textHit((v || ""), q)));
       })
       // nespracované od najstaršieho vrátenia (Rado 7. 11.), História od posledne spracovaného (k62 dizajn D2)
       .sort(showHistory ? byKeys([(x) => x.h.erpProcessedAt, -1], [(x) => x.h.returnDate, -1], [(x) => x.h.createdAt, -1], [(x) => x.h.id, -1])
@@ -35628,7 +35678,7 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
         <button className="btn btn-outline" onClick={() => setShowHistory((v) => !v)}>
           {showHistory ? "← Späť na nespracované" : "História spracovaných"}
         </button>
-        {!showHistory && readyRows.length > 1 && (
+        {onMark && !showHistory && readyRows.length > 1 && (
           <button className="btn btn-outline" onClick={() => setMarkPrompt({ ids: readyRows.map((r) => r.h.id), all: true, initial: [...new Set(readyRows.map((r) => r.h.erpOrderNumber || ""))].length === 1 ? readyRows[0].h.erpOrderNumber || "" : "" })}>
             Spracovať všetky pripravené ({readyRows.length} ks)
           </button>
@@ -35700,7 +35750,7 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
                 {showHistory && <td data-label="Faktúra" className="tnum">{h.erpOrderNumber || "—"}</td>}
                 <td className="td-actions" style={{ textAlign: "right", whiteSpace: "nowrap" }}>
                   {job && !(h._job && !handoverProtocols.some((x) => x.jobId === job.id)) && <button className="btn btn-ghost" style={{ background: "var(--panel-2)" }} onClick={() => onOpenProtocol(job)}>Náhľad</button>}{" "}
-                  {showHistory ? (
+                  {!onMark ? null : showHistory ? (
                     <button className="btn btn-outline" onClick={async () => (await askConfirm({ title: "Vrátiť medzi nespracované?", message: "Záznam sa vráti medzi nespracované. Číslo faktúry ostane predvyplnené a dá sa prepísať.", confirmLabel: "Vrátiť" })) && onRevert(h.id)}>Vrátiť</button>
                   ) : (
                     st !== "ok"
@@ -35823,10 +35873,10 @@ function UradneSkuskyView({ damages, technicians, machineById, today, user, onAs
     filtered = filtered.filter((d) => {
       const m = machineById[d.machineId];
       return terms.some((q) =>
-        (d.code || "").toLowerCase().includes(q) ||
-        (d.model || "").toLowerCase().includes(q) ||
-        (m?.depo || "").toLowerCase().includes(q) ||
-        (m?.currentJob?.customer || m?.currentJob?.toLocation || "").toLowerCase().includes(q)
+        textHit((d.code || ""), q) ||
+        textHit((d.model || ""), q) ||
+        textHit((m?.depo || ""), q) ||
+        textHit((m?.currentJob?.customer || m?.currentJob?.toLocation || ""), q)
       );
     });
   }
@@ -38399,6 +38449,14 @@ function PoziciovnaStatistiky({ saleBlockedIds, saleSinceById, machines, machine
   };
   const js = jobStats(start, end);
   const jsPrev = jobStats(prev.start, prev.end);
+  // Náhrady iným modelom (1.1.11, Rado 5. 12.): zákazky vyvezené v období so „Stroj ako náhrada za iný model“.
+  const substOf = (p0, p1) => { const all = jobs.filter((j) => { const iv = busyOf(j); return !!iv && inP(iv.s, p0, p1) && !hpByJob.get(j.id)?.migratedWithoutHandover; });
+    return { all: all.length, sub: all.filter((j) => j.substituteFor) }; };
+  const subst = substOf(start, end), substPrev = substOf(prev.start, prev.end);
+  const substRows = Object.entries(subst.sub.reduce((acc, j) => { const k = j.substituteFor; (acc[k] ||= []).push(machineById.get(j.machineId)?.type || "—"); return acc; }, {}))
+    .map(([model, given]) => { const c = given.reduce((a, t) => ((a[t] = (a[t] || 0) + 1), a), {});
+      return [model, given.length, Object.entries(c).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${t} (${n}×)`).join(", ")]; })
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "sk"));
   const outB = buckets.map(() => 0), backB = buckets.map(() => 0), extB = buckets.map(() => 0);
   jobs.forEach((j) => {
     const iv = busyOf(j);
@@ -38648,6 +38706,15 @@ function PoziciovnaStatistiky({ saleBlockedIds, saleSinceById, machines, machine
             <Columns buckets={buckets.map((b, i) => ({ label: b.label, values: [extB[i]] }))} series={[["Predĺženia", SERIES[0]]]} />
           </div>
         </div>
+      </StatSection>
+
+      <StatSection title="Náhrady iným modelom" hint={`${subst.sub.length} z ${plural(subst.all, "prenájmu", "prenájmov", "prenájmov")} · ${pctOf(subst.sub.length, subst.all)} %`}>
+        <div className="resp-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12, marginBottom: 12 }}>
+          <StatCard label="Náhrady (stroj iného modelu)" value={subst.sub.length} delta={statDelta(subst.sub.length, substPrev.sub.length)} />
+          <StatCard label="Podiel náhrad z prenájmov" value={`${pctOf(subst.sub.length, subst.all)} %`} />
+          <StatCard label="Najčastejšie nahrádzaný model" value={substRows[0] ? `${substRows[0][0]} (${substRows[0][1]}×)` : "—"} />
+        </div>
+        <StatTable head={["Nahrádzaný model", "Počet náhrad", "Nahradené modelom"]} rows={substRows} empty="V tomto období žiadna náhrada iným modelom." />
       </StatSection>
 
       <StatSection title="Neskoré vrátenia" hint={`${lateRet.length} z ${plural(returns.length, "vrátenia", "vrátení", "vrátení")} po termíne`}>
@@ -39365,7 +39432,7 @@ function MachineModelsView({ machineModels, onUpdate, onDelete }) {
   const [search, setSearch] = useState("");
   const terms = searchTerms(search);
   const filtered = terms.length
-    ? machineModels.filter((mm) => terms.some((q) => (mm.name || "").toLowerCase().includes(q)))
+    ? machineModels.filter((mm) => terms.some((q) => textHit((mm.name || ""), q)))
     : machineModels;
   const sorted = [...filtered].sort(byKeys("name"));
   const missingCount = machineModels.filter((mm) => !mm.category).length;
@@ -41693,7 +41760,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
   const q = searchQuery.trim().toLowerCase();
   const searchResults = q
     ? applyListSort(searchScope
-        .filter((p) => searchTerms(q).some((t) => (p.cisloDielu || "").toLowerCase().includes(t) || (p.popisDielu || "").toLowerCase().includes(t)))
+        .filter((p) => searchTerms(q).some((t) => textHit((p.cisloDielu || ""), t) || textHit((p.popisDielu || ""), t)))
         .sort(byKeys([(p) => p.datumObjednania || p.requestedAt || p.createdAt, -1])), ls.sort, spSort) // od najnovšieho; import má rovnaký čas zadania, preto dátum objednania
     : [];
 
@@ -42833,7 +42900,7 @@ function UserAdminModal({ profiles, employees = [], depoCheckers = {}, currentUs
   const q = search.trim().toLowerCase();
   // Nové účty bez roly navrch (inak sa medzi ostatnými stratia).
   const shown = profiles
-    .filter((p) => !q || (p.name || "").toLowerCase().includes(q) || (p.email || "").toLowerCase().includes(q))
+    .filter((p) => !q || textHit((p.name || ""), q) || textHit((p.email || ""), q))
     .sort(byKeys((p) => (p.role === "nezaradeny" ? 0 : 1), "name", "email"));
   const setRole = (p, role, lostBefore) => {
     // Dispečer na inú rolu: depá, zástupy a príznak vedúci dispečer sa zrušia — zapamätať si ich pre „Späť“.
@@ -43420,6 +43487,7 @@ function GlobalStyle() {
       .gantt-nr-label { background: var(--panel); color: var(--text) !important; border-radius: 3px; } /* text čitateľný na každej farbe obchodníka (kolo 1.1.0) */
       .gantt-clamp6 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; } /* dlhá poznámka vedenia v bublinke: 6 riadkov a „…“ (k110) */
       .gantt-priv { display: inline-flex; vertical-align: -1px; margin-right: 3px; } /* poznámka vedenia požičovne (880) */
+      .gantt-priv-pill { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #f6d55c; color: #3d2f00; font-weight: 700; font-size: 10px; line-height: 15px; vertical-align: 1px; white-space: nowrap; } /* poznámka vedenia za textom (1.1.11) */
       /* Porucha stroja v kalendári — pás ako zákazka (CalendarGrid, breakPieces). */
       /* Stroj na predaj (salePieces): plný takmer čierny pás; v tmavom režime svetlý obrys, aby nesplýval s pozadím. */
       .cal-sale { background: #111827; }
