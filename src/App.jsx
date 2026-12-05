@@ -42,12 +42,17 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.11";
+const APP_VERSION = "1.1.12";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.12", items: [
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár: čiary dní cez zákazky sedia presne s mriežkou aj pri zväčšení prehliadača; poznámka vedenia v žltej pilulke sa zobrazí aj pri dlhom názve zákazníka." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Zákazka: „náhrada za iný model“ je malé políčko priamo pod strojom — aj pri každom ďalšom stroji, keď robíte zákazku na viac strojov." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "„Zákazník nepotvrdil protokol“ nechodí cez víkend a sviatky — 24 hodín sa ráta v pracovných dňoch." },
+  ] },
   { v: "1.1.11", items: [
     { roles: null, text: "Hľadanie ignoruje bodky, pomlčky, medzery a diakritiku — „DMV“ nájde aj „D.M.V.“, „S103“ aj „S-103“ (všetky zoznamy aj hľadanie v hlavičke)." },
     { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Kontrola stroja: ak je stroj už nahlásený v servise (otvorený tiket), checker to vidí hneď navrchu — popis, kto a kedy, stav." },
@@ -13974,7 +13979,7 @@ function DispatcherApp() {
       setShowAddJob(null);
       showToast("Zákazka bola upravená.");
     } else {
-      const { _convertReservationId, _extraMachineIds, ...jobData } = data;
+      const { _convertReservationId, _extraMachineIds, _extraSubst, ...jobData } = data;
       const convRes = showAddJob?.prefillReservation || (_convertReservationId ? reservations.find((x) => x.id === _convertReservationId && (x.status === "pending" || x.status === "approved")) : null);
       // Rezerváciu medzitým premenil kolega — nič nezakladať (súbeh rieši aj DB, step122).
       if (convRes) {
@@ -13988,7 +13993,7 @@ function DispatcherApp() {
       const newJob = addJob(convRes ? { ...jobData, reservationId: convRes.id } : jobData);
       if (!newJob) return; // bez signálu — formulár ostane otvorený
       // Ďalšie stroje: samostatná zákazka pre každý, vývoz z depa daného stroja (aj jeho checker).
-      const extraJobs = (_extraMachineIds || []).map((xid) => { const xm = machineById[xid]; return addJob({ ...jobData, machineId: xid, machineDisplayName: "", fromDepo: xm?.awaitingPickup?.returnDepo || xm?.depo || jobData.fromDepo }); }).filter(Boolean);
+      const extraJobs = (_extraMachineIds || []).map((xid, k) => { const xm = machineById[xid]; return addJob({ ...jobData, substituteFor: (_extraSubst || [])[k] || "", machineId: xid, machineDisplayName: "", fromDepo: xm?.awaitingPickup?.returnDepo || xm?.depo || jobData.fromDepo }); }).filter(Boolean);
       if (extraJobs.length) showToast(`Vytvorené zákazky: ${extraJobs.length + 1} (${[newJob, ...extraJobs].map((j) => machineById[j.machineId]?.code).filter(Boolean).join(", ")}).`);
       // Server môže zápis ešte odmietnuť (výpadok) — okno sa otvorí znova s rozpísaným, ako pri úprave.
       const opened = showAddJob;
@@ -27796,6 +27801,22 @@ function TransportModeToggle({ selfMode, onChange, disabled, supplierMode, onSup
   );
 }
 
+// Náhrada za iný model — malé políčko priamo pod výberom stroja (1.1.12, Rado 5. 12.); value: null = nie, "" = bez modelu, "model".
+function SubstPick({ value, onChange, machines, excludeType, label }) {
+  const on = value != null;
+  const models = [...new Set((machines || []).filter((m) => !m.archived && m.type && (m.objekt || "Požičovňový stroj") === "Požičovňový stroj" && m.type !== excludeType).map((m) => m.type))].sort((a, b) => a.localeCompare(b, "sk"));
+  return (
+    <div className="job-subst">
+      <label className="job-subst-l"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked ? "" : null)} aria-label={`Náhrada za iný model (${label})`} /> náhrada za iný model</label>
+      {on && (
+        <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={`Nahrádza model (${label})`} data-miss={!value || undefined}>
+          <option value="">— nahrádza model —</option>
+          {models.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+      )}
+    </div>
+  );
+}
 function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jobs, damages, reservations, salespeople, onSaveCustomer, onAddNewContact, prefillMachineId, prefillStartDate, prefillReservation, existing, draft, onClose, onSave, onDelete, onOpenJob, isDeparted, isReturned, recordLocks, currentUser }) {
   // Po výpadku servera sa okno otvorí znova s rozpísanými údajmi (draft) — porovnáva sa stále s uloženou zákazkou (existing).
   const init = draft ? { ...existing, ...draft } : existing;
@@ -27812,13 +27833,13 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
   const otherLock = existing ? findOtherLock(recordLocks, "jobs", existing.id, currentUser?.id) : null;
   const [machineId, setMachineId] = useState(init?.machineId || prefillReservation?.machineId || prefillMachineId || "");
   // Náhrada za iný model (1.1.11, Rado 5. 12.) — štatistika náhrad v Štatistikách požičovne.
-  const [substitute, setSubstitute] = useState(!!init?.substituteFor);
-  const [substituteFor, setSubstituteFor] = useState(init?.substituteFor || "");
+  const [subst, setSubst] = useState(init?.substituteFor ? init.substituteFor : null);
   const [driverId, setDriverId] = useState(init?.driverId || "");
   const [returnDriverId, setReturnDriverId] = useState(init?.returnDriverId || "");
   const [carrierNote, setCarrierNote] = useState(init?.carrierNote || "");
   // Viac strojov naraz (Rado 3. 12., 1.1.1): pri novej zákazke ďalšie stroje — každý dostane vlastnú zákazku s rovnakými údajmi.
   const [extraIds, setExtraIds] = useState(() => (draft?._extraMachineIds || []).slice());
+  const [extraSubst, setExtraSubst] = useState(() => (draft?._extraMachineIds || []).map((_, i) => draft?._extraSubst?.[i] ?? null)); // náhrada modelu pre každý ďalší stroj
   const [returnCarrierNote, setReturnCarrierNote] = useState(init?.returnCarrierNote || "");
   const machine = machines.find((m) => m.id === machineId);
   const isExt = machine?.objekt === "Externý stroj";
@@ -27983,7 +28004,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
     existing?.status === "completed" && !existing.notRealized && !endDate && "koniec",
     !selfPickup && !(isExt && supplierPickup) && driverId === ONEOFF_DRIVER_ID && !carrierNote.trim() && "kto vezie (vývoz)",
     extraIds.some((x) => !x) && "ďalší stroj (vyberte alebo odoberte)",
-    substitute && !substituteFor && "nahrádzaný model",
+    [subst, ...(multiOk && !isExt ? extraSubst : [])].some((v) => v === "") && "nahrádzaný model",
     !selfReturn && !(isExt && supplierReturn) && returnDriverId === ONEOFF_DRIVER_ID && !returnCarrierNote.trim() && "kto vezie (zvoz)",
     ...newCustMiss,
   ].filter(Boolean);
@@ -28032,33 +28053,20 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
                 ⚠ Stroj na tento termín nie je voľný — {conflict.type === "job" ? "má už inú zákazku" : "má schválenú nezáväznú rezerváciu"} ({conflict.label}). Zmeňte stroj alebo termín.
               </div>
             )}
-            {!isExt && (
-              <div className="job-subst" style={{ marginTop: 8 }}>
-                <label className="fck" style={{ margin: 0 }}>
-                  <input type="checkbox" checked={substitute} onChange={(e) => setSubstitute(e.target.checked)} />
-                  <span>Stroj ako náhrada za iný model</span>
-                </label>
-                {substitute && (
-                  <div style={{ marginTop: 6 }} data-miss={!substituteFor || undefined}>
-                    <SearchSelect aria-label="Nahrádza model" options={[...new Set((machines || []).filter((m) => !m.archived && m.type && m.objekt !== "Externý stroj" && m.type !== machine?.type).map((m) => m.type))].sort((a, b) => a.localeCompare(b, "sk")).map((t) => ({ value: t, label: t }))}
-                      value={substituteFor} onChange={setSubstituteFor} placeholder="Nahrádza model…" />
-                    <div className="fhint" style={{ marginTop: 4 }}>Zákazník chcel tento model — dávate mu iný. Ráta sa do štatistiky náhrad.</div>
-                  </div>
-                )}
-              </div>
-            )}
+            {!isExt && <SubstPick value={subst} onChange={setSubst} machines={machines} excludeType={machine?.type} label="stroj" />}
           </Field>
           {multiOk && !isExt && (<>
             {extraIds.map((xid, i) => (
               <Field key={i} label={`Ďalší stroj ${i + 2}`}>
                 <div style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
                   <div style={{ flex: 1, minWidth: 0 }}><SearchSelect options={machineOptions.filter((o) => o.value !== machineId)} value={xid} onChange={(v) => setExtraIds((a) => a.map((y, k) => (k === i ? v : y)))} placeholder="Vybrať stroj…" /></div>
-                  <button type="button" className="btn btn-ghost" aria-label={`Odobrať ďalší stroj ${i + 2}`} onClick={() => setExtraIds((a) => a.filter((_, k) => k !== i))}>✕</button>
+                  <button type="button" className="btn btn-ghost" aria-label={`Odobrať ďalší stroj ${i + 2}`} onClick={() => { setExtraIds((a) => a.filter((_, k) => k !== i)); setExtraSubst((a) => extraIds.map((_, k) => a[k] ?? null).filter((_, k) => k !== i)); }}>✕</button>
                 </div>
+                <SubstPick value={extraSubst[i] ?? null} onChange={(v) => setExtraSubst((a) => { const n = extraIds.map((_, k) => a[k] ?? null); n[i] = v; return n; })} machines={machines} excludeType={machines.find((mm) => mm.id === xid)?.type} label={`ďalší stroj ${i + 2}`} />
                 {extraConflicts[i] && <div role="alert" style={{ background: "var(--danger-bg)", color: "var(--danger)", padding: "6px 10px", borderRadius: 6, fontSize: 13, fontWeight: 600, marginTop: 6 }}>⚠ Tento stroj {extraConflicts[i]}. Zmeňte stroj alebo ho odoberte.</div>}
               </Field>
             ))}
-            {machineId && <button type="button" className="btn btn-outline" style={{ marginBottom: 12 }} onClick={() => setExtraIds((a) => [...a, ""])}>＋ Pridať ďalší stroj</button>}
+            {machineId && <button type="button" className="btn btn-outline" style={{ marginBottom: 12 }} onClick={() => { setExtraSubst((a) => [...extraIds.map((_, k) => a[k] ?? null), null]); setExtraIds((a) => [...a, ""]); }}>＋ Pridať ďalší stroj</button>}
             {extraIds.length > 0 && <div className="fhint" style={{ marginTop: -6, marginBottom: 12 }}>Vznikne {extraIds.length + 1} samostatných zákaziek s rovnakými údajmi — každú potom môžete upraviť zvlášť.</div>}
           </>)}
           {isExt && (
@@ -28354,7 +28362,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
               _baseRev: existing ? existing._rev || 0 : undefined, // ponytail: kontrola len na klientovi — dve uloženia v tej istej sekunde sa stále prepíšu; podmienený UPDATE v DB, ak to bude treba
               machineId,
               machineDisplayName: machine?.objekt === "Externý stroj" ? machineDisplayName.trim() : "",
-              substituteFor: substitute && !isExt ? substituteFor : "",
+              substituteFor: !isExt && subst ? subst : "",
               driverId: selfPickup || supOut ? null : driverId || null,
               selfPickup,
               selfReturn,
@@ -28378,7 +28386,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
               carrierNote: !selfPickup && !supOut && driverId === ONEOFF_DRIVER_ID ? carrierNote.trim() : null,
               returnCarrierNote: !selfReturn && !supBack && returnDriverId === ONEOFF_DRIVER_ID ? returnCarrierNote.trim() : null,
               notes: notes.trim(),
-              ...(multiOk && !isExt && extraIds.length ? { _extraMachineIds: extraIds.filter(Boolean) } : {}),
+              ...(multiOk && !isExt && extraIds.length ? { _extraMachineIds: extraIds.filter(Boolean), _extraSubst: extraIds.map((x, k) => [x, extraSubst[k] || ""]).filter(([x]) => x).map(([, v]) => v) } : {}),
               ...(departedBeforeEntry !== undefined ? { departedBeforeEntry } : {}),
               ...(matchRes && (convertMatch || matchRes.status === "approved") ? { _convertReservationId: matchRes.id } : {}),
               ...(returnDepoEditable && returnDepo && returnDepo !== (existing.returnDepo || existing.fromDepo) ? { returnDepo } : {}),
@@ -30283,7 +30291,7 @@ const CalendarGrid = React.memo(function CalendarGrid({
                 return (
                   <div
                     key={`bg-${iso}`}
-                    className={transportNote ? "gantt-bar-wrap" : undefined}
+                    className={transportNote ? "gantt-day gantt-bar-wrap" : "gantt-day"}
                     onClick={clickHandler}
                     title={
                       transportJob
@@ -30300,7 +30308,7 @@ const CalendarGrid = React.memo(function CalendarGrid({
                       gridRow: 1,
                       alignSelf: "stretch",
                       height: "100%",
-                      borderRight: "1px solid var(--border)",
+                      
                       boxSizing: "border-box",
                       background: isWeekend ? "var(--warn-bg)" : "transparent",
                       cursor: clickHandler ? "pointer" : "default",
@@ -30474,9 +30482,7 @@ const CalendarGrid = React.memo(function CalendarGrid({
                         position: "absolute",
                         inset: 0,
                         background: nr ? undefined : bg,
-                        // Mriežka dní aj cez pás zákazky (dispečing, Rado 3. 12.) — tenká sivá čiara ako v Exceli (1.1.11, Rado 5. 12.: biela rušila text).
-                        // Krok = stĺpec dňa + medzera mriežky (gap: 2); čiara na poslednom pixeli dňa — presne nad čiarou bunky (borderRight), nie v medzere.
-                        ...(nr ? {} : { backgroundImage: "linear-gradient(to right, transparent calc(100% - 3px), rgba(128,128,128,.45) calc(100% - 3px), rgba(128,128,128,.45) calc(100% - 2px), transparent calc(100% - 2px))", backgroundSize: `calc((100% + 2px) / ${endCol - startCol + 1}) 100%` }),
+                        // Mriežka dní cez pás kreslí samotná bunka dňa (.gantt-day::after nad pásom) — pri zoome prehliadača sa nerozíde (1.1.12, Rado 5. 12.).
                         opacity: isDone && !nr ? 0.45 : 1,
                         outline: jobBreak ? "3px solid var(--danger)" : isDone ? "none" : st === "overdue" ? "2px solid var(--s-wait)" /* jantárová ako stav „po termíne“ inde */ : noEnd ? "2px dashed var(--warn)" : "none",
                         outlineOffset: jobBreak ? "-3px" : !isDone && (st === "overdue" || noEnd) ? "-1px" : 0,
@@ -30514,13 +30520,14 @@ const CalendarGrid = React.memo(function CalendarGrid({
                             {compactMode && hasNote ? <><NavIcon id="podpis" size={11} /> </> : ""}
                             {supDir ? <span className="gantt-sup">dodávateľ</span> : j.selfPickup || j.selfReturn ? <><NavIcon id="budova" size={11} /> </> : ""}
                             {jobBreak ? "⚠ " : ""}{nr ? `Nerealizovaná · ${label}` : isDone ? `✓ ${label}` : noEnd ? `⚠ ${label}` : label}
-                            {/* Poznámka vedenia (napr. EXT €/mesiac) za textom v žltej pilulke — začiatok textu, celé v bubline (1.1.11, Rado 5. 12.). */}
-                            {privNote ? <span className="gantt-priv-pill" title={`Poznámka vedenia: ${privNote}`} aria-label={`Poznámka vedenia: ${privNote}`}><NavIcon id="zamok" size={10} /> {privNote.split("\n")[0].slice(0, 28)}{privNote.length > 28 || privNote.includes("\n") ? "…" : ""}</span> : ""}
                           </>;
-                          return extName ? (
-                            <div style={{ display: "flex", whiteSpace: "nowrap" }}>
+                          // Poznámka vedenia (napr. EXT €/mesiac) za textom v žltej pilulke — mimo orezania dlhého názvu, celá v bubline (1.1.12, Rado 5. 12.).
+                          const pill = privNote ? <span className="gantt-priv-pill" title={`Poznámka vedenia: ${privNote}`} aria-label={`Poznámka vedenia: ${privNote}`}><NavIcon id="zamok" size={10} /> {privNote.split("\n")[0].slice(0, 28)}{privNote.length > 28 || privNote.includes("\n") ? "…" : ""}</span> : null;
+                          return extName || pill ? (
+                            <div style={{ display: "flex", alignItems: "center", whiteSpace: "nowrap" }}>
                               <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{text}</span>
-                              <span style={{ flexShrink: 0 }}>{" · "}{extName}</span>
+                              {extName && <span style={{ flexShrink: 0 }}>{" · "}{extName}</span>}
+                              {pill}
                             </div>
                           ) : <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{text}</div>;
                         })()}
@@ -43487,7 +43494,13 @@ function GlobalStyle() {
       .gantt-nr-label { background: var(--panel); color: var(--text) !important; border-radius: 3px; } /* text čitateľný na každej farbe obchodníka (kolo 1.1.0) */
       .gantt-clamp6 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; line-clamp: 6; overflow: hidden; } /* dlhá poznámka vedenia v bublinke: 6 riadkov a „…“ (k110) */
       .gantt-priv { display: inline-flex; vertical-align: -1px; margin-right: 3px; } /* poznámka vedenia požičovne (880) */
-      .gantt-priv-pill { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #f6d55c; color: #3d2f00; font-weight: 700; font-size: 10px; line-height: 15px; vertical-align: 1px; white-space: nowrap; } /* poznámka vedenia za textom (1.1.11) */
+      .gantt-day::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 1px; background: rgba(128,128,128,.45); z-index: 1; pointer-events: none; } /* mriežka dní aj cez pás zákazky (Excel), pod menom stroja (z-index 2) */
+      .gantt-bar-wrap > .gantt-cell { z-index: 2; } /* text zákazky nad čiarou dňa (nie preškrtnutý), stále vpravo od mena stroja */
+      .job-subst { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 0 10px; padding: 0 0 0 10px; border-left: 2px solid var(--border); font-size: 13px; color: var(--text-dim); }
+      .job-subst-l { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; cursor: pointer; }
+      .job-subst-l input { width: 18px; height: 18px; margin: 0; }
+      .job-subst select { min-height: 36px; font-size: 13px; padding: 2px 8px; max-width: 240px; flex: 1 1 160px; }
+      .gantt-priv-pill { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #f6d55c; color: #3d2f00; font-weight: 700; font-size: 10px; line-height: 1.3; white-space: nowrap; } /* poznámka vedenia za textom (1.1.11) */
       /* Porucha stroja v kalendári — pás ako zákazka (CalendarGrid, breakPieces). */
       /* Stroj na predaj (salePieces): plný takmer čierny pás; v tmavom režime svetlý obrys, aby nesplýval s pozadím. */
       .cal-sale { background: #111827; }
