@@ -42,12 +42,25 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.13";
+const APP_VERSION = "1.1.15";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.15", items: [
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár: plynulejšie posúvanie; zväčšenie 75 – 150 % (50 % bolo pri veľa strojoch trhané); pri zväčšení nad 100 % pásy zákaziek nepresvitajú pod menom stroja." },
+    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Kontrola stroja: rámik „Stroj je už nahlásený v servise“ je hneď pod hlavičkou kontroly, nie až pri záberoch." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nová zákazka: políčko „náhrada za iný model“ v tmavom režime ladí s farbami platformy." },
+  ] },
+  { v: "1.1.14", items: [
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár: zväčšenie ostane správne aj po filtri, ktorý nenašiel žiadny stroj; po zmenšení pri ľavom okraji sa dni hneď dokreslia." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "„Vrátiť rezerváciu“: ak stroj medzitým dostal zákazku alebo inú schválenú rezerváciu v tom termíne, rezervácia sa vráti ako čakajúca na schválenie. Obnova z Koša ponechá históriu rezervácie." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Dnes: číslo pri skupine Rezervácie nepočíta rezervácie s uplynulým termínom (ako číslo pri Zákazkách v menu); riadok ostáva, dá sa zamietnuť." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nová zákazka: zaškrtnutá „náhrada za iný model“ už neblokuje uloženie, keď vyberiete externý stroj." },
+    { roles: ["technik", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Spoločná kontrola „Netreba — kontrola platí“: dispečer dostane upozornenie len raz, aj keď potvrdí aj kolega alebo druhé zariadenie; riadok na Dnes hneď zmizne." },
+    { roles: ["veduci_technik_ba"], text: "Náhradné diely: žiadosť sa predvyplní na depo BA alebo NR; na iné depo platforma povie prečo, namiesto falošného „odoslané“." },
+  ] },
   { v: "1.1.13", items: [
     { roles: ["obchodnik"], text: "Zákazky: prepínač Moje / Všetky sa ukáže každému obchodníkovi (podľa roly účtu, ako v Servisných tiketoch)." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár: zväčšenie − / + (50 – 150 %) ako v Exceli — mení šírku dní, výšku riadkov aj písmo, stránka ostáva; aj Ctrl + koliesko myši nad kalendárom. Ťuk na percentá vráti 100 %, voľba sa pamätá." },
@@ -7139,6 +7152,7 @@ function DispatcherApp() {
   const [completeRevisionTarget, setCompleteRevisionTarget] = useState(null); // revision damage object
   const [completeUradnaSkuskaTarget, setCompleteUradnaSkuskaTarget] = useState(null); // úradná skúška damage object
   const [resolveDamageTarget, setResolveDamageTarget] = useState(null); // poškodenie being resolved (date+comment form)
+  const pairBusyRef = useRef(new Set()); // spoločná kontrola: prebiehajúce „Netreba“
   const [confirmUnassignProtocol, setConfirmUnassignProtocol] = useState(null); // { protocol, onConfirm } — dvojkrokové potvrdenie pred vyradením protokolu zo zákazky
   const [viewResolutionTarget, setViewResolutionTarget] = useState(null); // resolved damage/revision being viewed from machine card history
   // Všeobecná "história kariet" — keď sa z jednej karty (stroj/zákazka/poškodenie/
@@ -10538,23 +10552,26 @@ function DispatcherApp() {
   }
   // Spoločná kontrola za obe zákazky (A3) v deň vývozu: checker potvrdí „Netreba“ alebo ju rozdelí a urobí novú (1.1.10, DB step159).
   async function confirmPairedInspection(ret) {
-    if (officeOffline("assignments")) return;
-    const { error } = await supabase.rpc("confirm_paired_inspection", { p_id: ret.id });
+    if (officeOffline("assignments") || ret.pairConfirmedAt || pairBusyRef.current.has(ret.id)) return; // dvojité ťuknutie = jedno upozornenie
+    pairBusyRef.current.add(ret.id);
+    let error, data; try { ({ error, data } = await supabase.rpc("confirm_paired_inspection", { p_id: ret.id })); } finally { pairBusyRef.current.delete(ret.id); }
     if (error) { showNotice(error.message); return; }
+    if (data === "already") { showToast("Kontrolu už potvrdil niekto iný."); loadRecordTable("assignments").then((rows) => applyPendingOutbox("assignments", rows)).then(setAssignments).catch(() => {}); return; } // step161
+    setAssignments((cur) => cur.map((a) => (a.id === ret.id ? { ...a, pairConfirmedAt: new Date().toISOString(), pairConfirmedBy: currentUser?.name || "" } : a)));
     const depJob = jobs.find((j) => j.id === ret.pairJobId), m = machineById[ret.machineId];
     const checker = technicianByIdTop[ret.technicianId]?.name || currentUser?.name || "checker";
     if (depJob) notifyDispatchers({ kind: "checker_inspection", title: "Kontrola pred vývozom platí",
       message: `Stroj ${m?.code || "—"} (${depJob.customer || "—"}), vývoz ${fmtDate(depJob.departureDate || depJob.startDate)}: platí kontrola z ${fmtDate(String(ret.checkerDate || ret.date).slice(0, 10))} urobená spolu s kontrolou po vrátení (${checker}). ${currentUser?.name || checker} potvrdil(a), že novú netreba.`,
       link: { module: "poziciovna", view: "jobs", jobId: depJob.id } }, { job: depJob });
     showToast("Potvrdené — kontrola pred vývozom platí.");
-    loadRecordTable("assignments", setAssignments).catch(() => {});
+    loadRecordTable("assignments").then((rows) => applyPendingOutbox("assignments", rows)).then(setAssignments).catch(() => {});
   }
   async function splitPairedInspection(ret) {
     if (officeOffline("assignments")) return;
     if (!(await askConfirm({ title: "Urobiť novú kontrolu pred vývozom?", message: "Spoločná kontrola ostane len ako kontrola po vrátení a k vývozu sa založí nová kontrola, ktorú hneď otvoríte.", confirmLabel: "Urobiť novú kontrolu" }))) return;
     const { data: newId, error } = await supabase.rpc("split_paired_inspection", { p_id: ret.id });
     if (error) { showNotice(error.message); return; }
-    const rows = await loadRecordTable("assignments", setAssignments).catch(() => null);
+    const rows = await loadRecordTable("assignments").then((r) => applyPendingOutbox("assignments", r)).catch(() => null);
     const fresh = (rows || []).find((a) => a.id === newId);
     if (rows) setAssignments(rows);
     if (fresh) setCheckerInspectionTarget(fresh);
@@ -15271,7 +15288,7 @@ function DispatcherApp() {
               const depo = forcedDepo || items[0]?.depo || "";
               // Diel bez depa by nikto v zozname nevidel (zoznam je po depách).
               if (!depo) { showNotice(canManage ? "Vyberte depo." : "Nemáte na karte zamestnanca depo — požiadajte vedúceho servisu, nech vám ho doplní."); return false; }
-              if (allowedDepos && (!allowedDepos.includes(depo) || items.some((it) => it.depo && !allowedDepos.includes(it.depo)))) return;
+              if (allowedDepos && (!allowedDepos.includes(depo) || items.some((it) => it.depo && !allowedDepos.includes(it.depo)))) { showNotice(`Diely môžete žiadať len pre depo ${allowedDepos.join(" alebo ")}.`); return false; }
               const nowIso = new Date(serverNowMs()).toISOString();
               const newIds = items.map(() => uid());
               if (persistSpareParts((spareParts) => [...spareParts,
@@ -26334,6 +26351,9 @@ function CheckerInspectionModal({ assignment, checkerName, job, machine, handove
           </div>
         )}
       </div>
+      {/* Stroj už má otvorený servisný tiket (napr. porucha nahlásená pri zvoze) — checker ju nezakladá druhýkrát (1.1.11; hneď pod hlavičkou od 1.1.15). */}
+      {showForm && machine?.hasOpenDamage && machine.openDamage && machine.openDamage.id !== assignment.damageId && (() => { const d = machine.openDamage; const by = d.reportedBy || d.createdBy || d.reportedByName;
+        return <div className="fnote fnote-y" role="note" style={{ marginBottom: 10 }}><b>Stroj je už nahlásený v servise</b> — {d.popis || "porucha"}{d.dateReported ? ` · nahlásené ${fmtDate(d.dateReported)}` : ""}{by ? ` (${by})` : ""} · {damageLabel(d)}. Novú poruchu zakladajte len pri inom probléme.</div>; })()}
       {/* Zámok hneď pod hlavičkou, nie až na konci dlhého okna (k61 dizajn) */}
       {hardLocked && !cancelled && (
         <div className={`fhint${timeLocked ? "" : " sig-locked-note"}`} style={{ marginBottom: 10 }}>
@@ -26433,9 +26453,6 @@ function CheckerInspectionModal({ assignment, checkerName, job, machine, handove
           {showForm && <PhotoDutyInfo checker />}
           {phase === "vratenie" && showForm && (job?.machineFixes || []).some((f) => f.phase === "vyvoz" && f.toCode === machine?.code) && <div className="fnote fnote-y" style={{ marginBottom: 10 }}>Stroj odišiel bez kontroly pred vývozom — šofér vyviezol iný stroj, než bol na zákazke. Skontrolujte ho dôkladne.</div>}
           {fromReturnProtocol && showForm && <div className="fnote fnote-i" style={{ marginBottom: 10 }}>Zábery sú prevzaté z protokolu o vrátení — netreba fotiť znova. Ťuknutím záber vymeníte.</div>}
-          {/* Stroj už má otvorený servisný tiket (napr. porucha nahlásená pri zvoze) — checker ju nezakladá druhýkrát (1.1.11, Rado 5. 12.). */}
-          {showForm && machine?.hasOpenDamage && machine.openDamage && (() => { const d = machine.openDamage; const by = d.reportedBy || d.createdBy || d.reportedByName;
-            return <div className="fnote fnote-y" role="note" style={{ marginBottom: 10 }}><b>Stroj je už nahlásený v servise</b> — {d.popis || "porucha"}{d.dateReported ? ` · nahlásené ${fmtDate(d.dateReported)}` : ""}{by ? ` (${by})` : ""} · {damageLabel(d)}. Novú poruchu zakladajte len pri inom probléme.</div>; })()}
           {pairText && showForm && <div className="fnote fnote-i" style={{ marginBottom: 10 }}>Jedna kontrola za obe — {pairText}. Odfoťte {MACHINE_SHOTS.length} záberov.</div>}
           <ShotPhotos items={shotItems} onChange={setShotItems} upload={uploadShot} readOnly={!showForm} prev={prevShots} missing={showForm && photosNeeded > 0}
             reason={returnWhy ? `Fotky z návratu robí checker — ${returnWhy}${(() => { const w = [handoverProtocol?.returnPaperPhoto ? handoverProtocol.returnPaperBy : handoverProtocol?.returnDriverName, dm(handoverProtocol?.returnPaperPhoto ? handoverProtocol.returnPaperAt : handoverProtocol?.returnDate)].filter(Boolean).join(", "); return w ? `, ${w}` : ""; })()} — odfoťte ${MACHINE_SHOTS.length} záberov.` : null}
@@ -28010,7 +28027,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
     existing?.status === "completed" && !existing.notRealized && !endDate && "koniec",
     !selfPickup && !(isExt && supplierPickup) && driverId === ONEOFF_DRIVER_ID && !carrierNote.trim() && "kto vezie (vývoz)",
     extraIds.some((x) => !x) && "ďalší stroj (vyberte alebo odoberte)",
-    [subst, ...(multiOk && !isExt ? extraSubst : [])].some((v) => v === "") && "nahrádzaný model",
+    [...(isExt ? [] : [subst]), ...(multiOk && !isExt ? extraSubst : [])].some((v) => v === "") && "nahrádzaný model",
     !selfReturn && !(isExt && supplierReturn) && returnDriverId === ONEOFF_DRIVER_ID && !returnCarrierNote.trim() && "kto vezie (zvoz)",
     ...newCustMiss,
   ].filter(Boolean);
@@ -29783,7 +29800,7 @@ function breakdownTooltip(b, technicianNameById) {
   );
 }
 
-const GANTT_ZOOMS = [0.5, 0.75, 1, 1.25, 1.5]; // zväčšenie kalendára (1.1.13)
+const GANTT_ZOOMS = [0.75, 1, 1.25, 1.5]; // zväčšenie kalendára (1.1.13); 50 % zrušené v 1.1.15 — na objeme dát posúvanie trhané
 const CalendarGrid = React.memo(function CalendarGrid({
   privNotes,
   scrollContainerRef,
@@ -29805,9 +29822,7 @@ const CalendarGrid = React.memo(function CalendarGrid({
   onOpenTransportDetail,
   reservationsByMachine,
   colForDate,
-  measureBarRef,
   onOpenJob,
-  barWidths,
   driverById,
   salespeople,
   onOpenReservation,
@@ -29848,6 +29863,7 @@ const CalendarGrid = React.memo(function CalendarGrid({
   // Šírka viditeľnej časti pruhu — popisok pruhu začínajúceho pred oknom začne na okraji okna a nepretečie doľava pod stĺpec strojov.
   // --gantt-scroll nastavuje handleCalendarScroll priamo na kontajneri (bez prekreslenia).
   const stepPx = (columnPxRef.current?.dayColPx || 34) + 2;
+  const barW = (startCol, endCol) => (endCol - startCol + 1) * stepPx - 2; // šírka pásu: stĺpce majú pevnú šírku (1.1.13) — bez merania v DOM (výkon pri zoome 50 %, 1.1.15)
   const visLabelW = (startCol, endCol, w) => `min(${w}px, max(24px, calc(${endCol * stepPx - 14}px - max(${(startCol - 1) * stepPx}px, var(--gantt-scroll, 0px)))))`;
 
   // Ťahanie zákazky/rezervácie myšou (presun aj zmena termínu ťahaním za
@@ -30217,6 +30233,8 @@ const CalendarGrid = React.memo(function CalendarGrid({
                   paddingLeft: 4,
                   cursor: "pointer",
                   willChange: "transform",
+                  // na celú výšku riadku — pri zväčšení nad 100 % by inak pod menom presvitali pásy zákaziek (1.1.15)
+                  alignSelf: "stretch", display: "flex", flexDirection: "column", justifyContent: "center",
                 }}
               >
                 {/* Orezanie dlhého textu (overflow:hidden) je zámerne na TOMTO
@@ -30483,7 +30501,6 @@ const CalendarGrid = React.memo(function CalendarGrid({
                         len TOMUTO pozadiu vizuálne presahovať do susednej
                         bunky). */}
                     <div
-                      ref={measureBarRef}
                       data-bar-id={j.id}
                       className={nr ? "gantt-nr" : undefined}
                       style={{
@@ -30522,7 +30539,7 @@ const CalendarGrid = React.memo(function CalendarGrid({
                         paddingLeft: startTurn ? `${cellPct}%` : undefined, // popisok za deň výmeny
                       }}
                     >
-                      <div className={nr ? "gantt-nr-label" : undefined} style={{ maxWidth: visLabelW(startCol, endCol, Math.min(barWidths[j.id] || 100, 260)), overflow: "hidden", padding: compactMode ? "1px 6px" : "3px 6px", lineHeight: 1.3 }}>
+                      <div className={nr ? "gantt-nr-label" : undefined} style={{ maxWidth: visLabelW(startCol, endCol, Math.min(barW(startCol, endCol), 260)), overflow: "hidden", padding: compactMode ? "1px 6px" : "3px 6px", lineHeight: 1.3 }}>
                         {(() => {
                           const text = <>
                             {compactMode && hasNote ? <><NavIcon id="podpis" size={11} /> </> : ""}
@@ -30663,7 +30680,6 @@ const CalendarGrid = React.memo(function CalendarGrid({
                       />
                     )}
                     <div
-                      ref={measureBarRef}
                       data-bar-id={"r-" + r.id}
                       style={{
                         position: "absolute",
@@ -30694,7 +30710,7 @@ const CalendarGrid = React.memo(function CalendarGrid({
                         paddingLeft: startTurn ? `${cellPct}%` : undefined, // popisok za deň výmeny
                       }}
                     >
-                      <div style={{ maxWidth: visLabelW(startCol, endCol, Math.min(barWidths["r-" + r.id] || 100, 260)), overflow: "hidden", padding: "3px 6px", lineHeight: 1.3 }}>
+                      <div style={{ maxWidth: visLabelW(startCol, endCol, Math.min(barW(startCol, endCol), 260)), overflow: "hidden", padding: "3px 6px", lineHeight: 1.3 }}>
                         <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           <NavIcon id={isPending ? "audit" : "protokol"} size={11} /> {r.customer}
                         </div>
@@ -30818,44 +30834,11 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
     localStorage.setItem("mateco_calendar_compact", compactMode ? "1" : "0");
   }, [compactMode]);
   // Zväčšenie obsahu kalendára ako v Exceli (1.1.13, Rado 5. 12.: 1b 2b) — šírka dní, výška riadkov a písmo v pásoch; stránka sa nemení.
-  const [zoom, setZoomRaw] = useState(() => { try { const z = Number(localStorage.getItem("mateco_calendar_zoom")); return GANTT_ZOOMS.includes(z) ? z : 1; } catch { return 1; } });
+  const [zoom, setZoomRaw] = useState(() => { try { const z = Number(localStorage.getItem("mateco_calendar_zoom")); return GANTT_ZOOMS.includes(z) ? z : z === 0.5 ? 0.75 : 1; } catch { return 1; } });
   const zoomRef = useRef(zoom);
   const setZoom = useCallback((fn) => setZoomRaw((z) => { const n = typeof fn === "function" ? fn(z) : fn; try { localStorage.setItem("mateco_calendar_zoom", String(n)); } catch { /* súkromné okno */ } return n; }), []);
   const zoomStep = useCallback((dir) => setZoom((z) => GANTT_ZOOMS[Math.min(GANTT_ZOOMS.length - 1, Math.max(0, GANTT_ZOOMS.indexOf(z) + dir))] ?? 1), [setZoom]);
   const depoOptions = DEPO_OPTIONS;
-  // Skutočná šírka bloku zákazky/rezervácie sa nedá spoľahlivo odhadnúť ani
-  // vypočítať vopred v CSS/JS (stĺpce sa naťahujú podľa voľného miesta v okne,
-  // presné číslo pozná až prehliadač po vykreslení) — preto sa tu rovno odmeria
-  // (ref callback nižšie) a text sa orežie presne na túto nameranú šírku. Toto
-  // je jediný spôsob, čo je nezávislý od toho, ako sa CSS/flex/grid rozhodne
-  // veci počítať — spoľahlivo funguje bez ohľadu na to.
-  const [barWidths, setBarWidths] = useState({});
-  // Dôležité: ref callback MUSÍ byť jedna stabilná funkcia (nie nová zakaždým), inak
-  // React pri KAŽDOM prekreslení odpojí a znova pripojí meranie na úplne
-  // všetkých blokoch naraz — to spôsobovalo nekonečnú slučku pri prepnutí
-  // mesiaca. Zároveň sa ale nesmie merať len raz pri vytvorení bloku (to viedlo
-  // k inému problému — zastaranej šírke, keď sa mriežka neskôr zúžila/rozšírila,
-  // napr. pridaním ďalších mesiacov pri scrollovaní) — preto sa šírka sleduje
-  // priebežne cez ResizeObserver, nie len pri prvom pripojení. ID bloku sa číta
-  // z data atribútu priamo na prvku.
-  const barObserversRef = useRef(new Map());
-  const measureBarRef = useCallback((el) => {
-    if (!el) return;
-    const id = el.getAttribute("data-bar-id");
-    if (!id) return;
-    const existing = barObserversRef.current.get(id);
-    if (existing) existing.disconnect();
-    const update = () => {
-      const w = el.clientWidth;
-      if (w > 0) {
-        setBarWidths((prev) => (prev[id] === w ? prev : { ...prev, [id]: w }));
-      }
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    barObserversRef.current.set(id, ro);
-  }, []);
 
   const base = new Date(today + "T00:00:00");
   const viewDate = new Date(base.getFullYear(), base.getMonth() + monthOffset, 1);
@@ -31046,6 +31029,7 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
   // toho, aby sa nanovo čítali (getComputedStyle núti prehliadač prepočítať
   // rozloženie stránky) pri KAŽDOM kúsku scrollu, appka si ich raz zmeria a
   // odloží, a znova prečíta len pri skutočnej zmene veľkosti.
+  const hasGrid = relevantMachines.length > 0;
   const columnPxRef = useRef({ dayColPx: 34, nameColPx: 150 });
   const columnUpdateRef = useRef(null);
   useEffect(() => {
@@ -31071,7 +31055,7 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
       ro.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, []);
+  }, [hasGrid]); // mriežka sa po prázdnom filtri vytvorí nanovo — prepojiť zoom a meranie na nový kontajner
 
   // Virtualizácia — vykresľuje sa len to, čo je NAOZAJ vo výreze obrazovky
   // (plus malá rezerva navyše, "overscan", nech nie je vidno prázdno pri
@@ -31090,16 +31074,18 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
       const container = scrollContainerRef.current;
       if (!container) return;
       container.style.setProperty("--gantt-scroll", `${container.scrollLeft}px`);
-      setViewport({
-        scrollTop: container.scrollTop,
-        scrollLeft: container.scrollLeft,
+      const { dayColPx, nameColPx } = columnPxRef.current;
+      const stepPx = dayColPx + 2; // +2 = grid gap
+      // Výrez po krokoch (100 px zvisle, 4 dni vodorovne; zásoba je 200 px / 8 dní) — mriežka sa neprekresľuje pri každej snímke posunu (výkon pri zoome 50 %, 1.1.15).
+      const next = {
+        scrollTop: Math.floor(container.scrollTop / 100) * 100,
+        scrollLeft: Math.floor(container.scrollLeft / (stepPx * 4)) * stepPx * 4,
         clientWidth: container.clientWidth,
         // Pri otvorení, kým nie je zmeraná výška (availH), má kontajner výšku všetkých riadkov — bez stropu by sa raz vykreslili
         // všetky stroje naraz (na objeme 555 riadkov). Viac než výška okna aj tak nie je vidieť (k110-perf).
         clientHeight: Math.min(container.clientHeight, window.innerHeight),
-      });
-      const { dayColPx, nameColPx } = columnPxRef.current;
-      const stepPx = dayColPx + 2; // +2 = grid gap
+      };
+      setViewport((prev) => (prev.scrollTop === next.scrollTop && prev.scrollLeft === next.scrollLeft && prev.clientWidth === next.clientWidth && prev.clientHeight === next.clientHeight ? prev : next));
       const centerIdx = Math.max(0, Math.min(allDays.length - 1, Math.round((container.scrollLeft + container.clientWidth / 2 - nameColPx) / stepPx)));
       const closestIso = allDays[centerIdx];
       if (closestIso) {
@@ -31140,7 +31126,7 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
     };
     container.addEventListener("wheel", onWheel, { passive: false });
     return () => container.removeEventListener("wheel", onWheel);
-  }, [zoomStep]);
+  }, [zoomStep, hasGrid]);
   // Appka si po zmene veľkosti okna/obsahu (napr. iný filter) tiež musí
   // prepočítať výrez nanovo, nielen pri samotnom scrolle.
   useLayoutEffect(() => {
@@ -31174,7 +31160,7 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
     const endIdx = Math.max(0, Math.min(allDays.length - 1, Math.ceil((viewport.scrollLeft + viewport.clientWidth - nameColPx) / stepPx) + OVERSCAN_COLS));
     return { startIdx, endIdx };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allDays.length, viewport.scrollLeft, viewport.clientWidth]);
+  }, [allDays.length, viewport.scrollLeft, viewport.clientWidth, zoom, hasGrid]);
 
   function scrollToDate(iso) {
     try {
@@ -31338,9 +31324,7 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
             onOpenTransportDetail={(note) => setTransportDetail(note)}
             reservationsByMachine={reservationsByMachine}
             colForDate={colForDate}
-            measureBarRef={measureBarRef}
             onOpenJob={onOpenJob}
-            barWidths={barWidths}
             driverById={driverById}
             salespeople={salespeople}
             onOpenReservation={onOpenReservation}
@@ -40694,7 +40678,7 @@ function TodayGroups({ rows, links, empty, userId }) {
             <div className="panel today-grp" data-group={g.key}>
               <div className="today-grp-h">
                 <button type="button" className="today-grp-t" aria-expanded={open} onClick={() => toggle(g)}>
-                  <span className="today-grp-n" style={{ background: TONE_BG[tone], color: TONE[tone] }}>{g.rows.length}</span>
+                  <span className="today-grp-n" style={{ background: TONE_BG[tone], color: TONE[tone] }}>{g.rows.filter((r) => !r.noCount).length}</span>
                   <span className="today-grp-l">{g.title}</span>
                   <span className="today-grp-c" aria-hidden="true">{open ? "⌃" : "⌄"}</span>
                 </button>
@@ -40786,7 +40770,7 @@ function todayOfficeModel({ user, myEmployee, today, tomorrow, jobs, reservation
       actions: [can(user, "job_complete") && { label: "Ukončiť zákazku", onClick: () => onCompleteJob(j) }, { label: "Otvoriť", onClick: () => onOpenJob(j) }] }));
     // 24 pracovných hodín bez schválenia (DB step157 zapísal remindedFrom) — oranžová, po 48 h sa sama zmaže (1.1.8, Rado 4. 12.: 3b).
     const res24 = (r) => !!r.remindedFrom && r.remindedFrom === (r.expiryFrom || r.createdAt);
-    resv.forEach((r) => rows.push({ key: r.id, tag: r.requestedAsJob ? "ŽIADOSŤ O ZÁKAZKU" : "REZERVÁCIA", tone: r.requestedAsJob || res24(r) || (r.expectedStart && r.expectedStart <= tomorrow) ? "warn" : "info", title: `${r.customer || "—"} · ${isModelPiece(r) ? r.model : mcode(r.machineId)} od ${fmtDate(r.expectedStart)}`, sub: <>{!resPendingLive(r, today) && <><span style={{ color: "var(--danger-text)", fontWeight: 600 }}>uplynulá</span> · </>}{res24(r) && <><span style={{ color: "var(--s-wait)", fontWeight: 600 }}>24 h bez schválenia — po 48 h sa sama zmaže</span> · </>}{r.createdBy ? `zadal ${r.createdBy}` : ""}</>, actions: [{ label: "Otvoriť", onClick: () => onOpenReservation(r) }] }));
+    resv.forEach((r) => rows.push({ key: r.id, noCount: !resPendingLive(r, today), tag: r.requestedAsJob ? "ŽIADOSŤ O ZÁKAZKU" : "REZERVÁCIA", tone: r.requestedAsJob || res24(r) || (r.expectedStart && r.expectedStart <= tomorrow) ? "warn" : "info", title: `${r.customer || "—"} · ${isModelPiece(r) ? r.model : mcode(r.machineId)} od ${fmtDate(r.expectedStart)}`, sub: <>{!resPendingLive(r, today) && <><span style={{ color: "var(--danger-text)", fontWeight: 600 }}>uplynulá</span> · </>}{res24(r) && <><span style={{ color: "var(--s-wait)", fontWeight: 600 }}>24 h bez schválenia — po 48 h sa sama zmaže</span> · </>}{r.createdBy ? `zadal ${r.createdBy}` : ""}</>, actions: [{ label: "Otvoriť", onClick: () => onOpenReservation(r) }] }));
     // Revízia/ÚS stroja vyprší ešte počas prenájmu (rovnaké pravidlo ako upozornenie a „Teraz treba“, step97).
     const isoD = isRealISODate;
     const revExp = [];
@@ -42221,7 +42205,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
       {showAdd && (
         <AddSparePartModal
           canManage={canPickDepo}
-          defaultDepo={depo ?? myDepo}
+          defaultDepo={depo ?? (depoOptions.includes(myDepo) ? myDepo : depoOptions[0])}
           depoOptions={depoOptions}
           machines={machines}
           onClose={() => setShowAdd(false)}
@@ -43187,7 +43171,7 @@ function GlobalStyle() {
       .today-tile-n.problem { color: var(--danger-text); }
       .today-tile-n.warn { color: var(--warn); }
       .today-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
-      .today-link { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; white-space: nowrap; text-align: left; }
+      .today-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; white-space: nowrap; text-align: left; }
       button.today-link { cursor: pointer; }
       button.today-link:hover { border-color: var(--text-dim); }
       .today-link b { font-size: 16px; }
@@ -43195,7 +43179,7 @@ function GlobalStyle() {
       .today-link b.warn { color: var(--warn); }
       .today-link.zero { opacity: .6; }
       .today-link-go { color: var(--text-dim); font-size: 18px; line-height: 1; }
-      @media (max-width: 640px) { .today-links { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 0 16px 4px; scrollbar-width: none; } .today-link { min-height: 44px; } }
+      @media (max-width: 640px) { .today-links { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 0 16px 4px; scrollbar-width: none; } }
       .today-tile.zero .today-tile-n, .today-tile.zero .today-tile-go { color: var(--text-dim); }
       .today-tile.zero { background: transparent; }
       .panel.stat-click { width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
@@ -43561,7 +43545,7 @@ function GlobalStyle() {
       .gantt-bar-wrap > .gantt-cell { z-index: 2; } /* text zákazky nad čiarou dňa (nie preškrtnutý), stále vpravo od mena stroja */
       .job-subst { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 0 10px; padding: 0 0 0 10px; border-left: 2px solid var(--border); font-size: 13px; color: var(--text-dim); }
       .job-subst-l { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; cursor: pointer; }
-      .job-subst-l input { width: 18px; height: 18px; margin: 0; }
+      .job-subst-l input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
       .job-subst select { min-height: 36px; font-size: 13px; padding: 2px 8px; max-width: 240px; flex: 1 1 160px; }
       .gantt-scroll[data-zoom="0.5"] .gantt-cell { font-size: 8px !important; }
       .gantt-scroll[data-zoom="0.75"] .gantt-cell { font-size: 9px !important; }
