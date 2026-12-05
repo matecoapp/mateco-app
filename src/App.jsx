@@ -42,12 +42,16 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.12";
+const APP_VERSION = "1.1.13";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.13", items: [
+    { roles: ["obchodnik"], text: "Zákazky: prepínač Moje / Všetky sa ukáže každému obchodníkovi (podľa roly účtu, ako v Servisných tiketoch)." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár: zväčšenie − / + (50 – 150 %) ako v Exceli — mení šírku dní, výšku riadkov aj písmo, stránka ostáva; aj Ctrl + koliesko myši nad kalendárom. Ťuk na percentá vráti 100 %, voľba sa pamätá." },
+  ] },
   { v: "1.1.12", items: [
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár: čiary dní cez zákazky sedia presne s mriežkou aj pri zväčšení prehliadača; poznámka vedenia v žltej pilulke sa zobrazí aj pri dlhom názve zákazníka." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Zákazka: „náhrada za iný model“ je malé políčko priamo pod strojom — aj pri každom ďalšom stroji, keď robíte zákazku na viac strojov." },
@@ -20722,12 +20726,14 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
   const depoOptions = DEPO_OPTIONS;
   // Obchodník sa po prihlásení pozerá prioritne na svoje vlastné zákazky —
   // platforma to prednastaví, ale dá sa to jedným klikom zrušiť a vidieť všetky.
-  const isMyselfObchodnik = user?.role === "obchodnik" && myEmployee?.role === "obchodnik";
+  // Rozhoduje rola účtu ako v Servisných tiketoch (1.1.13, Rado 5. 12.) — nie aj rola karty zamestnanca.
+  const isMyselfObchodnik = user?.role === "obchodnik";
+  const myObchodnikName = myEmployee?.name || user?.name || "";
   // Prepínač Moje / Všetky ako v Servisných tiketoch, voľba sa pamätá pre používateľa (1.1.8, Rado 4. 12.).
   const mineKey = `zakazky_moje_${user?.id || "anon"}`;
   const [mineOnly, setMineOnlyState] = useState(() => { try { return localStorage.getItem(mineKey) !== "0"; } catch { return true; } });
   const setMineOnly = (v) => { setMineOnlyState(v); try { localStorage.setItem(mineKey, v ? "1" : "0"); } catch { /* súkromné okno */ } };
-  const obchodnikFilter = isMyselfObchodnik && mineOnly ? myEmployee.name : ""; // karta zamestnanca môže prísť až po prvom vykreslení
+  const obchodnikFilter = isMyselfObchodnik && mineOnly ? myObchodnikName : ""; // karta zamestnanca môže prísť až po prvom vykreslení
 
   useEffect(() => {
     if (initialQuickCategory) {
@@ -29777,6 +29783,7 @@ function breakdownTooltip(b, technicianNameById) {
   );
 }
 
+const GANTT_ZOOMS = [0.5, 0.75, 1, 1.25, 1.5]; // zväčšenie kalendára (1.1.13)
 const CalendarGrid = React.memo(function CalendarGrid({
   privNotes,
   scrollContainerRef,
@@ -29805,6 +29812,7 @@ const CalendarGrid = React.memo(function CalendarGrid({
   salespeople,
   onOpenReservation,
   compactMode,
+  zoom,
   user,
   jobs,
   reservations,
@@ -30022,7 +30030,7 @@ const CalendarGrid = React.memo(function CalendarGrid({
     t.classList.add("gantt-tip-below");
   };
   return (
-    <div ref={scrollContainerRef} className="gantt-scroll" onScroll={handleCalendarScroll} onMouseOver={tipFlip} onFocus={tipFlip} style={{ overflow: "auto", flex: 1, minHeight: 0, WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", userSelect: "none", WebkitUserSelect: "none" }}>
+    <div ref={scrollContainerRef} className="gantt-scroll" data-zoom={zoom !== 1 ? zoom : undefined} onScroll={handleCalendarScroll} onMouseOver={tipFlip} onFocus={tipFlip} style={{ overflow: "auto", flex: 1, minHeight: 0, WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", userSelect: "none", WebkitUserSelect: "none" }}>
       {/* POZOR: translateZ(0)/transform na TOMTO obale (rodič sticky prvkov)
           bola zlá cesta — mobilný Safari má známu chybu, že position:sticky
           prestane fungovať úplne, keď má nadradený prvok "transform" (aj
@@ -30809,6 +30817,11 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
   useEffect(() => {
     localStorage.setItem("mateco_calendar_compact", compactMode ? "1" : "0");
   }, [compactMode]);
+  // Zväčšenie obsahu kalendára ako v Exceli (1.1.13, Rado 5. 12.: 1b 2b) — šírka dní, výška riadkov a písmo v pásoch; stránka sa nemení.
+  const [zoom, setZoomRaw] = useState(() => { try { const z = Number(localStorage.getItem("mateco_calendar_zoom")); return GANTT_ZOOMS.includes(z) ? z : 1; } catch { return 1; } });
+  const zoomRef = useRef(zoom);
+  const setZoom = useCallback((fn) => setZoomRaw((z) => { const n = typeof fn === "function" ? fn(z) : fn; try { localStorage.setItem("mateco_calendar_zoom", String(n)); } catch { /* súkromné okno */ } return n; }), []);
+  const zoomStep = useCallback((dir) => setZoom((z) => GANTT_ZOOMS[Math.min(GANTT_ZOOMS.length - 1, Math.max(0, GANTT_ZOOMS.indexOf(z) + dir))] ?? 1), [setZoom]);
   const depoOptions = DEPO_OPTIONS;
   // Skutočná šírka bloku zákazky/rezervácie sa nedá spoľahlivo odhadnúť ani
   // vypočítať vopred v CSS/JS (stĺpce sa naťahujú podľa voľného miesta v okne,
@@ -30995,8 +31008,9 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
   // vedieť presnú polohu N-tého riadku bez merania, čo ide len pri pevnej
   // výške). Kratší obsah (bez poznámky) sa v riadku len zarovná na stred
   // (grid nižšie má "alignItems: center").
-  const ROW_HEIGHT = compactMode ? 26 : 40;
-  const DIVIDER_HEIGHT = compactMode ? 18 : 24;
+  const ROW_HEIGHT = Math.round((compactMode ? 26 : 40) * zoom);
+  const DIVIDER_HEIGHT = Math.round((compactMode ? 18 : 24) * Math.max(zoom, 0.75));
+  const compactView = compactMode || ROW_HEIGHT < 34; // nízky riadok — meno stroja a pás v jednom riadku
   const HEADER_HEIGHT = 32;
 
   // Presné rozloženie zhora nadol — riadky strojov AJ deliace čiary kategórií
@@ -31033,16 +31047,22 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
   // rozloženie stránky) pri KAŽDOM kúsku scrollu, appka si ich raz zmeria a
   // odloží, a znova prečíta len pri skutočnej zmene veľkosti.
   const columnPxRef = useRef({ dayColPx: 34, nameColPx: 150 });
+  const columnUpdateRef = useRef(null);
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
     const update = () => {
       const styles = getComputedStyle(container);
+      // Základná šírka dňa z CSS (PC 72 px, mobil 53 px) × zoom — zapíše sa na kontajner, ťahanie aj výrez rátajú s ňou.
+      const baseDay = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gantt-day-col")) || 34;
+      const dayColPx = Math.max(14, Math.round(baseDay * zoomRef.current));
+      if (container.style.getPropertyValue("--gantt-day-col") !== `${dayColPx}px`) container.style.setProperty("--gantt-day-col", `${dayColPx}px`);
       columnPxRef.current = {
-        dayColPx: parseFloat(styles.getPropertyValue("--gantt-day-col")) || 34,
+        dayColPx,
         nameColPx: parseFloat(styles.getPropertyValue("--gantt-name-col")) || 150,
       };
     };
+    columnUpdateRef.current = update;
     update();
     const ro = new ResizeObserver(update);
     ro.observe(container);
@@ -31088,6 +31108,39 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
       }
     });
   }, [allDays]);
+  // Zmena zoomu: nová šírka dňa hneď (ťahanie, výrez, skok na deň) a v strede ostane ten istý deň aj stroj.
+  useLayoutEffect(() => {
+    const prevZoom = zoomRef.current;
+    zoomRef.current = zoom;
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    const { dayColPx: oldDay, nameColPx } = columnPxRef.current;
+    const centerDay = (container.scrollLeft + container.clientWidth / 2 - nameColPx) / (oldDay + 2);
+    const ratioY = prevZoom ? zoom / prevZoom : 1;
+    const centerY = container.scrollTop + container.clientHeight / 2;
+    columnUpdateRef.current?.();
+    if (prevZoom !== zoom) {
+      const newDay = columnPxRef.current.dayColPx;
+      container.scrollLeft = Math.max(0, centerDay * (newDay + 2) + nameColPx - container.clientWidth / 2);
+      container.scrollTop = Math.max(0, centerY * ratioY - container.clientHeight / 2);
+    }
+    handleCalendarScroll();
+  }, [zoom, handleCalendarScroll]);
+  // Ctrl + koliesko (aj štipnutie na touchpade) nad kalendárom = zoom kalendára, nie celej stránky.
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    let acc = 0;
+    const onWheel = (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      acc += e.deltaY;
+      if (Math.abs(acc) < 40) return;
+      zoomStep(acc < 0 ? 1 : -1); acc = 0;
+    };
+    container.addEventListener("wheel", onWheel, { passive: false });
+    return () => container.removeEventListener("wheel", onWheel);
+  }, [zoomStep]);
   // Appka si po zmene veľkosti okna/obsahu (napr. iný filter) tiež musí
   // prepočítať výrez nanovo, nielen pri samotnom scrolle.
   useLayoutEffect(() => {
@@ -31180,6 +31233,14 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
   // mobile (viď @media) sa namiesto toho schovajú za ozubené koliesko vedľa
   // lupy (rovnaký JSX obsah na oboch miestach, nech sa nemusí zdvojovať —
   // len ktoré z dvoch miest appka na danú šírku obrazovky cez CSS ukáže).
+  // − 100 % + stále na očiach vedľa ⚙ (ako v Exceli), nie schované v nastaveniach.
+  const zoomControls = (
+    <div className="seg gantt-zoom" role="group" aria-label="Zväčšenie kalendára">
+      <button type="button" onClick={() => zoomStep(-1)} disabled={zoom <= GANTT_ZOOMS[0]} aria-label="Zmenšiť kalendár" title="Zmenšiť (Ctrl + koliesko)">−</button>
+      <button type="button" className="tnum" onClick={() => setZoom(1)} aria-label={`Zväčšenie ${Math.round(zoom * 100)} %, späť na 100 %`} title="Späť na 100 %">{Math.round(zoom * 100)} %</button>
+      <button type="button" onClick={() => zoomStep(1)} disabled={zoom >= GANTT_ZOOMS[GANTT_ZOOMS.length - 1]} aria-label="Zväčšiť kalendár" title="Zväčšiť (Ctrl + koliesko)">+</button>
+    </div>
+  );
   const settingsControls = (
     <>
       <div className="seg" role="group" aria-label="Hustota riadkov">
@@ -31221,6 +31282,7 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
           </select>
           {/* k71e D4: pole sa zúži s oknom (300 px od ~1190 px), nech sa lišta pri 1101–1189 px nezalomí; pod ~1145 px je nápoveda orezaná, celá je v title/aria-label */}
           <SearchInput placeholder="Stroj, zákazník… (viac oddeľte čiarkou)" title="Stroj, zákazník… (viac oddeľte čiarkou)" value={search} onChange={setSearch} style={{ width: "clamp(200px, calc(100vw - 890px), 300px)", minWidth: 180 }} />
+          {zoomControls}
           <GearPopover>{settingsControls}</GearPopover>
           <button type="button" className="btn btn-ghost header-icon-btn tip-now" data-tip="Legenda" aria-label="Legenda" onClick={() => setLegendOpen(true)} style={{ color: "var(--text-dim)" }}>ⓘ</button>
         </div>
@@ -31261,7 +31323,8 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
             allDays={allDays}
             today={today}
             todayCellRef={todayCellRef}
-            compactMode={compactMode}
+            compactMode={compactView}
+            zoom={zoom}
             layoutItems={layoutItems}
             visibleRowRange={visibleRowRange}
             visibleColRange={visibleColRange}
@@ -43500,6 +43563,13 @@ function GlobalStyle() {
       .job-subst-l { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; cursor: pointer; }
       .job-subst-l input { width: 18px; height: 18px; margin: 0; }
       .job-subst select { min-height: 36px; font-size: 13px; padding: 2px 8px; max-width: 240px; flex: 1 1 160px; }
+      .gantt-scroll[data-zoom="0.5"] .gantt-cell { font-size: 8px !important; }
+      .gantt-scroll[data-zoom="0.75"] .gantt-cell { font-size: 9px !important; }
+      .gantt-scroll[data-zoom="1.25"] .gantt-cell { font-size: 12px !important; }
+      .gantt-scroll[data-zoom="1.5"] .gantt-cell { font-size: 13px !important; }
+      .gantt-zoom { flex: 0 0 auto !important; width: auto !important; display: inline-flex !important; }
+      .gantt-zoom button { min-width: 40px; font-weight: 700; padding: 0 8px; }
+      .gantt-zoom button:nth-child(2) { min-width: 58px; font-weight: 600; font-size: 13px; }
       .gantt-priv-pill { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #f6d55c; color: #3d2f00; font-weight: 700; font-size: 10px; line-height: 1.3; white-space: nowrap; } /* poznámka vedenia za textom (1.1.11) */
       /* Porucha stroja v kalendári — pás ako zákazka (CalendarGrid, breakPieces). */
       /* Stroj na predaj (salePieces): plný takmer čierny pás; v tmavom režime svetlý obrys, aby nesplýval s pozadím. */
@@ -44966,7 +45036,7 @@ function GlobalStyle() {
       .cal-depo-sel { display: none; }
       @media (max-width: 1000px) and (pointer: coarse) and (hover: none) and (orientation: landscape), (max-width: 1000px) and (max-height: 500px) {
         .cal-bar { margin-bottom: 8px !important; gap: 8px !important; }
-        .app-shell .cal-bar .seg { display: none !important; } /* na šírku depá len výberom (pás by zabral 2 riadky) */
+        .app-shell .cal-bar .seg:not(.gantt-zoom) { display: none !important; } /* na šírku depá len výberom (pás by zabral 2 riadky); zoom ostáva */
         .cal-bar .cal-depo-sel { display: block; width: 150px; }
         .cal-bar > div { width: auto !important; }
         .cal-bar > div:last-child { margin: 0 0 0 auto !important; }
