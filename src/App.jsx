@@ -42,12 +42,21 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.15";
+const APP_VERSION = "1.1.16";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.16", items: [
+    { roles: null, text: "Na mobile upratané ovládanie zoznamov: v 1. riadku depo (tlačidlo s výberom), hľadanie, Filtre (číslo = koľko je zapnutých) a hlavná akcia; v 2. riadku stav. Zoradenie, obdobie a „Kde je stroj“ sú vo Filtroch zospodu. Popis stránky je skrátený, ťuknutím sa rozbalí." },
+    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Dáta požičovne › Stroje na mobile: počty (Na zákazke, Voľné, V poruche…) sú posuvný riadok pod hľadaním; ťuk zapne filter." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Prepravy na mobile: depo, hľadanie a šofér v jednom riadku, Rýchly prehľad hneď pod nimi; Osobný odber / vrátenie v depe je zbalený (ťukom sa rozbalí)." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár na mobile: ovládanie v jednom riadku — depo, mesiac, hľadanie a ⚙ (v ⚙ je zväčšenie, legenda a Prejsť na dnešok). Predvolene 75 % a kompaktné zobrazenie, dá sa zmeniť v ⚙." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár na mobile: ťuknutie na zákazku, rezerváciu, poruchu, predaj alebo stroj ukáže zospodu rýchly náhľad; kartu otvorí tlačidlo Otvoriť." },
+    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Rámcové zmluvy a Blacklist: pole na hľadanie (názov, IČO, číslo RZ, poznámky; viac výrazov oddeľte čiarkou)." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár, kompaktné zobrazenie: model stroja je vždy celý, pri úzkom stĺpci sa skráti sériové číslo (celé je v náhľade a v bublinke)." },
+  ] },
   { v: "1.1.15", items: [
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár: plynulejšie posúvanie; zväčšenie 75 – 150 % (50 % bolo pri veľa strojoch trhané); pri zväčšení nad 100 % pásy zákaziek nepresvitajú pod menom stroja." },
     { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Kontrola stroja: rámik „Stroj je už nahlásený v servise“ je hneď pod hlavičkou kontroly, nie až pri záberoch." },
@@ -5533,7 +5542,7 @@ function FilterPopover({ activeCount, onClear, children }) {
     return () => document.removeEventListener("keydown", esc);
   }, [open]);
   return (
-    <div style={{ position: "relative" }} ref={btnRef}>
+    <div className="filter-pop-wrap" style={{ position: "relative" }} ref={btnRef}>
       <button
         className="btn btn-outline"
         onClick={() => setOpen((v) => !v)}
@@ -5851,14 +5860,56 @@ function TabSwitcher({ options, active, onSelect, children }) {
 }
 
 // Jeden výber depa (k36): pás skratiek s „Všetky“; vzhľad pre všetky .seg[aria-label="Depo"] je v CSS (PC pás, mobil posuvný pás).
-function DepoSeg({ value, onChange, options = DEPO_OPTIONS }) {
+function DepoSeg({ value, onChange, options = DEPO_OPTIONS, counts, mobSelOutside }) {
   return (
-    <div className="seg" role="group" aria-label="Depo">
+    <>
+    {/* Mobil na výšku: depo ako tmavé tlačidlo s výberom (ako Kalendár), pás skratiek sa skryje (1.1.15, Rado 6. 12.: 1b) */}
+    <div className={`seg${mobSelOutside ? " seg-mhide" : ""}`} role="group" aria-label="Depo">
       <button type="button" className={!value ? "on" : ""} aria-pressed={!value} onClick={() => onChange(null)}>Všetky</button>
       {options.map((d) => (
         <button key={d} type="button" title={d} className={value === d ? "on" : ""} aria-pressed={value === d} onClick={() => onChange(value === d ? null : d)}>{DEPO_SHORT_LABELS[d] || d}</button>
       ))}
     </div>
+    {!mobSelOutside && <DepoSelMob value={value} onChange={onChange} options={options} counts={counts} />}
+    </>
+  );
+}
+// Mobil na výšku: depo ako tmavé tlačidlo s výberom; pás skratiek hneď za ním sa skryje (CSS .depo-sel-mob + .seg).
+function DepoSelMob({ value, onChange, options, counts, allLabel = "Všetky" }) {
+  return (
+    <select className="depo-sel-mob" aria-label="Depo" value={value || ""} onChange={(e) => onChange(e.target.value || null)}>
+      <option value="">{allLabel}{counts && counts[""] ? ` ${counts[""]}` : ""}</option>
+      {options.map((d) => <option key={d} value={d}>{DEPO_SHORT_LABELS[d] || d || "Bez depa"}{counts && counts[d] ? ` ${counts[d]}` : ""}</option>)}
+    </select>
+  );
+}
+// Mobil: menej častý filter (zoradenie, obdobie, kde je stroj…) za tlačidlom „Filtre (n)“ s panelom zospodu; na PC ostáva v riadku ako doteraz (display: contents).
+function MobileFilters({ count = 0, label = "Filtre", children, resultCount, mobileOnly }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [open]);
+  return (
+    <>
+      {!mobileOnly && <div className="mf-inline">{children}</div>}
+      <button type="button" className="mf-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+        {label}{count > 0 && <span className="mf-n" aria-label={`zapnuté ${count}`}>{count}</span>} <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="cal-pv-wrap" onClick={() => setOpen(false)}>
+          <div className="cal-pv mf-sheet" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+            <div className="cal-pv-grab" aria-hidden="true" />
+            <button type="button" className="cal-pv-x" aria-label="Zavrieť filtre" onClick={() => setOpen(false)}>✕</button>
+            <div className="cal-pv-t">{label}</div>
+            <div className="mf-body">{children}</div>
+            <button type="button" className="btn btn-accent cal-pv-go" onClick={() => setOpen(false)}>{resultCount != null ? `Zobraziť ${resultCount}` : "Hotovo"}</button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 // Kde je stroj fyzicky (žiadosť vedúceho servisu, 878): u zákazníka = odovzdaný na zákazke alebo čaká na zvoz — rovnako ako text „Depo / Zákazka“ v riadku tiketu.
@@ -6969,6 +7020,12 @@ function DispatcherApp() {
   useEffect(() => {
     document.body.classList.toggle("dark", darkMode);
   }, [darkMode]);
+  // Mobil: popis stránky (.page-intro) je skrátený na 1 riadok s ⓘ, ťuk ho rozbalí (1.1.15, Rado 6. 12.).
+  useEffect(() => {
+    const tap = (e) => { const p = e.target.closest?.(".page-intro"); if (p && !e.target.closest("a, button, input, select")) p.classList.toggle("open"); };
+    document.addEventListener("click", tap);
+    return () => document.removeEventListener("click", tap);
+  }, []);
 
   // Jednoduchý zdieľaný "toast" na potvrdenie odoslania (nahlásenie
   // poškodenia, nová zákazka/rezervácia, kontaktná osoba a pod.) — predtým
@@ -15094,6 +15151,7 @@ function DispatcherApp() {
             return planMode === "gantt" ? (
               <TechnicianPlanner
                 extraFilters={techFilters}
+                extraFiltersCount={planTechnicianFilter ? 1 : 0}
                 technicians={technicians}
                 assignments={planAssignments}
                 machines={enrichedMachines}
@@ -18314,10 +18372,16 @@ function RecordsTableView({ title, importWhat, fields, items, dupKeys, onAdd, on
   const [showAdd, setShowAdd] = useState(false);
   const [editing, setEditing] = useState(null);
   const [showImport, setShowImport] = useState(false);
+  // Hľadanie vo všetkých stĺpcoch, viac výrazov oddelených čiarkou (1.1.15, Rado 5. 12.)
+  const [search, setSearch] = useState("");
+  const terms = searchTerms(search);
+  const shownItems = terms.length ? items.filter((it) => { const hay = fields.map((f) => (f.type === "date" && it[f.key] ? `${it[f.key]} ${fmtDate(it[f.key])}` : it[f.key] ?? "")).join(" "); return terms.every((t) => textHit(hay, t)); }) : items;
   return (
     <div>
       <div className="tbar">
         <h1 className="page-h1" style={{ margin: 0 }}>{title}</h1>
+        <SearchInput placeholder="Hľadať (viac oddeľte čiarkou)" title="Hľadať v názve, IČO, čísle a poznámkach (viac oddeľte čiarkou)" value={search} onChange={setSearch} style={{ width: 280, minWidth: 180 }} />
+        {terms.length > 0 && <span className="tnum" style={{ color: "var(--text-dim)", fontSize: 13 }}>{shownItems.length} z {items.length}</span>}
         {canEdit && (
           <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
             {canImport && <button className="btn btn-outline" onClick={() => setShowImport(true)}>Import CSV</button>}
@@ -18334,10 +18398,10 @@ function RecordsTableView({ title, importWhat, fields, items, dupKeys, onAdd, on
             </tr>
           </thead>
           <tbody>
-            {items.length === 0 && (
-              <tr><td className="td-plain" colSpan={fields.length + 1} style={{ textAlign: "center", padding: 30, color: "var(--text-dim)" }}>Zatiaľ žiadne záznamy.</td></tr>
+            {shownItems.length === 0 && (
+              <tr><td className="td-plain" colSpan={fields.length + 1} style={{ textAlign: "center", padding: 30, color: "var(--text-dim)" }}>{items.length ? "Nič sa nenašlo." : "Zatiaľ žiadne záznamy."}</td></tr>
             )}
-            {[...items].sort(byKeys((x) => x[customerNameKey])).map((item) => (
+            {[...shownItems].sort(byKeys((x) => x[customerNameKey])).map((item) => (
               <tr key={item.id} className={customerNameKey === "nazovZakaznika" ? "row-problem" : ""}>
                 {fields.map((f, i) => {
                   const v = item[f.key];
@@ -20574,8 +20638,8 @@ function Dashboard({
   const tileFilter = (id) => ({ on: statusFilter === id, onClick: () => setStatusFilter(statusFilter === id ? "all" : id) });
 
   return (
-    <div>
-      <div className="stat-tiles" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px,1fr))", gap: 12, marginBottom: 16 }}>
+    <div className="stroje-m">
+      <div className="stat-tiles stat-chips-m" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px,1fr))", gap: 12, marginBottom: 16 }}>
         <StatCard label="Strojov celkom" value={stats.total} />
         {/* Klik na dlaždicu = filter tabuľky, druhý klik ho vypne (návrh z6). */}
         <StatCard label="Na zákazke" value={stats.onJob} {...tileFilter("active")} />
@@ -20587,7 +20651,7 @@ function Dashboard({
         <StatCard label="⚠ Po termíne" value={stats.overdue} color={stats.overdue > 0 ? "var(--warn)" : undefined} {...tileFilter("overdue")} />
       </div>
 
-      <div className="tbar">
+      <div className="tbar mbar">
         <SearchInput placeholder="Stroj, zákazník… (viac oddeľte čiarkou)" value={search} onChange={setSearch} style={{ minWidth: 300 }} />
         <FilterPopover activeCount={activeFilterCount} onClear={clearFilters}>
           <div style={{ marginBottom: 12 }}>
@@ -20621,7 +20685,7 @@ function Dashboard({
           <button className="btn btn-outline who-hide-mobile" onClick={onExportCsv}>Export CSV</button>
         )}
         {can(user, "machine_add") && (
-          <button className="btn btn-accent" onClick={onAddMachine}>+ Pridať stroj</button>
+          <button className="btn btn-accent mbar-act" onClick={onAddMachine} aria-label="Pridať stroj">+<span className="who-hide-mobile"> Pridať stroj</span></button>
         )}
         <span className="who-hide-mobile">
           <KebabMenu label="⋯" name="Ďalšie akcie" actions={[
@@ -20866,9 +20930,10 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
   const bucketCount = (id) => jobs.filter((j) => statusBucket(j) === id && matchesSearchAndDepo(j)).length;
   return (
     <div>
-      <div style={{ display: "flex", gap: 10, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
+      <div className="mbar jobs-bar" style={{ display: "flex", gap: 10, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
+        <DepoSelMob value={depoFilter} onChange={setDepoFilter} options={depoOptions} />
         <SearchInput placeholder="Hľadať stroj, zákazníka…" value={search} onChange={setSearch} style={{ minWidth: 260 }} />
-        <div className="jobs-filt chip-scroll">
+        <div className="jobs-filt chip-scroll mbar-row2">
         <div className="fchips" role="group" aria-label="Stav zákazky">
           {filterButtons.map((f) => (
             <button key={f.id} type="button" className={`fchip${activeFilters.has(f.id) ? " on" : ""}`} aria-pressed={activeFilters.has(f.id)} onClick={() => toggleFilter(f.id)}>
@@ -20876,9 +20941,9 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
             </button>
           ))}
         </div>
-        <DepoSeg value={depoFilter} onChange={setDepoFilter} options={depoOptions} />
+        <DepoSeg value={depoFilter} onChange={setDepoFilter} options={depoOptions} mobSelOutside />
         {isMyselfObchodnik && (
-          <div className="seg chip-scroll" role="group" aria-label="Zákazky obchodníka">
+          <div className="seg chip-scroll mbar-mhide" role="group" aria-label="Zákazky obchodníka">
             <button type="button" className={mineOnly ? "on" : ""} aria-pressed={mineOnly} onClick={() => setMineOnly(true)}>Moje</button>
             <button type="button" className={!mineOnly ? "on" : ""} aria-pressed={!mineOnly} onClick={() => setMineOnly(false)}>Všetky</button>
           </div>
@@ -20894,8 +20959,16 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
       )}
         </div>
         <div className="jobs-tright" style={{ display: "flex", gap: 10, marginLeft: "auto" }}>
-          <SortSelect ls={ls} when="always" cols={[["zakaznik", "Zákazník"], ["stroj", "Stroj"], ["zaciatok", "Začiatok"], ["koniec", "Koniec"], ["obchodnik", "Obchodník"], ["sofer", "Šofér"], ["stav", "Stav"]]} />
-          {can(user, "job_import_csv") && <button className="btn btn-ghost" onClick={onImportJobs}>Import CSV</button>}
+          <MobileFilters count={isMyselfObchodnik && !mineOnly ? 1 : 0}>
+            {isMyselfObchodnik && (
+              <div className="seg m-only-flex" role="group" aria-label="Zákazky obchodníka (mobil)">
+                <button type="button" className={mineOnly ? "on" : ""} aria-pressed={mineOnly} onClick={() => setMineOnly(true)}>Moje</button>
+                <button type="button" className={!mineOnly ? "on" : ""} aria-pressed={!mineOnly} onClick={() => setMineOnly(false)}>Všetky</button>
+              </div>
+            )}
+            <SortSelect ls={ls} when="always" cols={[["zakaznik", "Zákazník"], ["stroj", "Stroj"], ["zaciatok", "Začiatok"], ["koniec", "Koniec"], ["obchodnik", "Obchodník"], ["sofer", "Šofér"], ["stav", "Stav"]]} />
+          </MobileFilters>
+          {can(user, "job_import_csv") && <button className="btn btn-ghost who-hide-mobile" onClick={onImportJobs}>Import CSV</button>}
           {can(user, "job_clear_all") && <KebabMenu label="⋯" name="Ďalšie akcie" actions={[{ label: "Vymazať všetky zákazky", danger: true, onClick: onClearAll }]} />}
         </div>
       </div>
@@ -21486,6 +21559,7 @@ function TransportsOverview({ dnes, damages, jobs, drivers, jobDispatcher, machi
   // Zámok podľa roly ÚČTU — aj keď záznam zamestnanca chýba alebo má inú rolu,
   // externý šofér nikdy neuvidí cudzie prepravy (bez prepojenia neuvidí nič).
   const isLockedExternalSofer = user?.role === "externy_sofer";
+  const [selfOpen, setSelfOpen] = useState(() => { try { return !window.matchMedia("(max-width: 720px)").matches; } catch { return true; } });
   const [driverFilter, setDriverFilterRaw] = useState(() => (isMyselfSofer ? myEmployee?.id || "__none__" : isLockedExternalSofer ? myEmployee?.id || "__none__" : ""));
   const setDriverFilter = isLockedExternalSofer ? () => {} : setDriverFilterRaw;
   const effectiveDriverFilter = isLockedExternalSofer ? myEmployee?.id || "__none__" : driverFilter;
@@ -21763,15 +21837,16 @@ function TransportsOverview({ dnes, damages, jobs, drivers, jobDispatcher, machi
     return d === today ? `Dnes · ${base}` : d === tomorrow ? `Zajtra · ${base}` : d < today ? `⚠ Mešká · ${base}` : base;
   };
   const dayKeys = [...new Set([today, tomorrow, ...filtered.map((t) => t.date)])].sort();
+  // Mobil: Osobný odber je zbalený pod Rýchlym prehľadom (1.1.15), na PC ostáva otvorený navrchu.
 
   return (
-    <div>
+    <div className="prepr-m">
       {selfTransports.length > 0 && (
-        <div className="panel" style={{ padding: 14, marginBottom: 14 }}>
-          <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".06em", color: "var(--text-dim)", marginBottom: 8 }}>
-            <NavIcon id="budova" size={16} /> Osobný odber / vrátenie v depe (vlastná doprava — rieši checker)
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div className={`panel self-tr${selfOpen ? " open" : ""}`} style={{ padding: 14, marginBottom: 14 }}>
+          <button type="button" className="self-tr-h" aria-expanded={selfOpen} onClick={() => setSelfOpen((o) => !o)} style={{ all: "unset", cursor: "pointer", display: "block", width: "100%", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".06em", color: "var(--text-dim)", marginBottom: 8 }}>
+            <NavIcon id="budova" size={16} /> Osobný odber / vrátenie v depe (vlastná doprava — rieši checker) <span className="m-txt">· {selfTransports.length} {selfOpen ? "⌃" : "⌄"}</span>
+          </button>
+          <div className="self-tr-b" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             {selfTransports.map((t) => {
               const m = machineById[t.machineId];
               return (
@@ -21820,13 +21895,13 @@ function TransportsOverview({ dnes, damages, jobs, drivers, jobDispatcher, machi
           </div>
         </div>
       )}
-      <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap", alignItems: "center" }}>
+      <div className="mbar prepr-bar" style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap", alignItems: "center" }}>
         <SearchInput placeholder="Hľadať stroj, zákazníka…" value={search} onChange={setSearch} style={{ minWidth: 260 }} />
         <div className="tr-filt2">
         {isLockedExternalSofer ? (
           <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-dim)" }}>Vaše prepravy: {myEmployee.name}</div>
         ) : (
-          <select aria-label="Šofér" value={driverFilter} onChange={(e) => setDriverFilter(e.target.value)} style={{ minWidth: 200, minHeight: 40 }}>
+          <select className="drv-sel" aria-label="Šofér" value={driverFilter} onChange={(e) => setDriverFilter(e.target.value)} style={{ minWidth: 200, minHeight: 40 }}>
             <option value="">— všetci šoféri —</option>
             <option value="unassigned">Nepridelené</option>
             {driverOptionsGrouped(drivers)}
@@ -22194,18 +22269,20 @@ function AdministrativaView({ employees, profiles, user, onAdd, onEdit, onArchiv
           ⚠ Duplicitný záznam — {duplicateKeys.map((k) => `"${nameDisplay[k]}" (${nameCounts[k]}×)`).join(", ")}. Skontrolujte nižšie (označené) a {isAdminUser(user) ? "jeden zo záznamov zmažte" : "nahláste to administrátorovi"}.
         </div>
       )}
-      <div className="tbar">
+      <div className="tbar mbar">
         <SearchInput placeholder="Hľadať zamestnanca…" value={search} onChange={setSearch} style={{ minWidth: 260 }} />
-        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14 }}>
-          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-          Zobraziť archivovaných
-        </label>
-        <select aria-label="Rola" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} style={{ minHeight: 40 }}>
-          <option value="">Všetky roly</option>
-          {ROLES.filter((r) => manageableRoles.includes(r.id)).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-        </select>
+        <MobileFilters count={(showArchived ? 1 : 0) + (roleFilter ? 1 : 0)}>
+          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14 }}>
+            <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+            Zobraziť archivovaných
+          </label>
+          <select aria-label="Rola" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} style={{ minHeight: 40 }}>
+            <option value="">Všetky roly</option>
+            {ROLES.filter((r) => manageableRoles.includes(r.id)).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+          </select>
+        </MobileFilters>
         <DepoSeg value={depoFilter || null} onChange={(d) => setDepoFilter(d || "")} options={depoOptions} />
-        <button className="btn btn-accent" style={{ marginLeft: "auto" }} onClick={onAdd}>+ Pridať zamestnanca</button>
+        <button className="btn btn-accent mbar-act" style={{ marginLeft: "auto" }} onClick={onAdd} aria-label="Pridať zamestnanca">+<span className="who-hide-mobile"> Pridať zamestnanca</span></button>
       </div>
       {(ours.length > 0 || externals.length === 0) && table(ours, false)}
       {externals.length > 0 && (
@@ -22529,13 +22606,15 @@ function CustomersView({ customers, jobs, blacklist, user, onAdd, onImport, onOp
 
   return (
     <div>
-      <div className="tbar">
+      <div className="tbar mbar">
         <SearchInput placeholder="Hľadať firmu… (viac oddeľte čiarkou)" value={search} onChange={setSearch} style={{ minWidth: 260 }} />
-        <SortSelect ls={ls} cols={[["firma", "Firma"], ["ico", "IČO"], ["odberatel", "Číslo odberateľa"], ["kontakty", "Kontaktné osoby"], ["zakazky", "Aktívne zákazky"]]} />
+        <MobileFilters count={0}>
+          <SortSelect ls={ls} cols={[["firma", "Firma"], ["ico", "IČO"], ["odberatel", "Číslo odberateľa"], ["kontakty", "Kontaktné osoby"], ["zakazky", "Aktívne zákazky"]]} />
+        </MobileFilters>
         {canAdd && (
-          <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
-            {isAdminUser(user) && <button className="btn btn-outline" onClick={onImport}>Import CSV</button>}
-            <button className="btn btn-accent" onClick={onAdd}>+ Pridať zákazníka</button>
+          <div className="mbar-act" style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
+            {isAdminUser(user) && <button className="btn btn-outline who-hide-mobile" onClick={onImport}>Import CSV</button>}
+            <button className="btn btn-accent" onClick={onAdd} aria-label="Pridať zákazníka">+<span className="who-hide-mobile"> Pridať zákazníka</span></button>
           </div>
         )}
       </div>
@@ -30250,8 +30329,9 @@ const CalendarGrid = React.memo(function CalendarGrid({
                     // obrazovku zmestí výrazne viac riadkov naraz.
                     <div style={{ display: "flex", alignItems: "baseline", gap: 6, overflow: "hidden", fontSize: 11, lineHeight: `${ROW_HEIGHT}px` }}>
                       {/* Typ stroja prvý, potom číslo stroja (dispečeri, 1.1.0 bod 61) */}
-                      {m.type && <span style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{m.type}</span>}
-                      <span className="mono" style={{ fontWeight: 600, color: "var(--accent-dark)", whiteSpace: "nowrap", flexShrink: 0 }}>{m.code}</span>
+                      {/* Model má prednosť — skracuje sa sériové číslo (požičovňa, Rado 5. 12., 1.1.16) */}
+                      {m.type && <span style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", flexShrink: 0, maxWidth: "100%" }}>{m.type}</span>}
+                      <span className="mono" style={{ fontWeight: 600, color: "var(--accent-dark)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{m.code}</span>
                     </div>
                   ) : (
                     <>
@@ -30758,6 +30838,56 @@ const CalendarGrid = React.memo(function CalendarGrid({
   );
 });
 
+// Mobil: prvé ťuknutie v kalendári ukáže rýchly náhľad zospodu, kartu otvorí až tlačidlo (1.1.15, Rado 5. 12.: 1b).
+const calPhone = () => { try { return !!window.matchMedia?.("(max-width: 720px), (pointer: coarse) and (max-height: 500px)").matches; } catch { return false; } };
+function CalPreviewSheet({ pv, onClose, machineById, driverById, salespeople }) {
+  const btnRef = useRef(null);
+  useEffect(() => {
+    btnRef.current?.focus();
+    const esc = (e) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [pv, onClose]);
+  const { kind, item } = pv;
+  const m = kind === "stroj" ? item : machineById[item?.machineId || item?.saleMachineId || item?.damage?.machineId];
+  const mLine = m ? <>{m.type ? `${m.type} · ` : ""}<b className="mono" style={{ color: "var(--accent-dark)" }}>{m.code}</b>{m.depo ? ` · depo ${m.depo}` : ""}</> : item?.model || "—";
+  const dr = (id) => driverById?.[id]?.name;
+  const rows = [];
+  let eyebrow = "", title = "", go = "Otvoriť";
+  if (kind === "zakazka") {
+    eyebrow = item.notRealized ? "Nerealizovaná zákazka" : "Zákazka"; title = item.customer || "—"; go = "Otvoriť zákazku";
+    rows.push(["Stroj", mLine], ["Termín", `${fmtDate(jobFrom(item))} – ${item.endDate ? fmtDate(jobTo(item)) : "bez konca"}${item.toLocation ? ` · ${item.toLocation}` : ""}`]);
+    rows.push(["Prepravy", `${item.selfPickup ? "Osobný odber" : `Vývoz ${fmtDate(item.departureDate || item.startDate)} · ${dr(item.driverId) || "bez šoféra"}`} — ${item.selfReturn ? "osobné vrátenie" : `zvoz ${item.endDate ? fmtDate(item.pickupDate || item.endDate) : "—"} · ${dr(item.returnDriverId) || "bez šoféra"}`}`]);
+    if (item.obchodnik) rows.push(["Obchodník", item.obchodnik]);
+  } else if (kind === "rezervacia") {
+    eyebrow = item.status === "approved" ? "Schválená rezervácia" : "Nezáväzná rezervácia"; title = item.customer || "—"; go = "Otvoriť rezerváciu";
+    rows.push(["Stroj", m ? mLine : item.model || "—"], ["Termín", `${fmtDate(item.expectedStart)} – ${item.expectedEnd ? fmtDate(item.expectedEnd) : "bez konca"}${item.toLocation ? ` · ${item.toLocation}` : ""}`]);
+    if (item.obchodnik) rows.push(["Obchodník", item.obchodnik]);
+  } else if (kind === "porucha") {
+    const d = item.damage; eyebrow = d.prepCheck ? "Príprava do požičovne" : "Porucha"; title = d.popis || "Porucha"; go = "Otvoriť";
+    rows.push(["Stroj", mLine], ["Nahlásené", `${fmtDate(d.dateReported)}${d.reportedBy ? ` · ${d.reportedBy}` : ""}`]);
+    if (d.opravaDatum) rows.push(["Oprava", fmtDate(d.opravaDatum)]);
+  } else if (kind === "predaj") {
+    eyebrow = "Na predaj"; title = item.customer || "Predaj stroja"; go = "Otvoriť predaj"; rows.push(["Stroj", mLine]);
+  } else {
+    eyebrow = "Stroj"; title = m?.type || m?.code || "Stroj"; go = "Otvoriť kartu stroja";
+    rows.push(["Číslo", <><b className="mono" style={{ color: "var(--accent-dark)" }}>{m?.code}</b>{m?.depo ? ` · depo ${m.depo}` : ""}</>]);
+    const rs = machineRevState(m); if (rs) rows.push(["Stav", rs.text]);
+    if (m?.note) rows.push(["Poznámka", m.note]);
+  }
+  return (
+    <div className="cal-pv-wrap" onClick={onClose}>
+      <div className="cal-pv" role="dialog" aria-modal="true" aria-label={`${eyebrow}: ${title}`} onClick={(e) => e.stopPropagation()}>
+        <div className="cal-pv-grab" aria-hidden="true" />
+        <button type="button" className="cal-pv-x" aria-label="Zavrieť náhľad" onClick={onClose}>✕</button>
+        <div className="cal-pv-k">{eyebrow}</div>
+        <div className="cal-pv-t">{title}</div>
+        {rows.map(([k, v]) => <div key={k}><div className="cal-pv-k">{k}</div><div>{v}</div></div>)}
+        <button ref={btnRef} type="button" className="btn btn-accent cal-pv-go" onClick={() => { onClose(); pv.open(); }}>{go} ›</button>
+      </div>
+    </div>
+  );
+}
 function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, reservations, damages, salespeople, today, driverById, drivers, user, machineModels, onOpenCard, onOpenJob, onOpenReservation, onAddJob, onAddReservation, onUpdateJob, onUpdateReservation, departedJobIds, transportNotes, onAddTransportNote, onConfirmTransportNote, onDeleteTransportNote, onOpenDamage, technicians }) {
   const [breakdownChoice, setBreakdownChoice] = useState(null); // { machineId, date, damage }
   // Stroj z flotily so schválenou prípravou na predaj: pás „Na predaj“ od schválenia do zrušenia / archivácie (1.0.876).
@@ -30829,7 +30959,19 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
   // Kompaktný/bežný pohľad — každý si to nastaví sám (uložené v localStorage
   // v tomto prehliadači, nie za celú appku/účet), zostáva to zapamätané aj po
   // obnovení stránky.
-  const [compactMode, setCompactMode] = useState(() => localStorage.getItem("mateco_calendar_compact") === "1");
+  const [preview, setPreview] = useState(null);
+  const closePreview = useCallback(() => setPreview(null), []);
+  const pvMachineById = useMemo(() => Object.fromEntries((machines || []).map((m) => [m.id, m])), [machines]);
+  const pvOpenCard = useCallback((m) => (calPhone() ? setPreview({ kind: "stroj", item: m, open: () => onOpenCard(m) }) : onOpenCard(m)), [onOpenCard]);
+  const pvOpenJob = useCallback((j) => (calPhone() ? setPreview({ kind: "zakazka", item: j, open: () => onOpenJob(j) }) : onOpenJob(j)), [onOpenJob]);
+  const pvOpenReservation = useCallback((r) => (calPhone() ? setPreview({ kind: "rezervacia", item: r, open: () => onOpenReservation(r) }) : onOpenReservation(r)), [onOpenReservation]);
+  const pvOpenSale = useMemo(() => (onOpenSale ? (d) => (calPhone() ? setPreview({ kind: "predaj", item: d, open: () => onOpenSale(d) }) : onOpenSale(d)) : undefined), [onOpenSale]);
+  const [compactMode, setCompactMode] = useState(() => {
+    // Mobil (na výšku): predvolene 75 % a kompaktné — každému raz prepnuté, potom si to každý mení sám (1.1.15, Rado 5. 12.: 2a 3b).
+    try { if (window.matchMedia?.("(max-width: 720px)").matches && localStorage.getItem("mateco_calendar_mobile_v1") !== "1") {
+      localStorage.setItem("mateco_calendar_zoom", "0.75"); localStorage.setItem("mateco_calendar_compact", "1"); localStorage.setItem("mateco_calendar_mobile_v1", "1"); } } catch { /* súkromné okno */ }
+    try { return localStorage.getItem("mateco_calendar_compact") === "1"; } catch { return false; }
+  });
   useEffect(() => {
     localStorage.setItem("mateco_calendar_compact", compactMode ? "1" : "0");
   }, [compactMode]);
@@ -31229,6 +31371,10 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
   );
   const settingsControls = (
     <>
+      {/* Mobil na výšku: zväčšenie a legenda sú v ⚙, lišta ostane v jednom riadku (1.1.15, Rado 5. 12.: 1b) */}
+      <div className="cal-gear-mob"><span>Zväčšenie</span>{zoomControls}</div>
+      <button type="button" className="btn btn-outline cal-gear-mob" onClick={() => setLegendOpen(true)}>ⓘ Legenda farieb</button>
+      <button type="button" className="btn btn-outline cal-gear-mob" onClick={() => goToToday()}>Prejsť na dnešok</button>
       <div className="seg" role="group" aria-label="Hustota riadkov">
         <button type="button" className={!compactMode ? "on" : ""} aria-pressed={!compactMode} onClick={() => setCompactMode(false)}>Normálny</button>
         <button type="button" className={compactMode ? "on" : ""} aria-pressed={compactMode} onClick={() => setCompactMode(true)}>Kompaktný</button>
@@ -31263,18 +31409,18 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
           </div>
           {/* Mobil na šírku: depá ako jeden výber (návrh p8), inak skryté. */}
           <select className="cal-depo-sel" aria-label="Depo" value={depoFilter || ""} onChange={(e) => setDepoFilter(e.target.value || null)}>
-            <option value="">Všetky depá</option>
-            {depoOptions.map((d) => <option key={d} value={d}>{d}</option>)}
+            <option value="">Všetky</option>
+            {depoOptions.map((d) => <option key={d} value={d}>{DEPO_SHORT_LABELS[d] || d}</option>)}
           </select>
           {/* k71e D4: pole sa zúži s oknom (300 px od ~1190 px), nech sa lišta pri 1101–1189 px nezalomí; pod ~1145 px je nápoveda orezaná, celá je v title/aria-label */}
           <SearchInput placeholder="Stroj, zákazník… (viac oddeľte čiarkou)" title="Stroj, zákazník… (viac oddeľte čiarkou)" value={search} onChange={setSearch} style={{ width: "clamp(200px, calc(100vw - 890px), 300px)", minWidth: 180 }} />
           {zoomControls}
           <GearPopover>{settingsControls}</GearPopover>
-          <button type="button" className="btn btn-ghost header-icon-btn tip-now" data-tip="Legenda" aria-label="Legenda" onClick={() => setLegendOpen(true)} style={{ color: "var(--text-dim)" }}>ⓘ</button>
+          <button type="button" className="btn btn-ghost header-icon-btn tip-now cal-legend-btn" data-tip="Legenda" aria-label="Legenda" onClick={() => setLegendOpen(true)} style={{ color: "var(--text-dim)" }}>ⓘ</button>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", margin: "0 auto" }}>
+        <div className="cal-month" style={{ display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", margin: "0 auto" }}>
           <button type="button" aria-label="Predošlý mesiac" style={navBtn} onClick={() => setMonthOffset((o) => o - 1)}>‹</button>
-          <span style={{ fontSize: 16, fontWeight: 700, minWidth: 120, textAlign: "center", textTransform: "capitalize" }}>{displayedMonthLabel}</span>
+          <span style={{ fontSize: 16, fontWeight: 700, minWidth: 120, textAlign: "center", textTransform: "capitalize" }}><span className="cal-m-full">{displayedMonthLabel}</span><span className="cal-m-short">{String(displayedMonthLabel).slice(0, 3)} {String(displayedMonthLabel).slice(-2)}</span></span>
           <button type="button" aria-label="Ďalší mesiac" style={navBtn} onClick={() => setMonthOffset((o) => o + 1)}>›</button>
           {(monthOffset !== 0 || displayedMonthLabel !== monthLabel) && (
             <button type="button" className="btn btn-outline" style={{ minHeight: 40, borderColor: "var(--field-line)", marginLeft: 4 }} onClick={goToToday}>Dnes</button>
@@ -31317,17 +31463,17 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
             ROW_HEIGHT={ROW_HEIGHT}
             HEADER_HEIGHT={HEADER_HEIGHT}
             jobsByMachine={jobsByMachine}
-            onOpenCard={onOpenCard}
+            onOpenCard={pvOpenCard}
             onCellClick={onAddJob || canTransportNote || onAddReservation ? handleCellClick : undefined}
             transportNotesByMachine={transportNotesByMachine}
             canTransportNote={canTransportNote}
             onOpenTransportDetail={(note) => setTransportDetail(note)}
             reservationsByMachine={reservationsByMachine}
             colForDate={colForDate}
-            onOpenJob={onOpenJob}
+            onOpenJob={pvOpenJob}
             driverById={driverById}
             salespeople={salespeople}
-            onOpenReservation={onOpenReservation}
+            onOpenReservation={pvOpenReservation}
             user={user}
             jobs={jobs}
             reservations={reservations}
@@ -31338,17 +31484,18 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
             columnPxRef={columnPxRef}
             technicianNameById={technicianNameById}
             saleByMachine={saleByMachine}
-            onSaleClick={onOpenSale}
+            onSaleClick={pvOpenSale}
             onBreakdownClick={(machineId, date, damage) => {
               // Kto nesmie zakladať zákazku ani prevoz, dostane rovno detail poruchy.
-              if (!onAddJob && !canTransportNote) return onOpenDamage?.(damage);
-              setBreakdownChoice({ machineId, date, damage });
+              const open = () => (!onAddJob && !canTransportNote ? onOpenDamage?.(damage) : setBreakdownChoice({ machineId, date, damage }));
+              if (calPhone()) setPreview({ kind: "porucha", item: { damage, machineId }, open }); else open();
             }}
           />
         )}
       </div>
       </>
     </div>
+    {preview && <CalPreviewSheet pv={preview} onClose={closePreview} machineById={pvMachineById} driverById={driverById} salespeople={salespeople} />}
     {legendOpen && (
       <Modal title="Legenda kalendára" onClose={() => setLegendOpen(false)}>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, fontSize: 14, color: "var(--text)" }}>
@@ -33094,25 +33241,27 @@ function DamagesView({ jobs, damages, protocolLogs, technicians, assignments, ma
 
   return (
     <div>
-      <div style={{ marginBottom: 10, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <div className="mbar" style={{ marginBottom: 10, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         <SearchInput placeholder="Hľadať stroj, zákazku, popis…" value={search} onChange={setSearch} style={{ minWidth: 260 }} />
         <div className="depo-seg-wrap"><DepoSeg value={depoFilter} onChange={setDepoFilter} options={depoOptions} /></div>
-        {isSales && (
-          <div className="seg chip-scroll" role="group" aria-label="Tikety obchodníka">
-            <button type="button" className={mineOnly ? "on" : ""} aria-pressed={mineOnly} onClick={() => setMineOnly(true)}>Moje</button>
-            <button type="button" className={!mineOnly ? "on" : ""} aria-pressed={!mineOnly} onClick={() => setMineOnly(false)}>Všetky</button>
-          </div>
-        )}
-        <WhereSeg value={whereFilter} onChange={setWhereFilter} counts={where.counts} />
-        <SortSelect ls={ls} cols={TICKET_SORT} when="always" />
+        <MobileFilters count={(whereFilter ? 1 : 0) + (isSales && !mineOnly ? 1 : 0)}>
+          {isSales && (
+            <div className="seg chip-scroll" role="group" aria-label="Tikety obchodníka">
+              <button type="button" className={mineOnly ? "on" : ""} aria-pressed={mineOnly} onClick={() => setMineOnly(true)}>Moje</button>
+              <button type="button" className={!mineOnly ? "on" : ""} aria-pressed={!mineOnly} onClick={() => setMineOnly(false)}>Všetky</button>
+            </div>
+          )}
+          <WhereSeg value={whereFilter} onChange={setWhereFilter} counts={where.counts} />
+          <SortSelect ls={ls} cols={TICKET_SORT} when="always" />
+        </MobileFilters>
         <div style={{ flex: 1 }} />
         {onOpenSummary && (
-          <button className="btn btn-ghost" onClick={onOpenSummary}>
-            <NavIcon id="protokol" size={16} /> Zhrnutie
+          <button className="btn btn-ghost mbar-act" onClick={onOpenSummary} aria-label="Zhrnutie" title="Zhrnutie">
+            <NavIcon id="protokol" size={16} /> <span className="mbar-txt">Zhrnutie</span>
           </button>
         )}
         {onImport && can(user, "damage_import_csv") && (
-          <button className="btn btn-ghost" onClick={onImport}>
+          <button className="btn btn-ghost mbar-hide" onClick={onImport}>
             Import CSV
           </button>
         )}
@@ -33425,14 +33574,16 @@ function ExternalServiceView({ damages, protocolLogs, technicians, user, onAdd, 
       {/* Ostatné protokoly navrchu, pod nimi hľadanie a zoznam externých zákaziek — v poradí, ako sa čítajú (Rado 3. 12.). */}
       {onAssignProtocol && unassignedOnTop && otherProtocolsBlock}
       {onAssignProtocol && unassignedOnTop && <h2 className="today-sec" style={{ marginBottom: 8 }}>Externé zákazky</h2>}
-      <div className="tbar">
+      <div className="tbar mbar">
         <SearchInput placeholder="Hľadať stroj, zákazníka, popis…" value={search} onChange={setSearch} style={{ minWidth: 300 }} />
         <div className="depo-seg-wrap" title="Filter podľa depa, ktoré má zákazku na starosti (odkiaľ pôjde technik)."><DepoSeg value={depoFilter} onChange={setDepoFilter} options={depoOptions} /></div>
-        <SortSelect ls={ls} cols={[["datum", "Dátum nahlásenia"], ["zakaznik", "Zákazník"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />
+        <MobileFilters count={0}>
+          <SortSelect ls={ls} cols={[["datum", "Dátum nahlásenia"], ["zakaznik", "Zákazník"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />
+        </MobileFilters>
         <div style={{ flex: 1 }} />
         {onOpenSummary && (
-          <button className="btn btn-outline" onClick={onOpenSummary}>
-            <NavIcon id="protokol" size={16} /> Zhrnutie
+          <button className="btn btn-outline mbar-act" onClick={onOpenSummary} aria-label="Zhrnutie" title="Zhrnutie">
+            <NavIcon id="protokol" size={16} /> <span className="mbar-txt">Zhrnutie</span>
           </button>
         )}
         <KebabMenu label="⋯" name="Ďalšie akcie" btnClass="btn btn-outline" btnStyle={{ minWidth: 40, minHeight: 40, padding: "0 10px", fontSize: 18, lineHeight: 1, borderColor: "var(--field-line)" }} actions={[
@@ -34456,18 +34607,18 @@ function EzMeasurementsView({ measurements, myEmployee, user, technicians, onPro
 
   return (
     <div>
-      <div className="tbar">
+      <div className="tbar mbar">
         <SearchInput placeholder="Hľadať sériové číslo, zadal, technika…" value={search} onChange={setSearch} style={{ minWidth: 280 }} />
         {!showHistory && (
-          <div className="seg" role="group" aria-label="Pridelenie">
+          <div className="seg mbar-row2" role="group" aria-label="Pridelenie">
             {[["all", "Všetky"], ["unassigned", "Nepridelené"], ["mine", "Moje"]].map(([id, label]) => (
               <button key={id} type="button" className={assignFilter === id ? "on" : ""} aria-pressed={assignFilter === id} onClick={() => setAssignFilter(id)}>{label}</button>
             ))}
           </div>
         )}
         <div style={{ flex: 1 }} />
-        <button className="btn btn-outline" onClick={() => { setShowHistory((v) => !v); setExpandedId(null); }}>
-          {showHistory ? "← Späť na nespracované" : "História spracovaných"}
+        <button className="btn btn-outline mbar-act" onClick={() => { setShowHistory((v) => !v); setExpandedId(null); }}>
+          {showHistory ? <>← Späť<span className="who-hide-mobile"> na nespracované</span></> : <>História<span className="who-hide-mobile"> spracovaných</span></>}
         </button>
       </div>
       {rows.length === 0 ? (
@@ -34634,15 +34785,15 @@ function RevisionsView({ damages, technicians, machineById, user, onAssign, onCo
 
   return (
     <div>
-      <div className="tbar" style={{ marginBottom: 14 }}>
-        <div className="fchips" role="group" aria-label="Stav">
+      <div className="tbar mbar" style={{ marginBottom: 14 }}>
+        <div className="fchips mbar-row2" role="group" aria-label="Stav">
           {filterButtons.map((f) => (
             <button key={f.id} type="button" className={`fchip${activeFilters.has(f.id) ? " on" : ""}`} aria-pressed={activeFilters.has(f.id)} onClick={() => toggleFilter(f.id)}>
               {activeFilters.has(f.id) && "✓ "}{f.label}
             </button>
           ))}
         </div>
-        {/* Návrh 12: na mobile depá v jednom posuvnom riadku (aj „Všetky“), hľadanie a ⋯ v riadku so stavom */}
+        {/* Mobil (1.1.15): depo výber · lupa · Filtre · ⋯ v 1. riadku, stav v 2.; „Kde je stroj“ a zoradenie vo Filtroch */}
         <div className="seg chip-scroll rev-depo" role="group" aria-label="Depo">
           <button type="button" className={!depoFilter ? "on" : ""} aria-pressed={!depoFilter} onClick={() => setDepoFilter(null)}>Všetky</button>
           {depoOptions.map((d) => (
@@ -34651,9 +34802,12 @@ function RevisionsView({ damages, technicians, machineById, user, onAssign, onCo
             </button>
           ))}
         </div>
-        <WhereSeg className="rev-where" value={whereFilter} onChange={setWhereFilter} counts={where.counts} />
+        <DepoSelMob value={depoFilter} onChange={setDepoFilter} options={depoOptions} />
         <SearchInput placeholder="Hľadať stroj, zákazku…" value={search} onChange={setSearch} style={{ minWidth: 220 }} />
-        <SortSelect ls={ls} cols={[["revizia", "Termín revízie"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />
+        <MobileFilters count={whereFilter ? 1 : 0}>
+          <WhereSeg className="rev-where" value={whereFilter} onChange={setWhereFilter} counts={where.counts} />
+          <SortSelect ls={ls} cols={[["revizia", "Termín revízie"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />
+        </MobileFilters>
         <div style={{ flex: 1 }} />
         <KebabMenu label="⋯" name="Ďalšie akcie" btnClass="btn btn-outline" btnStyle={{ minWidth: 40, minHeight: 40, padding: "0 10px", fontSize: 18, lineHeight: 1, borderColor: "var(--field-line)" }} actions={[
           onDedupe && { label: "Upratať duplicitné tikety", onClick: onDedupe },
@@ -35074,18 +35228,18 @@ function ErpChecklistsView({ assignments, jobs, damages, protocolLogs, machineBy
 
   return (
     <div>
-      <div className="tbar">
-        <div className="seg" role="group" aria-label="Druh podkladu">
+      <div className="tbar mbar">
+        <div className="seg mbar-row2" role="group" aria-label="Druh podkladu">
           {tabs.map((t) => (
             <button key={t.id} type="button" className={tab === t.id ? "on" : ""} aria-pressed={tab === t.id} onClick={() => { setTab(t.id); setSelectedTechId(null); }}>
               {t.label}
             </button>
           ))}
         </div>
-        <SortSelect ls={ls} cols={sortCols} />
+        <MobileFilters count={0}><SortSelect ls={ls} cols={sortCols} /></MobileFilters>
         <div style={{ flex: 1 }} />
-        <button className="btn btn-outline" onClick={() => setShowHistory((v) => !v)}>
-          {showHistory ? "← Späť na nespracované" : "História spracovaných"}
+        <button className="btn btn-outline mbar-act" onClick={() => setShowHistory((v) => !v)}>
+          {showHistory ? <>← Späť<span className="who-hide-mobile"> na nespracované</span></> : <>História<span className="who-hide-mobile"> spracovaných</span></>}
         </button>
       </div>
       {tab === "hromadne" && (
@@ -35725,12 +35879,12 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
   return (
     <div>
       {head}
-      <div className="tbar">
+      <div className="tbar mbar">
         <SearchInput placeholder="Hľadať model, sériové číslo, zákazníka, číslo zmluvy…" value={search} onChange={setSearch} style={{ minWidth: 340 }} />
-        <SortSelect ls={ls} cols={sortCols} when="1280" />
+        <MobileFilters count={0}><SortSelect ls={ls} cols={sortCols} when="1280" /></MobileFilters>
         <div style={{ flex: 1 }} />
-        <button className="btn btn-outline" onClick={() => setShowHistory((v) => !v)}>
-          {showHistory ? "← Späť na nespracované" : "História spracovaných"}
+        <button className="btn btn-outline mbar-act" onClick={() => setShowHistory((v) => !v)}>
+          {showHistory ? <>← Späť<span className="who-hide-mobile"> na nespracované</span></> : <>História<span className="who-hide-mobile"> spracovaných</span></>}
         </button>
         {onMark && !showHistory && readyRows.length > 1 && (
           <button className="btn btn-outline" onClick={() => setMarkPrompt({ ids: readyRows.map((r) => r.h.id), all: true, initial: [...new Set(readyRows.map((r) => r.h.erpOrderNumber || ""))].length === 1 ? readyRows[0].h.erpOrderNumber || "" : "" })}>
@@ -35946,15 +36100,15 @@ function UradneSkuskyView({ damages, technicians, machineById, today, user, onAs
 
   return (
     <div>
-      <div className="tbar" style={{ marginBottom: 14 }}>
-        <div className="fchips" role="group" aria-label="Stav">
+      <div className="tbar mbar" style={{ marginBottom: 14 }}>
+        <div className="fchips mbar-row2" role="group" aria-label="Stav">
           {filterButtons.map((f) => (
             <button key={f.id} type="button" className={`fchip${activeFilters.has(f.id) ? " on" : ""}`} aria-pressed={activeFilters.has(f.id)} onClick={() => toggleFilter(f.id)}>
               {activeFilters.has(f.id) && "✓ "}{f.label}
             </button>
           ))}
         </div>
-        {/* Návrh 12: na mobile depá v jednom posuvnom riadku (aj „Všetky“), hľadanie a ⋯ v riadku so stavom */}
+        {/* Mobil (1.1.15): depo výber · lupa · Filtre · ⋯ v 1. riadku, stav v 2.; „Kde je stroj“ a zoradenie vo Filtroch */}
         <div className="seg chip-scroll rev-depo" role="group" aria-label="Depo">
           <button type="button" className={!depoFilter ? "on" : ""} aria-pressed={!depoFilter} onClick={() => setDepoFilter(null)}>Všetky</button>
           {depoOptions.map((d) => (
@@ -35963,9 +36117,12 @@ function UradneSkuskyView({ damages, technicians, machineById, today, user, onAs
             </button>
           ))}
         </div>
-        <WhereSeg className="rev-where" value={whereFilter} onChange={setWhereFilter} counts={where.counts} />
+        <DepoSelMob value={depoFilter} onChange={setDepoFilter} options={depoOptions} />
         <SearchInput placeholder="Hľadať stroj, zákazku…" value={search} onChange={setSearch} style={{ minWidth: 220 }} />
-        <SortSelect ls={ls} cols={[["skuska", "Termín skúšky"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />
+        <MobileFilters count={whereFilter ? 1 : 0}>
+          <WhereSeg className="rev-where" value={whereFilter} onChange={setWhereFilter} counts={where.counts} />
+          <SortSelect ls={ls} cols={[["skuska", "Termín skúšky"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />
+        </MobileFilters>
         <div style={{ flex: 1 }} />
         <KebabMenu label="⋯" name="Ďalšie akcie" btnClass="btn btn-outline" btnStyle={{ minWidth: 40, minHeight: 40, padding: "0 10px", fontSize: 18, lineHeight: 1, borderColor: "var(--field-line)" }} actions={[
           can(user, "uradnaskuska_clear_all") && { label: "Vymazať všetky úradné skúšky", danger: true, onClick: onClearAll },
@@ -36686,7 +36843,7 @@ function TechnicianCardModal({ technician, assignments, machines, today, onClose
 /* ---------------------------------------------------------
    Technician service planner (Gantt, click day → assign)
 --------------------------------------------------------- */
-function TechnicianPlanner({ hasServiceProtocol, onAssignDamage, extraFilters, technicians, assignments, machines, damages, weeklyDuty, today, user, onCellClick, onQuickAssign, onQuickEventNote, onQuickWeeklyDuty, onQuickVacationWithSubstitute, onOpenTechnician, technicianFilter, depoFilter, setDepoFilter, depoCheckers, checkerSubstitutions, showArchived, onOpenCheckerInspection, ezMeasurements, onOpenEzDay, plannerTargetDate, onPlannerTargetDateConsumed }) {
+function TechnicianPlanner({ hasServiceProtocol, onAssignDamage, extraFilters, extraFiltersCount = 0, technicians, assignments, machines, damages, weeklyDuty, today, user, onCellClick, onQuickAssign, onQuickEventNote, onQuickWeeklyDuty, onQuickVacationWithSubstitute, onOpenTechnician, technicianFilter, depoFilter, setDepoFilter, depoCheckers, checkerSubstitutions, showArchived, onOpenCheckerInspection, ezMeasurements, onOpenEzDay, plannerTargetDate, onPlannerTargetDateConsumed }) {
   const [checksDay, setChecksDay] = useState(null); // { technician, date, ids } — zoznam zbalených kontrol v bunke
   const [monthOffset, setMonthOffset] = useState(0);
   const [quickMode, setQuickMode] = useState(null); // null | 'udalost' | 'pohotovost' | 'dovolenka' | 'pn' | 'sluzba'
@@ -36937,13 +37094,13 @@ function TechnicianPlanner({ hasServiceProtocol, onAssignDamage, extraFilters, t
             ))}
           </div>
           <select className="cal-depo-sel" aria-label="Depo" value={depoFilter || ""} onChange={(e) => setDepoFilter(e.target.value || null)}>
-            <option value="">Všetky depá</option>
-            {depoOptions.map((d) => <option key={d} value={d}>{d}</option>)}
+            <option value="">Všetky</option>
+            {depoOptions.map((d) => <option key={d} value={d}>{DEPO_SHORT_LABELS[d] || d}</option>)}
           </select>
-          {extraFilters}
+          <MobileFilters count={extraFiltersCount}>{extraFilters}</MobileFilters>
           {can(user, "plan_quick_events") && (
             <KebabMenu
-              label="+ Udalosť ▾"
+              label={<><span>+</span><span className="who-hide-mobile"> Udalosť ▾</span></>}
               name="Rýchle udalosti"
               btnClass="btn btn-outline"
               btnStyle={{ minHeight: 40, fontWeight: 600 }}
@@ -36959,7 +37116,7 @@ function TechnicianPlanner({ hasServiceProtocol, onAssignDamage, extraFilters, t
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto" }}>
           <button type="button" aria-label="Predošlý mesiac" style={{ minWidth: 40, minHeight: 40, borderRadius: 8, border: "1px solid var(--field-line)", background: "var(--panel)", color: "var(--text)", fontSize: 18, cursor: "pointer" }} onClick={() => goMonth(-1)}>‹</button>
-          <span style={{ fontSize: 16, fontWeight: 700, minWidth: 140, textAlign: "center", textTransform: "capitalize" }}>{displayedMonthLabel}</span>
+          <span style={{ fontSize: 16, fontWeight: 700, minWidth: 140, textAlign: "center", textTransform: "capitalize" }}><span className="cal-m-full">{displayedMonthLabel}</span><span className="cal-m-short">{String(displayedMonthLabel).slice(0, 3)} {String(displayedMonthLabel).slice(-2)}</span></span>
           <button type="button" aria-label="Ďalší mesiac" style={{ minWidth: 40, minHeight: 40, borderRadius: 8, border: "1px solid var(--field-line)", background: "var(--panel)", color: "var(--text)", fontSize: 18, cursor: "pointer" }} onClick={() => goMonth(1)}>›</button>
           {(monthOffset !== 0 || displayedMonthLabel !== monthLabel) && (
             <button type="button" className="btn btn-outline" style={{ minHeight: 40, borderColor: "var(--field-line)" }} onClick={goToToday}>Dnes</button>
@@ -41616,17 +41773,19 @@ function PartHandoversView({ partHandovers, user, myEmployee, employees, onAssig
   const bd = (p) => billDraft[p.id] || { dlNumber: p.dlNumber || "", erpDoc: p.erpDoc || "" };
   return (
     <div>
-      <div className="tbar">
-        <div className="seg" role="group" aria-label="Stav výdaja">
+      <div className="tbar mbar">
+        <div className="seg mbar-row2" role="group" aria-label="Stav výdaja">
           {Object.entries(PH_STATUS).map(([s, label]) => (
             <button key={s} type="button" className={tab === s ? "on" : ""} aria-pressed={tab === s} onClick={() => setTab(s)}>
               {label}<span className="seg-n">{counts[s]}</span>
             </button>
           ))}
         </div>
-        <SortSelect ls={ls} cols={[["datum", "Dátum"], ["zakaznik", "Zákazník"], ["odovzdal", "Odovzdal"]]} />
+        <MobileFilters count={0}>
+          <SortSelect ls={ls} cols={[["datum", "Dátum"], ["zakaznik", "Zákazník"], ["odovzdal", "Odovzdal"]]} />
+        </MobileFilters>
         <div style={{ flex: 1 }} />
-        {phCanManage(user) && <button className="btn btn-accent" onClick={onNew}>+ Nový výdaj dielov</button>}
+        {phCanManage(user) && <button className="btn btn-accent mbar-act" onClick={onNew}>+ <span className="who-hide-mobile">Nový výdaj dielov</span><span className="m-txt">Výdaj</span></button>}
       </div>
       {list.length === 0 && <div className="panel" style={{ padding: 30, color: "var(--text-dim)", textAlign: "center", boxShadow: "none", borderRadius: 12 }}>Žiadne výdaje v stave „{PH_STATUS[tab]}“.</div>}
       {list.length > 0 && (
@@ -41973,8 +42132,9 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
 
   return (
     <div>
-      <div className="tbar">
+      <div className="tbar mbar">
         {canPickDepo ? (
+          <>
           <div className="seg" role="group" aria-label="Depo">
             <button type="button" className={activeDepo == null ? "on" : ""} aria-pressed={activeDepo == null} onClick={() => { setActiveDepo(null); setDodavatelFilter(null); }}>Všetky</button>
             {depoOptions.map((d) => (
@@ -41984,12 +42144,20 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
               </button>
             ))}
           </div>
+          <DepoSelMob value={activeDepo} onChange={(d) => { setActiveDepo(d == null ? null : d); setDodavatelFilter(null); }} options={depoOptions}
+            counts={Object.fromEntries(depoOptions.map((d) => [d, spareParts.filter((p) => (p.depo || "") === d && p.stav === SPAREPART_STAV.CAKA_NA_SCHVALENIE).length]))} />
+          </>
         ) : (
           <div style={{ fontSize: 15, fontWeight: 600 }}>Depo: {myDepo || "— nemáte priradené depo —"}</div>
         )}
-        <div style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
+        {/* Mobil: hľadanie a zoradenie v tom istom riadku ako depo (1.1.15) */}
+        <span className="m-only"><SearchInput placeholder="Hľadať — číslo alebo popis dielu… (viac oddeľte čiarkou)" value={searchQuery} onChange={setSearchQuery} /></span>
+        <MobileFilters mobileOnly count={0}>
+          <SortSelect ls={ls} cols={[["dodavatel", "Dodávateľ"], ["cisloDielu", "Číslo dielu"], ["popisDielu", "Popis dielu"], ["pocetKusov", "Počet kusov"], ["urcenie", "Určenie"], ["stav", "Stav"], ["datum", "Dátum objednania"], ["nakupna", "Nákupná objednávka"]]} when="always" />
+        </MobileFilters>
+        <div className="mbar-act" style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
           {(canManage || can(user, "sparepart_request")) && (
-            <button className="btn btn-accent" onClick={() => setShowAdd(true)}>+ Nová požiadavka</button>
+            <button className="btn btn-accent" onClick={() => setShowAdd(true)}>+ <span className="who-hide-mobile">Nová požiadavka</span><span className="m-txt">Požiadavka</span></button>
           )}
           <KebabMenu label="⋯" name="Ďalšie akcie" actions={[
             isAdminUser(user) && !q && depo != null && { label: `Importovať históriu z Excelu (pre ${depo})`, onClick: () => setShowImport(true) },
@@ -42009,7 +42177,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
         </div>
       )}
 
-      <div className="tbar" style={{ marginBottom: 4 }}>
+      <div className="tbar mbar-2" style={{ marginBottom: 4 }}>
         <SearchInput placeholder={`Hľadať diel (číslo, popis) — ${depo != null ? depo || "bez depa" : "všetky depá"}… (viac oddeľte čiarkou)`} value={searchQuery} onChange={setSearchQuery} style={{ flex: "1 1 280px", maxWidth: 480 }} />
         {q && <button className="btn btn-outline" onClick={() => setSearchQuery("")}>✕ Zrušiť hľadanie</button>}
         <SortSelect ls={ls} cols={[["dodavatel", "Dodávateľ"], ["cisloDielu", "Číslo dielu"], ["popisDielu", "Popis dielu"], ["pocetKusov", "Počet kusov"], ["urcenie", "Určenie"], ["stav", "Stav"], ["datum", "Dátum objednania"], ["nakupna", "Nákupná objednávka"]]} />
@@ -42798,7 +42966,8 @@ function AuditLogView({ profiles, employees = [], machines = [], jobs = [], dama
         {plural(filtered.length, "posledná zmena", "posledné zmeny", "posledných zmien")} v citlivých tabuľkách (poškodenia/servis, zákazky, stroje, náhradné
         diely, výdaj dielov, protokoly o odovzdaní, servisné protokoly, kontroly stroja, rezervácie, zamestnanci, roly a prístup účtov) — zaznamenáva sa priamo v databáze, nedá sa obísť z platformy.
       </p>
-      <div className="tbar">
+      <div className="tbar mbar">
+        <MobileFilters count={(who ? 1 : 0) + (from ? 1 : 0) + (to ? 1 : 0) + (hideSystem ? 0 : 1)}>
         <select aria-label="Kto" value={who} onChange={(e) => setWho(e.target.value)} style={{ minHeight: 40 }}>
           <option value="">Všetci</option>
           {[...profiles].sort((a, b) => (a.name || "").localeCompare(b.name || "", "sk")).map((p) => <option key={p.id} value={p.id}>{p.name || p.email}</option>)}
@@ -42809,6 +42978,7 @@ function AuditLogView({ profiles, employees = [], machines = [], jobs = [], dama
           <input type="checkbox" checked={hideSystem} disabled={!!who} onChange={(e) => setHideSystem(e.target.checked)} />
           Skryť systémové
         </label>
+        </MobileFilters>
       </div>
       <div className="tbar">
         <div className="seg chip-scroll" role="group" aria-label="Tabuľka" style={{ flexWrap: "wrap" }}>
@@ -45041,6 +45211,122 @@ function GlobalStyle() {
         .cal-bar > div:last-child > span, .plan-bar > div:last-child > span { min-width: 0 !important; padding: 0 2px; }
         .plan-bar select { flex: 1 1 100%; min-width: 0 !important; }
         .plan-bar:has(> div > label) select { flex: 1 1 120px; }
+      }
+      /* Kalendár na mobile na výšku v JEDNOM riadku (1.1.15, Rado 5. 12.: 1b 2a): [depo ▾] [‹ Dec 2026 ›] [lupa] [⚙]; zväčšenie a legenda v ⚙. */
+      .cal-gear-mob, .cal-m-short { display: none !important; }
+      /* Spoločná mobilná lišta zoznamov (1.1.15): depo výber, Filtre panel, skrátený popis */
+      .depo-sel-mob, .mf-btn, .m-only, .m-txt, .mf-inline .m-only-flex { display: none !important; }
+      .mf-inline { display: contents; }
+      @media (max-width: 720px) {
+        .app-shell .seg[aria-label="Depo"]:has(+ .depo-sel-mob) { display: none !important; }
+        .app-shell .depo-sel-mob { display: block !important; width: auto; min-width: 92px; max-width: 132px; height: 44px; flex: 0 0 auto; font-weight: 700; font-size: 15px !important; padding: 0 24px 0 12px !important; border-radius: 10px; color: var(--bg) !important; background-color: var(--text) !important; border-color: var(--text) !important; -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--bg) 50%), linear-gradient(135deg, var(--bg) 50%, transparent 50%) !important; background-position: calc(100% - 15px) 52%, calc(100% - 10px) 52% !important; background-size: 5px 5px !important; background-repeat: no-repeat !important; }
+        .app-shell .mf-inline { display: none; }
+        .app-shell .mf-btn { display: inline-flex !important; align-items: center; gap: 6px; height: 44px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-weight: 600; font-size: 15px; flex: 0 0 auto; white-space: nowrap; }
+        .mf-n { background: var(--accent); color: #fff; border-radius: 10px; padding: 0 6px; font-size: 12px; line-height: 18px; }
+        .mf-body { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+        .mf-body > *, .mf-body select, .mf-body .seg { width: 100% !important; max-width: none !important; margin: 0 !important; }
+        .mf-body .seg { display: flex !important; }
+        .mf-body .seg > button { flex: 1 1 0; }
+        /* Lišta zoznamu (.mbar): 1. riadok depo · lupa · Filtre · akcie, 2. riadok stav (.mbar-row2) */
+        .app-shell .mbar { flex-wrap: wrap !important; gap: 8px 6px !important; align-items: center !important; }
+        .app-shell .mbar > * { order: 5; }
+        .app-shell .mbar > .depo-sel-mob, .app-shell .mbar > .depo-seg-wrap { order: 1; }
+        .app-shell .mbar > .list-search-box { order: 2; }
+        .app-shell .mbar > .mf-btn { order: 3; }
+        .app-shell .mbar > .mbar-act { order: 6; margin-left: auto !important; }
+        .app-shell .mbar > .mbar-hide { display: none !important; }
+        .app-shell .mbar > .filter-pop-wrap { order: 3; }
+        .app-shell .seg.seg-mhide, .app-shell .mbar-mhide { display: none !important; }
+        .app-shell .jobs-bar > .jobs-tright { display: contents !important; }
+        .app-shell .jobs-bar > .jobs-tright > * { order: 6; }
+        .app-shell .jobs-bar > .jobs-tright > .mf-btn { order: 3; }
+        .app-shell .jobs-bar > .jobs-filt.mbar-row2 { display: flex !important; align-items: center; gap: 6px; }
+        .app-shell .jobs-bar > .jobs-filt > .fchips, .app-shell .jobs-bar > .jobs-filt > .jobs-quick { display: contents !important; }
+        /* Prepravy (1.1.15): depo · lupa · šofér v jednom riadku, Rýchly prehľad hneď pod ním, Osobný odber zbalený pod ním */
+        .app-shell .prepr-bar > .tr-filt2 { display: contents !important; }
+        .app-shell .prepr-bar > .tr-filt2 > .depo-sel-mob { order: 1; width: auto !important; }
+        .app-shell .prepr-bar .drv-sel { order: 3; flex: 1 1 0; min-width: 0 !important; width: auto !important; }
+        .app-shell .prepr-bar > .fchip { display: none !important; }
+        .app-shell .prepr-m { display: flex; flex-direction: column; }
+        .app-shell .prepr-m > * { order: 4; }
+        .app-shell .prepr-m > .prepr-bar { order: 1; }
+        .app-shell .prepr-m > .panel:has(.qs-tiles) { order: 2; }
+        .app-shell .prepr-m > .self-tr { order: 3; }
+        .app-shell .self-tr:not(.open) .self-tr-b { display: none !important; }
+        .app-shell .self-tr:not(.open) .self-tr-h { margin-bottom: 0 !important; }
+        .app-shell .mbar > .fchip, .app-shell .mbar > [role="status"] { order: 9; }
+        .app-shell .mbar > .m-only:has(.kebab-btn, button) { order: 7; }
+        /* Dáta požičovne › Stroje: dlaždice ako posuvný riadok čipov pod lištou (1.1.15, Rado 6. 12.: 2b) */
+        .app-shell .stroje-m { display: flex; flex-direction: column; }
+        .app-shell .stroje-m > * { order: 3; }
+        .app-shell .stroje-m > .tbar { order: 1; }
+        .app-shell .stroje-m > .stat-chips-m { order: 2; display: flex !important; gap: 6px !important; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px !important; }
+        .app-shell .stat-chips-m::-webkit-scrollbar { display: none; }
+        .app-shell .stat-chips-m > .today-tile { min-height: 44px !important; width: auto !important; min-width: 0 !important; max-width: none !important; flex: 0 0 auto !important; display: inline-flex !important; flex-direction: row !important; align-items: baseline; gap: 6px; padding: 8px 12px !important; min-height: 40px; border-radius: 20px !important; }
+        .app-shell .stat-chips-m > .today-tile > div { display: contents !important; }
+        .app-shell .stat-chips-m .today-tile-n { font-size: 17px !important; }
+        .app-shell .stat-chips-m .today-tile > span:not(.today-tile-n) { font-size: 13px !important; white-space: nowrap; }
+        .app-shell .stat-chips-m .today-tile-go { display: none !important; }
+        .app-shell .stat-chips-m > .today-tile.on { background: var(--text) !important; color: var(--bg) !important; }
+        .app-shell .m-only { display: contents !important; }
+        .app-shell .m-txt { display: inline !important; }
+        .app-shell .mbar > .m-only > .list-search-box { order: 2; }
+        .app-shell .mbar > .m-only > .list-search-box.list-search-mobile-open { order: 8; flex: 1 1 100%; }
+        .app-shell .mbar-2 > :not(.seg) { display: none !important; } /* Diely: hľadanie a zoradenie sú v 1. riadku, tu ostáva obdobie */
+        .app-shell .mbar-2 > .seg { flex: 1 1 100%; }
+        .app-shell .mbar .mbar-txt { display: none; }
+        .app-shell .mbar > .mbar-act:has(.mbar-txt) { width: 44px; padding: 0 !important; justify-content: center; }
+        .app-shell .mbar > .depo-seg-wrap { display: contents; }
+        .app-shell .mbar > .depo-seg-wrap > .depo-sel-mob { order: 1; }
+        .app-shell .mbar > [style*="flex: 1"]:empty { display: none; }
+        .app-shell .mbar .mbar-act .nav-ic, .app-shell .mbar .mbar-act svg { margin: 0; }
+        .app-shell .mbar > .list-search-box.list-search-mobile-open { order: 8; flex: 1 1 100%; }
+        .app-shell .mbar > .mbar-row2 { order: 10; flex: 1 1 100% !important; flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; }
+        .app-shell .mbar > .mbar-row2 { display: flex !important; }
+        .app-shell .mbar > .mbar-row2 > * { flex: 0 0 auto !important; width: auto !important; min-width: max-content !important; white-space: nowrap; }
+        .app-shell .mbar > .seg.mbar-row2 > button { padding: 0 12px !important; }
+        .page-intro { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; margin-bottom: 8px !important; }
+        .page-intro::before { content: "ⓘ "; font-weight: 700; }
+        .page-intro.open { display: block; }
+      }
+      @media (hover: none) { .gantt-tooltip { display: none !important; } } /* dotyk: bublinka by ostala visieť — na mobile je náhľad zospodu */
+      .cal-pv-wrap { position: fixed; inset: 0; z-index: 400; background: rgba(0,0,0,.28); display: flex; align-items: flex-end; }
+      .cal-pv { position: relative; width: 100%; max-height: 75vh; overflow: auto; background: var(--panel); color: var(--text); border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.22); padding: 10px 16px calc(16px + env(safe-area-inset-bottom)); font-size: 15px; line-height: 1.35; }
+      .cal-pv-grab { width: 40px; height: 4px; border-radius: 2px; background: var(--border); margin: 0 auto 8px; }
+      .cal-pv-x { position: absolute; right: 12px; top: 10px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--bg); color: var(--text); font-size: 16px; }
+      .cal-pv-k { color: var(--text-dim); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-top: 8px; }
+      .cal-pv-t { font-weight: 700; font-size: 18px; padding-right: 48px; }
+      .cal-pv-go { width: 100%; min-height: 48px; margin-top: 14px; font-size: 16px; }
+      @media (max-width: 720px) {
+        .app-shell .cal-bar { flex-wrap: nowrap !important; gap: 4px !important; align-items: center !important; }
+        .app-shell .cal-bar:has(.list-search-mobile-open) { flex-wrap: wrap !important; }
+        .app-shell .cal-bar .seg[aria-label="Depo"], .app-shell .cal-bar > div > .gantt-zoom, .app-shell .cal-bar .cal-legend-btn { display: none !important; }
+        .app-shell .cal-bar .cal-depo-sel { display: block !important; order: 1; flex: 0 1 auto; width: auto; width: 100px; min-width: 0; height: 44px; font-weight: 700; font-size: 15px !important; padding: 0 22px 0 10px !important; text-overflow: ellipsis; -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--bg) 50%), linear-gradient(135deg, var(--bg) 50%, transparent 50%) !important; background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52% !important; background-size: 5px 5px !important; background-repeat: no-repeat !important; background-color: var(--text) !important; color: var(--bg) !important; border-color: var(--text) !important; border-radius: 10px; }
+        .app-shell .cal-bar > .cal-month { order: 2; flex: 1 1 auto; justify-content: space-between; margin: 0 !important; min-width: 0; gap: 2px !important; }
+        .app-shell .cal-bar > .cal-month > span { min-width: 0 !important; flex: 1 1 auto; }
+        .app-shell .cal-bar > .cal-month > button { min-height: 44px !important; min-width: 36px !important; width: 36px; padding: 0 !important; flex: 0 0 auto; }
+        .app-shell .cal-bar > .cal-month > span { overflow: hidden; text-overflow: ellipsis; font-size: 15px !important; }
+        .app-shell .cal-bar > .cal-month > .btn { display: none; } /* „Dnes“ je na mobile v ⚙ (Prejsť na dnešok) — riadok ostane jeden */
+        .app-shell .cal-bar :is(.list-search-mobile-trigger, .header-icon-btn) { width: 40px !important; min-width: 40px !important; height: 44px; flex: 0 0 auto; }
+        .app-shell .cal-bar .list-search-box { order: 3; }
+        .app-shell .cal-bar .list-search-box.list-search-mobile-open { order: 5; }
+        .app-shell .cal-bar > div > div:has(> .header-icon-btn[aria-label="Nastavenia zobrazenia"]) { order: 4; }
+        .cal-m-full { display: none; } .cal-m-short { display: inline !important; }
+        /* Plán servisu (1.1.15): [depo ▾] [‹ Dec 26 ›] [Filtre] [+] v jednom riadku ako Kalendár */
+        .app-shell .plan-bar { flex-wrap: nowrap !important; gap: 4px !important; }
+        .app-shell .plan-bar > div:first-child { display: contents !important; }
+        .app-shell .plan-bar .seg[aria-label="Depo"] { display: none !important; }
+        .app-shell .plan-bar .cal-depo-sel { display: block !important; order: 1; width: 92px !important; flex: 0 0 auto !important; height: 44px; font-weight: 700; font-size: 15px !important; padding: 0 22px 0 10px !important; border-radius: 10px; color: var(--bg) !important; background-color: var(--text) !important; border-color: var(--text) !important; -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--bg) 50%), linear-gradient(135deg, var(--bg) 50%, transparent 50%) !important; background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52% !important; background-size: 5px 5px !important; background-repeat: no-repeat !important; }
+        .app-shell .plan-bar > div:last-child { order: 2; flex: 1 1 auto; min-width: 0; margin: 0 !important; gap: 2px !important; justify-content: space-between; }
+        .app-shell .plan-bar > div:last-child > span { min-width: 0 !important; flex: 1 1 auto; font-size: 15px !important; }
+        .app-shell .plan-bar > div:last-child > button[aria-label$="mesiac"] { width: 36px; min-width: 36px !important; padding: 0 !important; }
+        .app-shell .plan-bar > div:last-child > .btn { display: none; }
+        .app-shell .plan-bar .mf-btn { order: 3; }
+        .app-shell .plan-bar > div:first-child > div:has(> .btn[aria-label="Rýchle udalosti"]), .app-shell .plan-bar .btn[aria-label="Rýchle udalosti"] { order: 4; }
+        .app-shell .plan-bar .btn[aria-label="Rýchle udalosti"] { width: 44px; min-width: 44px; padding: 0 !important; justify-content: center; }
+        .app-shell .plan-bar .fchip { order: 9; }
+        .cal-gear-mob { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; }
+        .cal-gear-mob .gantt-zoom { display: inline-flex !important; }
       }
       /* Užšie okno (tablet, malý notebook): vyhľadávanie Kalendára len ako lupa, nech sa lišta zmestí do 1–2 riadkov. */
       @media (min-width: 769px) and (max-width: 1100px) {
