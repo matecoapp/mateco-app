@@ -62,7 +62,7 @@ const CHANGELOG = [
     { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Zhrnutie externých servisných zákaziek: stĺpec Zákazník." },
     { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik", "admin"], text: "Príprava na predaj: pri pridelení aj dátum." },
     { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Dnes: tlačidlo „História“ — čo ste urobili za posledných 7 dní, od najnovšieho (šofér vývozy aj zvozy s číslom protokolu, technik servis, kontroly a udalosti s hodinami za deň). Ťuk na riadok otvorí protokol alebo kontrolu, napr. pri bráne. Funguje aj bez signálu." },
-    { roles: ["admin"], text: "Zamestnanci › „Hromadný mail zamestnancom“: otvorí v Outlooku mail s predmetom „Novinky v mateco Platforme“, všetci zamestnanci (bez archivovaných a externých šoférov) sú v skrytej kópii, telo napíšete sami. Kto nemá vyplnený mail, platforma najprv vypíše menom." },
+    { roles: ["admin"], text: "Zamestnanci › „Hromadný mail zamestnancom“: otvorí v Outlooku mail s predmetom „Novinky v mateco Platforme“, všetci zamestnanci (bez archivovaných a externých šoférov) sú v poli Komu, telo napíšete sami. Kto nemá vyplnený mail, platforma najprv vypíše menom." },
     { text: "Nová verzia platformy sa nahrá sama: keď sa vrátite do platformy a nemáte otvorené žiadne okno ani formulár a nič nečaká na odoslanie (na PC po 10 minútach nečinnosti). Inak ostáva žltý pás „Obnoviť teraz“ ako doteraz." },
     { text: "Vyhľadávanie: servisný protokol otvorí kartu tiketu na záložke Protokoly. Tiket z karty stroja sa otvorí rovno ako karta (nie zoznam). Karta otvorená z iného okna (napr. zo Zhrnutia tiketov) sa po zavretí vráti do toho okna." },
   ] },
@@ -3085,11 +3085,11 @@ function buildMailtoUrl({ to, cc, bcc, subject, body }) {
   if (subject) parts.push(`subject=${encodeURIComponent(subject)}`);
   if (body) parts.push(`body=${encodeURIComponent(body)}`);
   const qs = parts.join("&");
-  return `mailto:${to || ""}${qs ? "?" + qs : ""}`;
+  return `mailto:${[].concat(to || []).join(",")}${qs ? "?" + qs : ""}`;
 }
 function buildOutlookWebUrl({ to, cc, bcc, subject, body }) {
   const parts = [`path=${encodeURIComponent("/mail/action/compose")}`];
-  if (to) parts.push(`to=${encodeURIComponent(to)}`);
+  if (to && to.length) parts.push(`to=${encodeURIComponent([].concat(to).join(";"))}`);
   if (cc) parts.push(`cc=${encodeURIComponent(cc)}`);
   if (bcc && bcc.length) parts.push(`bcc=${encodeURIComponent([].concat(bcc).join(";"))}`);
   if (subject) parts.push(`subject=${encodeURIComponent(subject)}`);
@@ -22317,7 +22317,8 @@ function TransportsOverview({ onStockMark, canStock, dnes, damages, jobs, driver
 // Rola účtu ≠ rola jeho karty (Zamestnanci, Stav platformy). Admin účet môže mať kartu inej roly zámerne.
 const accountRoleDiffers = (p, e) => !!p && !!e && !isAdminUser(p) && p.role !== e.role;
 // Hromadný mail zamestnancom (1.1.20, Rado 7. 12.): admin, predmet „Novinky v mateco Platforme“, telo píše v Outlooku sám.
-// Adresy z kariet zamestnancov (bez archivovaných a externých šoférov) ako skrytá kópia; chýbajúci mail najprv ohlási.
+// Adresy z kariet zamestnancov (bez archivovaných a externých šoférov) v „Komu“ — webový Outlook z odkazu neprevezme kópiu ani skrytú kópiu
+// (Rado 7. 12.: „daj to celé do Komu“); chýbajúci mail najprv ohlási.
 const MASS_MAIL_SUBJECT = "Novinky v mateco Platforme";
 const massMailTargets = (employees) => (employees || []).filter((e) => !e.archived && e.role !== "externy_sofer");
 const validMail = (m) => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(String(m || "").trim());
@@ -22329,9 +22330,9 @@ async function massMailEmployees(employees, user) {
   if (missing.length && !(await askConfirm({ title: `${plural(missing.length, "zamestnanec nemá", "zamestnanci nemajú", "zamestnancov nemá")} vyplnený mail`,
     message: `${missing.map((e) => `${e.name || "—"} (${roleLabel(e.role)})`).join(", ")}.\n\nTíto mail nedostanú. Doplňte ho na karte zamestnanca, alebo pokračujte bez nich (${plural(to.length, "príjemca", "príjemcovia", "príjemcov")}).`,
     confirmLabel: "Pokračovať bez nich" }))) return;
-  try { await navigator.clipboard.writeText(to.join("; ")); } catch { /* schránka nedostupná — adresy sú v skrytej kópii */ }
-  composeMail({ to: user?.email || "", bcc: to, subject: MASS_MAIL_SUBJECT });
-  showNotice(`Mail je pripravený v Outlooku: ${plural(to.length, "príjemca", "príjemcovia", "príjemcov")} v skrytej kópii (adresy sú aj v schránke). Telo napíšte a odošlite v Outlooku.`);
+  try { await navigator.clipboard.writeText(to.join("; ")); } catch { /* schránka nedostupná — adresy sú v „Komu“ */ }
+  composeMail({ to, subject: MASS_MAIL_SUBJECT });
+  showNotice(`Mail je pripravený v Outlooku: ${plural(to.length, "príjemca", "príjemcovia", "príjemcov")} v poli Komu (adresy sú aj v schránke). Telo napíšte a odošlite v Outlooku.`);
 }
 function AdministrativaView({ employees, profiles, user, onAdd, onEdit, onArchive, onDelete, onOpenUser, onReassignSales }) {
   const [showArchived, setShowArchived] = useState(false);
@@ -36262,8 +36263,8 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
                   )}
                   {(job?.supplierPickup || job?.supplierReturn) && <ErpSupplierInfo job={job} />}
                 </td>
-                <td data-label="Číslo protokolu" className="tnum" style={{ whiteSpace: "nowrap" }}>{h.protocolNumber || "—"}</td>
                 <td data-label="Číslo zmluvy" className="tnum">{job?.cisloZmluvy || (onSetContract && job ? <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: "0 10px" }} onClick={() => setContractPrompt(job)}>Doplniť</button> : <span style={{ color: "var(--text-dim)" }}>—</span>)}</td>
+                <td data-label="Číslo protokolu" className="tnum" style={{ whiteSpace: "nowrap" }}>{h.protocolNumber || "—"}</td>
                 {(() => {
                   // Návrh 11: obdobie podľa protokolov, motohodiny a upozornenia — fakturant nemusí otvárať protokol.
                   const out = String(h.handoverDate || "").slice(0, 10) || (job ? jobFrom(job) : ""), back = String(h.returnDate || "").slice(0, 10);
