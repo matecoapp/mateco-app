@@ -42,12 +42,21 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.16";
+const APP_VERSION = "1.1.18";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.18", items: [
+    { roles: ["dispecer_pozicovne"], text: "**ZÁKAZKY: PREDVOLENE VIDÍTE LEN SVOJE DEPÁ** (a zastupované), rovnako ako na Dnes a v čísle v menu. Zákazky a rezervácie ostatných dep ukáže prepínač „Všetky“ (na PC hore vedľa výberu depa, na mobile v paneli Filtre). Voľbu si platforma pamätá." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik", "admin"], text: "Náhradné diely: stĺpec Poznámka je širší. Hlavičky Číslo položky a Počet kusov sú skrátené na „Pol.“ a „Ks“, celý názov ukáže bublinka." },
+  ] },
+  { v: "1.1.17", items: [
+    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Servisný protokol: ak má stroj viac otvorených porúch, žltý rámik ukáže všetky, každú s tlačidlom „Prejsť na zákazku“. Rámik sa ukáže aj pri protokole z tiketu, ak má stroj ešte ďalšiu poruchu." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes: nová skupina „Stroj má viac otvorených tiketov“ — tlačidlo „Porovnať a zlúčiť“ otvorí najstarší tiket, kde ich porovnáte a zlúčite." },
+    { roles: ["dispecer_pozicovne"], text: "Číslo pri Zákazkách v menu ráta rezervácie na schválenie len z vašich dep (a zastupovaných), rovnako ako skupina Rezervácie na Dnes." },
+  ] },
   { v: "1.1.16", items: [
     { roles: null, text: "Na mobile upratané ovládanie zoznamov: v 1. riadku depo (tlačidlo s výberom), hľadanie, Filtre (číslo = koľko je zapnutých) a hlavná akcia; v 2. riadku stav. Zoradenie, obdobie a „Kde je stroj“ sú vo Filtroch zospodu. Popis stránky je skrátený, ťuknutím sa rozbalí." },
     { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Dáta požičovne › Stroje na mobile: počty (Na zákazke, Voľné, V poruche…) sú posuvný riadok pod hľadaním; ťuk zapne filter." },
@@ -1325,6 +1334,8 @@ function whatsNewFor(role, seen) {
     .map((c) => ({ v: c.v, items: c.items.filter((i) => !i.roles || role === "admin" || i.roles.includes(role) || (role === "fakturant_servis" && i.roles.includes("dispecer_servisu"))).map((i) => i.text) }))
     .filter((g) => g.items.length);
 }
+// Text položky „Čo je nové“: **…** = tučne (dôležité upozornenie, 1.1.18).
+const wnText = (t) => String(t).split("**").map((x, i) => (i % 2 ? <b key={i}>{x}</b> : x));
 // Oblasť položky „Čo je nové“ podľa rolí, ktorým je určená (na zoskupenie dlhého zoznamu).
 function whatsNewAreas(group) {
   const ORDER = ["Pre všetkých", "Požičovňa", "Prepravy a terén", "Servis", "Administrácia"];
@@ -7534,28 +7545,25 @@ function DispatcherApp() {
   }, []);
 
   useEffect(() => {
-    const openTicketByMachine = {};
+    const openTicketsByMachine = {};
     damages.forEach((d) => {
-      if (d.resolved) return;
-      if (!PROTOCOL_PAIRABLE_DAMAGE_TYPES.includes(d.type)) return;
-      if (!d.machineId) return;
-      // Porucha / externá zákazka má v žltom upozornení protokolu prednosť pred revíziou a úradnou skúškou (Rado 2. 12.).
-      const prev = openTicketByMachine[d.machineId];
-      const isRev = (t) => t === "revizia" || t === "uradnaSkuska";
-      if (prev && !(isRev(prev.type) && !isRev(d.type))) return;
+      if (d.resolved || !PROTOCOL_PAIRABLE_DAMAGE_TYPES.includes(d.type) || !d.machineId) return;
       const techIds = d.technicianIds && d.technicianIds.length ? d.technicianIds : (d.technicianId ? [d.technicianId] : []);
-      const technicianNames = techIds.map((id) => technicianByIdTop[id]?.name).filter(Boolean);
-      openTicketByMachine[d.machineId] = {
+      (openTicketsByMachine[d.machineId] ||= []).push({
         damageId: d.id,
         code: d.code,
         type: d.type,
         revizeType: d.revizeType || "",
         assignedDate: d.assignedDate || null,
-        technicianNames,
-      };
+        technicianNames: techIds.map((id) => technicianByIdTop[id]?.name).filter(Boolean),
+      });
     });
+    // Porucha / externá zákazka má v žltom upozornení protokolu prednosť pred revíziou a úradnou skúškou (Rado 2. 12.).
+    // openTicket (jeden) číta aj starý formulár PROTOCOL_HTML; nový protokol ukáže všetky otvorené poruchy (1.1.17, Rado 23), revíziu len keď poruchu nemá.
+    const isRev = (t) => t.type === "revizia" || t.type === "uradnaSkuska";
+    const ticketsOf = (id) => { const l = openTicketsByMachine[id] || [], nr = l.filter((t) => !isRev(t)); return nr.length ? nr : l.slice(0, 1); };
     setProtocolMachinesList(
-      enrichedMachines.map((m) => ({ serial: m.code, model: m.type || "", id: m.id, openTicket: openTicketByMachine[m.id] || null,
+      enrichedMachines.map((m) => ({ serial: m.code, model: m.type || "", id: m.id, openTicket: ticketsOf(m.id)[0] || null, openTickets: ticketsOf(m.id),
         where: buildProtocolParams({ machineId: m.id }, [], { [m.id]: m }).address || "" })) // „Miesto práce“ pri protokole bez tiketu (Rado 9a)
     );
   }, [enrichedMachines, damages, technicianByIdTop]);
@@ -14577,7 +14585,7 @@ function DispatcherApp() {
     const erpPozicovna = isAdminUser(effectiveUser) || r === "fakturant_pozicovna" ? erpPozCounts(handoverProtocols, jobs, today.slice(0, 7), assignments).vratene : 0; // len ukončené prenájmy (Rado 30. 11.)
     // Servisné tikety: nepridelené požičovne/externé, príprava na predaj, na uzavretie (rozpis aj nad záložkami tiketov).
     const tikety = ticketNavCounts(effectiveUser, allDamages, saleTickets, () => ticketCloseReady(assignments, protocolLogs, today, hasServiceProtocol), machineById);
-    const rezervacie = can(effectiveUser, "reservation_convert") ? reservations.filter((x) => resPendingLive(x, today)).length : 0; // všetky depá — ako Zákazky
+    const rezervacie = can(effectiveUser, "reservation_convert") ? reservations.filter((x) => resPendingLive(x, today) && todayOfficeProps.isMyJob({ fromDepo: enrichedMachineById[x.machineId]?.depo || x.depo })).length : 0; // ako dlaždica na Dnes (dispečer len svoje depá + zastupované)
     const planP = can(effectiveUser, "plan_assign") && r !== "fakturant_servis" ? planProblems(planAssignments, depoCheckers, technicians, today, hasServiceProtocol) : null;
     const plan = planP ? planP.depos.length + planP.away.length : 0;
     const ucty = isAdminUser(effectiveUser) ? accountsAwaitingRole(profiles, employees).length : 0;
@@ -14939,6 +14947,7 @@ function DispatcherApp() {
             today={today}
             user={effectiveUser}
             myEmployee={myEmployee}
+            isMyJob={todayOfficeProps.isMyJob}
             salespeople={salespeople}
             initialQuickCategory={jobsQuickCategory}
             onQuickCategoryConsumed={() => setJobsQuickCategory(null)}
@@ -15745,19 +15754,19 @@ function DispatcherApp() {
               {whatsNewAreas(whatsNew[0]).map(([area, items]) => (
                 <details key={area} style={{ borderBottom: "1px solid var(--border)", padding: "6px 0" }}>
                   <summary style={{ cursor: "pointer", fontWeight: 600, fontSize: 14 }}>{area} <span style={{ color: "var(--text-dim)", fontWeight: 400 }}>· {plural(items.length, "zmena", "zmeny", "zmien")}</span></summary>
-                  <ul style={{ margin: "6px 0 4px", paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>{items.map((t) => <li key={t} style={{ marginBottom: 6 }}>{t}</li>)}</ul>
+                  <ul style={{ margin: "6px 0 4px", paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>{items.map((t) => <li key={t} style={{ marginBottom: 6 }}>{wnText(t)}</li>)}</ul>
                 </details>
               ))}
             </div>
           ) : (
           <ul style={{ margin: "0 0 14px", paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>
-            {whatsNew[0].items.map((t) => <li key={t} style={{ marginBottom: 6 }}>{t}</li>)}
+            {whatsNew[0].items.map((t) => <li key={t} style={{ marginBottom: 6 }}>{wnText(t)}</li>)}
           </ul>
           )}
           {whatsNew.length > 1 && (whatsNewOlder ? whatsNew.slice(1).map((g, gi) => (
             <div key={g.v}>
               <div id={gi === 0 ? "whatsnew-older" : undefined} tabIndex={gi === 0 ? -1 : undefined} style={{ fontSize: 12, fontWeight: 700, color: "var(--text-dim)", margin: "4px 0" }}>Verzia {g.v}</div>
-              <ul style={{ margin: "0 0 12px", paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>{g.items.map((t) => <li key={t} style={{ marginBottom: 6 }}>{t}</li>)}</ul>
+              <ul style={{ margin: "0 0 12px", paddingLeft: 18, fontSize: 14, lineHeight: 1.5 }}>{g.items.map((t) => <li key={t} style={{ marginBottom: 6 }}>{wnText(t)}</li>)}</ul>
             </div>
           )) : <button type="button" className="btn btn-ghost" style={{ marginBottom: 12 }} aria-expanded="false" onClick={() => { setWhatsNewOlder(true); setTimeout(() => document.getElementById("whatsnew-older")?.focus(), 0); }}>Staršie zmeny ({plural(whatsNew.length - 1, "verzia", "verzie", "verzií")})</button>)}
           <FormFoot cancel={false}><button className="btn btn-accent" onClick={() => setWhatsNew(null)}>Rozumiem</button></FormFoot>
@@ -20015,11 +20024,13 @@ function ProtocolModal({ html, params, onClose, user, assignments, protocolLogs 
     const prevWhere = machineOpts.find((x) => x.id === s.machineId)?.where; // automatická adresa predošlého stroja sa prepíše
     up(m ? { serial: m.serial, model: m.model, machineId: m.id || null, ...((!s.address.trim() || (prevWhere && s.address === prevWhere)) && m.where ? { address: m.where } : {}) } : { serial: val, model: "", machineId: null });
   }
-  const openTicket = (() => {
-    if (!ready || s.external || !s.machineId) return null;
-    const t = machineOpts.find((x) => x.id === s.machineId)?.openTicket;
-    return t && t.damageId !== params?.damageId ? t : null;
+  // Všetky otvorené tikety stroja okrem toho, z ktorého je protokol (stroj s dvoma tiketmi, 1.1.17).
+  const openTickets = (() => {
+    if (!ready || s.external || !s.machineId) return [];
+    const m = machineOpts.find((x) => x.id === s.machineId);
+    return (m?.openTickets || (m?.openTicket ? [m.openTicket] : [])).filter((t) => t.damageId !== params?.damageId);
   })();
+  const ticketDesc = (t) => <>{t.type === "externa" ? "Externá servisná zákazka" : t.type === "revizia" ? <b>REVÍZIA{t.revizeType ? ` ${t.revizeType}` : ""}</b> : t.type === "uradnaSkuska" ? <b>ÚRADNÁ SKÚŠKA</b> : "Servisný tiket požičovne"} {t.code}{t.technicianNames?.length ? ` — pridelená: ${t.technicianNames.join(", ")}` : " — zatiaľ nepridelená"}</>;
   function setFault(code) {
     const a = L.auto[code];
     if (a) up({ fault: code, type: a.type, cat: a.cat });
@@ -20098,14 +20109,16 @@ function ProtocolModal({ html, params, onClose, user, assignments, protocolLogs 
           <input id="sp-model" value={s.model} readOnly={!s.external} placeholder={s.external ? "Zadajte model…" : "doplní sa podľa stroja"} onChange={(e) => up({ model: e.target.value })} />
         </SpField>
       </div>
-      {openTicket && (
+      {openTickets.length > 0 && (
         <div className="fnote fnote-y" role="status">
-          Na tento stroj je už otvorená zákazka ({openTicket.type === "externa" ? "Externá servisná zákazka" : openTicket.type === "revizia" ? <b>REVÍZIA{openTicket.revizeType ? ` ${openTicket.revizeType}` : ""}</b> : openTicket.type === "uradnaSkuska" ? <b>ÚRADNÁ SKÚŠKA</b> : "Servisný tiket požičovne"} {openTicket.code}{openTicket.technicianNames?.length ? ` — pridelená: ${openTicket.technicianNames.join(", ")}` : " — zatiaľ nepridelená"}). Ak riešite práve toto, vypíšte protokol priamo odtiaľ.
+          {openTickets.length === 1 ? <>Na tento stroj je už otvorená zákazka ({ticketDesc(openTickets[0])}). Ak riešite práve toto, vypíšte protokol priamo odtiaľ.</>
+            : <>Na tento stroj sú už otvorené zákazky ({openTickets.length}). Ak riešite niektorú z nich, vypíšte protokol priamo odtiaľ. Ak ani jednu, ostaňte pri tomto protokole.</>}
+          {openTickets.map((t) => <React.Fragment key={t.damageId}>{openTickets.length > 1 && <div style={{ marginTop: 10, fontWeight: 600 }}>{ticketDesc(t)}</div>}
           <div><button type="button" className="btn btn-ghost" style={{ marginTop: 8 }} onClick={async () => {
             // Revízia / úradná skúška nie je porucha — technici na ňu omylom prepínali protokol z opravy (Rado 2. 12.).
-            const rev = openTicket.type === "revizia" ? `REVÍZIA${openTicket.revizeType ? ` ${openTicket.revizeType}` : ""}` : openTicket.type === "uradnaSkuska" ? "ÚRADNÁ SKÚŠKA" : "";
-            if (rev && !(await askConfirm({ title: `Otvorený tiket je ${rev}`, message: `Stroj ${openTicket.code || ""} nemá otvorenú poruchu — otvorený tiket je ${rev}.\n\nProtokol k nemu priraďte len vtedy, ak robíte práve ${openTicket.type === "revizia" ? "revíziu" : "úradnú skúšku"}. Pri oprave alebo inej práci ostaňte pri tomto protokole.`, confirmLabel: openTicket.type === "revizia" ? "Robím revíziu" : "Robím úradnú skúšku", cancelLabel: "Ostať pri tomto protokole" }))) return;
-            doneRef.current = true; if (draftKey) dropHpDraft(draftKey); /* koncept tohto (prázdneho) protokolu netreba — 879, servis N3 */ window.postMessage({ type: "mateco_switch_to_ticket_protocol", damageId: openTicket.damageId }, window.location.origin); }}>Prejsť na zákazku</button></div>
+            const rev = t.type === "revizia" ? `REVÍZIA${t.revizeType ? ` ${t.revizeType}` : ""}` : t.type === "uradnaSkuska" ? "ÚRADNÁ SKÚŠKA" : "";
+            if (rev && !(await askConfirm({ title: `Otvorený tiket je ${rev}`, message: `Stroj ${t.code || ""} nemá otvorenú poruchu — otvorený tiket je ${rev}.\n\nProtokol k nemu priraďte len vtedy, ak robíte práve ${t.type === "revizia" ? "revíziu" : "úradnú skúšku"}. Pri oprave alebo inej práci ostaňte pri tomto protokole.`, confirmLabel: t.type === "revizia" ? "Robím revíziu" : "Robím úradnú skúšku", cancelLabel: "Ostať pri tomto protokole" }))) return;
+            doneRef.current = true; if (draftKey) dropHpDraft(draftKey); /* koncept tohto (prázdneho) protokolu netreba — 879, servis N3 */ window.postMessage({ type: "mateco_switch_to_ticket_protocol", damageId: t.damageId }, window.location.origin); }}>Prejsť na zákazku</button></div></React.Fragment>)}
         </div>
       )}
       <SpField id="sp-mth" label="Počet MTH" req miss={missMsg("mth")} hint={lastMth ? `Naposledy ${fmtMth(lastMth.v)} MTH · ${lastMth.src} ${fmtDate(lastMth.d)}` : null}>
@@ -20798,7 +20811,7 @@ function StatCard({ label, value, color, delta, spark, onClick, on }) {
 /* ---------------------------------------------------------
    Jobs board
 --------------------------------------------------------- */
-function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, today, user, myEmployee, salespeople, initialQuickCategory, onQuickCategoryConsumed, onAddJob, onImportJobs, onComplete, onEdit, onOpenJob, onOpenReservation, onClearAll }) {
+function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, today, user, myEmployee, isMyJob, salespeople, initialQuickCategory, onQuickCategoryConsumed, onAddJob, onImportJobs, onComplete, onEdit, onOpenJob, onOpenReservation, onClearAll }) {
   const [shown, setShown] = useState(200); // veľa dokončených zákaziek naraz zamrazí stránku → po 200
   const [search, setSearch] = useState("");
   const [depoFilter, setDepoFilter] = useDepoMemo("zakazky");
@@ -20815,6 +20828,10 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
   const [mineOnly, setMineOnlyState] = useState(() => { try { return localStorage.getItem(mineKey) !== "0"; } catch { return true; } });
   const setMineOnly = (v) => { setMineOnlyState(v); try { localStorage.setItem(mineKey, v ? "1" : "0"); } catch { /* súkromné okno */ } };
   const obchodnikFilter = isMyselfObchodnik && mineOnly ? myObchodnikName : ""; // karta zamestnanca môže prísť až po prvom vykreslení
+  // Dispečer požičovne: „Moje“ = zákazky a rezervácie jeho dep a zastupovaných, ako na Dnes a číslo v menu (1.1.18, Rado 6. 12.).
+  const isMyselfDisp = user?.role === "dispecer_pozicovne" && !!isMyJob;
+  const hasMineToggle = isMyselfObchodnik || isMyselfDisp;
+  const dispMine = isMyselfDisp && mineOnly;
 
   useEffect(() => {
     if (initialQuickCategory) {
@@ -20826,6 +20843,7 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
 
   function matchesSearchAndDepo(j) {
     if (obchodnikFilter && j.obchodnik !== obchodnikFilter) return false;
+    if (dispMine && !isMyJob(j)) return false;
     if (depoFilter && (j.fromDepo || "").toLowerCase() !== depoFilter.toLowerCase() && (j.returnDepo || "").toLowerCase() !== depoFilter.toLowerCase()) {
       return false;
     }
@@ -20851,6 +20869,7 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
   function matchesSearchAndDepoRes(r) {
     if (obchodnikFilter && r.obchodnik !== obchodnikFilter) return false;
     const m = machineById[r.machineId];
+    if (dispMine && !isMyJob({ fromDepo: m?.depo || r.depo })) return false;
     if (depoFilter && (m?.depo || r.depo || "").toLowerCase() !== depoFilter.toLowerCase()) return false;
     const terms = searchTerms(search);
     if (terms.length) {
@@ -20901,6 +20920,7 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
   if (obchodnikFilter) {
     filtered = filtered.filter((j) => j.obchodnik === obchodnikFilter);
   }
+  if (dispMine) filtered = filtered.filter((j) => isMyJob(j));
   const terms = searchTerms(search);
   if (terms.length) {
     filtered = filtered.filter((j) => {
@@ -20942,8 +20962,8 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
           ))}
         </div>
         <DepoSeg value={depoFilter} onChange={setDepoFilter} options={depoOptions} mobSelOutside />
-        {isMyselfObchodnik && (
-          <div className="seg chip-scroll mbar-mhide" role="group" aria-label="Zákazky obchodníka">
+        {hasMineToggle && (
+          <div className="seg chip-scroll mbar-mhide" role="group" aria-label={isMyselfDisp ? "Zákazky mojich dep" : "Zákazky obchodníka"}>
             <button type="button" className={mineOnly ? "on" : ""} aria-pressed={mineOnly} onClick={() => setMineOnly(true)}>Moje</button>
             <button type="button" className={!mineOnly ? "on" : ""} aria-pressed={!mineOnly} onClick={() => setMineOnly(false)}>Všetky</button>
           </div>
@@ -20959,9 +20979,9 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
       )}
         </div>
         <div className="jobs-tright" style={{ display: "flex", gap: 10, marginLeft: "auto" }}>
-          <MobileFilters count={isMyselfObchodnik && !mineOnly ? 1 : 0}>
-            {isMyselfObchodnik && (
-              <div className="seg m-only-flex" role="group" aria-label="Zákazky obchodníka (mobil)">
+          <MobileFilters count={hasMineToggle && !mineOnly ? 1 : 0}>
+            {hasMineToggle && (
+              <div className="seg m-only-flex" role="group" aria-label={isMyselfDisp ? "Zákazky mojich dep (mobil)" : "Zákazky obchodníka (mobil)"}>
                 <button type="button" className={mineOnly ? "on" : ""} aria-pressed={mineOnly} onClick={() => setMineOnly(true)}>Moje</button>
                 <button type="button" className={!mineOnly ? "on" : ""} aria-pressed={!mineOnly} onClick={() => setMineOnly(false)}>Všetky</button>
               </div>
@@ -40767,6 +40787,7 @@ const TODAY_GROUPS = [
   ["end", "Končia / po konci", /^(KONČÍ|PO KONCI)/, /^Končia/, true],
   ["rev", "Revízie pred koncom prenájmu", /^REVÍZIA$/, /^Revízie pred koncom/, false],
   ["noterm", "Bez termínu (ďalší zásah, diely dodané)", /^BEZ TERMÍNU$/, /bez ďalšieho termínu/, false],
+  ["dup", "Stroj má viac otvorených tiketov", /^VIAC TIKETOV$/, null, false], // 1.1.17, Rado 23: zlúčiť, nech protokol nejde k zlému
   ["ph", "Výdaj dielov", /^VÝDAJ DIELOV$/, /^Výdaje dielov na kontrolu/, true],
   ["diel", "Požiadavky na diely", /^DIEL$/, /^Požiadavky na diely/, true],
   ["kontrola", "Kontroly stroja po termíne", /^KONTROLA$/, /^Kontroly stroja po termíne/, true],
@@ -41067,6 +41088,15 @@ function todayOfficeModel({ user, myEmployee, today, tomorrow, jobs, reservation
       rows.push({ key: d.id, grp: "noterm", tag: ticketKindTag(d), kind: ticketKind(d), tone: "warn", title: `${extNoSerialLabel(d) || d.code || "bez stroja"} — ${oneLinePopis(d.popis || "—")}`,
         sub: [damageLabel(d), last?.date ? `posledná úloha ${fmtDate(last.date)}` : "bez úlohy", d.customer || d.location].filter(Boolean).join(" · "),
         actions: [can(user, d.type === "externa" ? "external_assign" : "damage_assign") && { label: "Naplánovať", onClick: () => onAssignDamage(d) }, { label: "Detail", onClick: () => onOpenDamage(d) }] }); });
+    // Stroj s dvoma a viac otvorenými poruchami (ako „Porovnať a zlúčiť“ v detaile tiketu) — 1.1.17, Rado 23.
+    if (isAdminUser(user) || ["dispecer_servisu", "veduci_servisu"].includes(user?.role)) {
+      const byM = new Map();
+      srvDamages.filter((d) => d.type === "poskodenie" && !d.resolved && !d.prepCheck && d.machineId).forEach((d) => byM.set(d.machineId, [...(byM.get(d.machineId) || []), d]));
+      byM.forEach((l, mid) => { if (l.length < 2) return; l.sort(byKeys("dateReported", "createdAt"));
+        rows.push({ key: "dup-" + mid, tag: "VIAC TIKETOV", tone: "warn", title: `${mcode(mid)} — ${plural(l.length, "otvorený tiket", "otvorené tikety", "otvorených tiketov")}`,
+          sub: l.map((d) => `${fmtDate(d.dateReported)}: ${oneLinePopis(d.popis || "—", 60)}`).join(" · "),
+          actions: [{ label: "Porovnať a zlúčiť", onClick: () => onOpenDamage(l[0]) }] }); });
+    }
     toCheck.forEach((p) => rows.push({ key: p.id, tag: "VÝDAJ DIELOV", tone: "warn", title: `${p.customer} — ${plural((p.items || []).length, "položka", "položky", "položiek")}`,
       sub: `odovzdal(a) ${p.handedBy || "—"}${p.handoverNote ? ` · poznámka: ${p.handoverNote}` : ""}`,
       actions: [phCanManage(user) ? { label: "Skontrolovať", onClick: () => onCheckPartHandover(p) } : { label: "Otvoriť", onClick: () => onGo({ module: "servis", view: "vydaj", partHandoverId: p.id }) }] }));
@@ -41958,8 +41988,8 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
 
   const columns = [
     { key: "dodavatel", label: "Dodávateľ" },
-    { key: "cisloPolozky", label: "Číslo položky" },
-    { key: "pocetKusov", label: "Počet kusov" },
+    { key: "cisloPolozky", label: "Číslo položky", short: "Pol." }, // skratka v hlavičke: užší stĺpec, širšia Poznámka (1.1.18, Rado 6. 12.)
+    { key: "pocetKusov", label: "Počet kusov", short: "Ks" },
     { key: "cisloDielu", label: "Číslo dielu" },
     { key: "popisDielu", label: "Popis dielu" },
     { key: "poznamka", label: "Poznámka" },
@@ -42015,7 +42045,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
               <tr>
                 {columns.map((c) => (
                   <th key={c.key} className={`spc-${c.key}`} style={{ whiteSpace: "normal" }} aria-sort={sortAria(gls, c.key)}>
-                    <SortBtn ls={gls} k={c.key}>{c.label}</SortBtn>
+                    <SortBtn ls={gls} k={c.key}>{c.short ? <abbr title={c.label} style={{ textDecoration: "none" }}>{c.short}</abbr> : c.label}</SortBtn>
                     {c.key === "dodavatel" && showDodavatelFilter && (
                       <ColumnFilterButton label="Dodávateľ" options={dodavatelOptions} selected={selectedDodavatelia} onChange={setDodavatelFilter} />
                     )}
@@ -42286,7 +42316,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                 <tr>
                   {pending.length > 1 && <th className="spc-vyber"><span className="sr-only">Vybrať</span></th>}
                   <th className="m-only" />
-                  {columns.map((c) => <th key={c.key} className={c.key === "dodavatel" ? undefined : `spc-${c.key}`} style={{ whiteSpace: "nowrap" }}>{c.label}</th>)}
+                  {columns.map((c) => <th key={c.key} className={c.key === "dodavatel" ? undefined : `spc-${c.key}`} style={{ whiteSpace: "nowrap" }}>{c.short ? <abbr title={c.label} style={{ textDecoration: "none" }}>{c.short}</abbr> : c.label}</th>)}
                   <th className="spc-urcenie" style={{ whiteSpace: "nowrap" }}>Určenie</th>
                   <th className="spc-akcie"></th>
                 </tr>
@@ -44100,8 +44130,8 @@ function GlobalStyle() {
         .sp-fixed th.spc-dodavatel:has(.sp-cp) .th-sort { max-width: calc(100% - 50px); } /* + tlačidlo filtra — ⧉ ho nesmie prekryť, inak klik na filter kopíruje (Rado 1. 12.) */
         .sp-fixed td :is(input, select) { min-width: 0 !important; max-width: 100% !important; }
         .sp-fixed td:last-child, .sp-fixed th:last-child { padding-right: 8px; }
-        .sp-fixed .spc-vyber { width: 40px; } .sp-fixed .spc-dodavatel { width: 12%; } .sp-fixed .spc-cisloPolozky { width: 8.6%; } .sp-fixed .spc-pocetKusov { width: 7.6%; }
-        .sp-fixed .spc-cisloDielu { width: 7.4%; } .sp-fixed .spc-popisDielu { width: 8.4%; } .sp-fixed .spc-poznamka { width: 6.4%; } .sp-fixed .spc-urcenie { width: 10.5%; } .sp-fixed .spc-stav { width: 13.5%; } /* Určenie (stroj · model) sa zalamuje, Stav nezaberá zvyšok (Rado 1. 12.) */
+        .sp-fixed .spc-vyber { width: 40px; } .sp-fixed .spc-dodavatel { width: 12%; } .sp-fixed .spc-cisloPolozky { width: 6.4%; } .sp-fixed .spc-pocetKusov { width: 6.4%; }
+        .sp-fixed .spc-cisloDielu { width: 7.4%; } .sp-fixed .spc-popisDielu { width: 8.4%; } .sp-fixed .spc-poznamka { width: 9.8%; } .sp-fixed .spc-urcenie { width: 10.5%; } .sp-fixed .spc-stav { width: 13.5%; } /* Určenie (stroj · model) sa zalamuje, Stav nezaberá zvyšok (Rado 1. 12.) */
         .sp-fixed .spc-datum { width: 12%; } .sp-fixed .spc-nakup { width: 12.5%; } .sp-fixed .spc-del { width: 5.5%; } .sp-fixed .spc-akcie { width: 42.8%; }
       }
       @media (hover: hover) {
