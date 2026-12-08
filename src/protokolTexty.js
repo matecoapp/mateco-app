@@ -35,6 +35,13 @@ export const HANDOVER_CHECKLIST_ITEMS_EN = [
   "Light bar, spare wheel and front wheel",
   "AdBlue – engine regeneration",
 ];
+// Bod 7 od 1.1.22 (Rado 8. 12.: naftu píšu šoféri/checkeri zvlášť): nový text len pre protokoly s checklistV >= 2 — staré sa tlačia s pôvodným.
+export const FLUIDS_V2 = "Stav náplní (hydraulický olej, elektrolyt)";
+export const FLUIDS_V2_EN = "Fluid levels (hydraulic oil, electrolyte)";
+export const checklistItems = (p, en) => {
+  const base = en ? HANDOVER_CHECKLIST_ITEMS_EN : HANDOVER_CHECKLIST_ITEMS;
+  return (Number(p?.checklistV) || 0) >= 2 ? base.map((x, i) => (i === 6 ? (en ? FLUIDS_V2_EN : FLUIDS_V2) : x)) : base;
+};
 // Právny text z papierového vzoru — doslovne, nemení sa. Zobrazuje sa vo formulári aj v tlači.
 export const HANDOVER_LEGAL_RULES = [
   "V zmysle vyhlášky MPSVaR SR č. 508/2009, obsluhovať vyhradené zariadenie môžu len oprávnené osoby s príslušným osvedčením.",
@@ -110,4 +117,13 @@ export function paperProtocolLine(ret, date, by, to, en) {
   return en
     ? `${ret ? "Return" : "Handover"} according to the paper protocol of ${day} — handed over by ${by || "—"}, received by ${to || "—"}; the original is held by the lessor.`
     : `${ret ? "Vrátenie" : "Odovzdanie"} podľa papierového protokolu z ${day} — odovzdal ${by || "—"}, prevzal ${to || "—"}; originál je u prenajímateľa.`;
+}
+
+// Pri vrátení je bod 2 „Čistota stroja“ vždy „Potrebné umytie“ (fakturuje sa) — tlač a portál ho ukážu neutrálne
+// „Umytie: áno / nie“, nie ako červený ✗ (zákazník to bral ako výčitku; 1.1.22). Dáta ani poplatok sa nemenia.
+export const RETURN_WASH_NOTE_SK = "Potrebné umytie";
+export function washMark(statusKey, i, item, en) {
+  const s = item?.returnStatus;
+  if (statusKey !== "returnStatus" || i !== 1 || (s !== "problem" && s !== "ok")) return null;
+  return `${en ? "Washing" : "Umytie"}: ${s === "problem" ? (en ? "yes" : "áno") : en ? "no" : "nie"}`;
 }

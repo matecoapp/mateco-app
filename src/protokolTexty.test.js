@@ -49,3 +49,24 @@ describe("texty protokolu SK/EN", () => {
     expect(T.fmtDateEn("2026-09-05")).toBe("5 Sep 2026");
   });
 });
+
+describe("umytie pri vrátení neutrálne (1.1.22)", () => {
+  it("bod 2 pri vrátení: Umytie áno / nie, inak bez zmeny", () => {
+    const { washMark } = T;
+    expect(washMark("returnStatus", 1, { returnStatus: "problem" }, false)).toBe("Umytie: áno");
+    expect(washMark("returnStatus", 1, { returnStatus: "ok" }, true)).toBe("Washing: no");
+    expect(washMark("returnStatus", 1, {}, false)).toBe(null);
+    expect(washMark("handoverStatus", 1, { handoverStatus: "problem", returnStatus: "problem" }, false)).toBe(null);
+    expect(washMark("returnStatus", 2, { returnStatus: "problem" }, false)).toBe(null);
+  });
+});
+
+describe("bod 7 náplne (1.1.22)", () => {
+  it("starý protokol pôvodný text, nový bez nafty", () => {
+    expect(T.checklistItems({}, false)[6]).toBe("Stav náplní (olej, elektrolyt, nafta)");
+    expect(T.checklistItems({ checklistV: 2 }, false)[6]).toBe("Stav náplní (hydraulický olej, elektrolyt)");
+    expect(T.checklistItems({ checklistV: 2 }, true)[6]).toBe("Fluid levels (hydraulic oil, electrolyte)");
+    expect(T.checklistItems({ checklistV: 2 }, false)).toHaveLength(14);
+    expect(T.HANDOVER_CHECKLIST_ITEMS[6]).toBe("Stav náplní (olej, elektrolyt, nafta)");
+  });
+});

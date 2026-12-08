@@ -1,7 +1,7 @@
 // Automatické testy výpočtovej logiky platformy (npm test). Na GitHube bežia pred
 // každým nasadením — keď niečo zlyhá, nová verzia sa nenasadí.
 import { describe, it, expect } from "vitest";
-import { _test, _testK59, _testK60a, _testK61a } from "./App.jsx";
+import { _test, _testK59, _testK60a, _testK61a, _testSofer } from "./App.jsx";
 
 const { isRealISODate, rangesOverlap, jobFrom, jobTo, addDaysISO, parseImportDate, daysBetween, effectiveStatus, mergeOnFresh, mergeNotify, _verNum, passwordProblem, authErrorSk, fmtDate } = _test;
 
@@ -254,6 +254,11 @@ describe("čítanie CSV pri importoch", () => {
     const b = parseImportCsvText('Názov firmy,IČO\n"Žilinská stavebná, a.s.",2\n');
     expect(b.rows).toEqual([{ __line: 2, "Názov firmy": "Žilinská stavebná, a.s.", "IČO": "2" }]);
   });
+  it("spätný import vlastného exportu: apostrof pred = + - @ zloží (N4)", async () => {
+    const { default: Papa } = await import("papaparse");
+    const csv = Papa.unparse([{ "Sériové číslo": "-123", Model: "=SUM(A1)", Depo: "@x", Pozn: "+421", Iné: "'bez" }], { delimiter: ";", escapeFormulae: true });
+    expect(parseImportCsvText(csv).rows[0]).toEqual({ __line: 2, "Sériové číslo": "-123", Model: "=SUM(A1)", Depo: "@x", Pozn: "+421", Iné: "'bez" });
+  });
   it("návod nad hlavičkou preskočí, čísla riadkov ostanú podľa súboru", () => {
     const r = parseImportCsvText("Import zákazníkov;;\r\nSúbor musí byť CSV;;\r\nNázov firmy;Číslo odberateľa;IČO\r\nA s.r.o.;100;1\r\n");
     expect(r.fields).toEqual(["Názov firmy", "Číslo odberateľa", "IČO"]);
@@ -354,6 +359,11 @@ describe("kontrola checkera k60 (a)", () => {
     expect(fuelFields({ fuelType: "hybrid", fuelL: 12.5, batteryPct: 0 })).toEqual([["Palivo", "12,5 L"], ["Batéria", "0 %"]]);
     expect(fuelText({ fuel: 60 })).toBe("Palivo / batéria: 60 %");
   });
+  it("dotankovaná nafta pri vrátení (1.0.879)", () => {
+    expect(fuelFields({})).toEqual([]);
+    expect(fuelText({ refuelL: 0 })).toBe("Dotankovaná nafta: 0 L");
+    expect(fuelText({ fuelType: "palivo", fuelL: 45, refuelL: 12.5 })).toBe("Palivo: 45 L · Dotankovaná nafta: 12,5 L");
+  });
   it("druh znečistenia len pri umytí a nadmernom", () => {
     const base = { keys: "ok", docs: "ok" };
     expect(cleanDone({ ...base, level: "cisty" })).toBe(true);
@@ -386,5 +396,21 @@ describe("kontrola checkera k61 (a)", () => {
     expect(checkerProblemText(job, insp("A", "x"), [{ id: "d9", machineId: "m", type: "poskodenie", popis: "Únik" }])).toBe("Stroj má otvorené poškodenie: Únik — pred odovzdaním zavolajte dispečerovi. Checker klasifikoval stav ako A — poznámka: x");
     // zrušená kontrola (výmena stroja) sa pre šoféra neberie
     expect(checkerProblemText(job, [{ ...insp("C", "")[0], cancelledAt: "2026-11-07T09:00:00Z" }], [])).toBe(null);
+  });
+});
+
+describe("externý šofér — ŠPZ z dnešného protokolu (1.1.22)", () => {
+  const { lastPlateToday } = _testSofer;
+  const jobs = [{ id: "j1", driverId: "e1" }, { id: "j2", returnDriverId: "e1" }, { id: "j3", driverId: "e2" }, { id: "j4", driverId: "e1" }];
+  it("posledná dnešná ŠPZ tohto šoféra podľa času uloženia (vývoz aj zvoz)", () => {
+    const hps = [
+      { jobId: "j1", handoverDone: true, handoverDate: "2026-12-08", handoverDoneAt: "2026-12-08T07:00:00Z", handoverPlate: "ZV 111AA" },
+      { jobId: "j2", returnDone: true, returnDate: "2026-12-08", returnDoneAt: "2026-12-08T09:00:00Z", returnPlate: "BB 222BB" },
+      { jobId: "j3", handoverDone: true, handoverDate: "2026-12-08", handoverDoneAt: "2026-12-08T10:00:00Z", handoverPlate: "INY 1" },
+      { jobId: "j4", handoverDone: true, handoverDate: "2026-12-07", handoverDoneAt: "2026-12-07T15:00:00Z", handoverPlate: "VCERA 1" },
+    ];
+    expect(lastPlateToday(hps, jobs, "e1", "2026-12-08")).toBe("BB 222BB");
+    expect(lastPlateToday(hps, jobs, "e1", "2026-12-09")).toBe("");
+    expect(lastPlateToday(hps, jobs, "", "2026-12-08")).toBe("");
   });
 });

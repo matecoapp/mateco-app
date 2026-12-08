@@ -6,8 +6,8 @@ import QRCode from "qrcode";
 import * as Sentry from "@sentry/react";
 // Texty protokolu o odovzdaní (SK doslovne z papierového vzoru, EN preklad) — spoločné s portálom.
 import {
-  HANDOVER_CHECKLIST_ITEMS, HANDOVER_CHECKLIST_ITEMS_EN, HANDOVER_LEGAL_RULES, HANDOVER_LEGAL_RULES_EN, HANDOVER_VOP_NOTE, HANDOVER_VOP_NOTE_EN,
-  HANDOVER_TRANSLATION_NOTE_EN, PRIVACY_URL, PRIVACY_URL_EN, protokolT, fmtDateEn, paperProtocolLine,
+  HANDOVER_CHECKLIST_ITEMS, HANDOVER_CHECKLIST_ITEMS_EN, checklistItems, HANDOVER_LEGAL_RULES, HANDOVER_LEGAL_RULES_EN, HANDOVER_VOP_NOTE, HANDOVER_VOP_NOTE_EN,
+  HANDOVER_TRANSLATION_NOTE_EN, PRIVACY_URL, PRIVACY_URL_EN, protokolT, fmtDateEn, paperProtocolLine, washMark, RETURN_WASH_NOTE_SK,
 } from "./protokolTexty.js";
 
 /* ---------------------------------------------------------
@@ -42,12 +42,39 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.21";
+const APP_VERSION = "1.1.22";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.22", items: [
+    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Revízia ZZ+EZ uzavretá len čiastočne: splnená časť je samostatný uzavretý tiket (napr. „Revízia ZZ“) so všetkými doterajšími protokolmi. Otvorený tiket ostane len pre zvyšok (EZ), bez protokolu, a na Dnes › Na uzavretie sa vráti až s novým protokolom. „Otvoriť znova“ na splnenej časti vráti dátum revízie na stroji a tiket je znova ZZ+EZ. Staré čiastočne uzavreté revízie sú rozdelené rovnako." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Príprava na predaj s hotovým protokolom je na Dnes v „Na uzavretie“ a ráta sa v čísle Servisných tiketov, aj keď protokol prišiel skôr. „Uzavrieť“ prípravu ukončí; stroj ostáva určený na predaj. Po uzavretí dostane vedúci požičovne „Archivujte predaný stroj“ a obchodník predaja „Pripravené na predaj“." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba", "veduci_pozicovne", "dispecer_pozicovne", "admin"], text: "Karta stroja › Servis ukazuje aj prípravu na predaj; otvorený tiket sa z karty otvorí v detaile s protokolmi. Detail prípravy na predaj má v ⋯ Kartu stroja." },
+    { roles: ["veduci_pozicovne", "admin"], text: "Kalendár: pri krátkom nájme je žltá poznámka vedenia nad pravým horným rohom pruhu so šípkou do svojej bunky — vždy celá viditeľná. Pri dlhom nájme ostáva v pruhu za textom." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_servis", "admin"], text: "Karta stroja › Servis: otvorený tiket ukazuje vypísané protokoly s tlačidlom „Zobraziť protokol“ (doteraz až po uzavretí) a stav „Čaká na uzavretie“." },
+    { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Protokol o odovzdaní a prevzatí: bod 7 je „Stav náplní (hydraulický olej, elektrolyt)“ — naftu zapisujete zvlášť. Staré protokoly sa tlačia s pôvodným textom." },
+    { roles: ["technik",  "veduci_technik_ba",  "dispecer_servisu",  "veduci_servisu",  "admin"], text: "Servisný protokol „Opravené“ jedného technika vybaví aj dnešnú a meškajúcu úlohu kolegu na tom istom tikete — kolegovi zmizne z Dnes, v Histórii má „vybavil: meno“ (hodiny ostávajú tomu, kto je v protokole). Jeho budúce úlohy k tiketu platforma zruší a dispečer dostane upozornenie. Pri Nedokončené / Čaká na diely / Závažná porucha sa nič nevybaví." },
+    { roles: ["dispecer_servisu",  "veduci_servisu",  "veduci_technik_ba",  "admin"], text: "Prideliť: keď z tiketu len odoberiete kolegu, technik s hotovým protokolom nedostane novú prázdnu úlohu — tiket ide na uzavretie. Okno Prideliť varuje pred udalosťou technika v ten deň." },
+    { roles: ["technik",  "veduci_technik_ba"], text: "Servisné tikety: tiket s vaším hotovým protokolom má štítok „Čaká na uzavretie“ a tlačidlo „Zobraziť protokol“ namiesto „Vypísať protokol“. Súhrn protokolu pred odoslaním: „Podpísal: meno (za oboch technikov)“ a náhľad podpisu." },
+    { roles: ["technik",  "veduci_technik_ba"], text: "Dnes: spoločná kontrola za obe zákazky je jeden riadok so štítkom „obe zákazky“; počet úloh v hlavičke sedí s Môj týždeň. Pri úlohe je druhá firma ako „teraz u: …“." },
+    { roles: ["veduci_technik_ba"], text: "Dnes: nová skupina „Nepridelené BA/NR“ s tlačidlom Prideliť." },
+    { roles: ["veduci_servisu",  "admin"], text: "Štatistiky › Servis: interná práca (hodiny pri udalostiach) sa ráta aj do vyťaženosti a nevykázaných hodín." },
+    { roles: ["dispecer_servisu",  "veduci_servisu",  "admin"], text: "Dnes: tiket s nedokončeným protokolom je len v „Na kontrolu“; nepridelený tiket stroja s ďalším otvoreným tiketom má „⚠ 2 tikety — zlúčiť“. Prázdna Príprava na predaj vysvetľuje, že ju zakladá obchodník predaja." },
+    { roles: ["dispecer_servisu",  "veduci_servisu",  "technik",  "veduci_technik_ba",  "admin"], text: "Plán servisu: udalosť s vykázanými hodinami má aj v Prehľade 5 dní „✓ 2 h“; klik na budúcu udalosť otvorí úpravu dňa." },
+    { roles: ["dispecer_servisu",  "veduci_servisu",  "fakturant_servis",  "admin"], text: "Karta tiketu › Protokoly: čas, prvý riadok práce a upozornenie, keď je v protokole iný stroj. Protokol bez čísla ukazuje „Protokol č.: —“. Vyradenie protokolu zo zákazky má jedno potvrdenie." },
+    { roles: ["admin"], text: "Používatelia a Export dát sú aj v ľavom menu. Kôš: servisný protokol s kódom stroja z tiketu a dátumom D. M. RRRR." },
+    { roles: ["dispecer_pozicovne",  "veduci_pozicovne",  "admin"], text: "Papierový protokol má pole „Číslo papierového protokolu“ — ERP podklady ho ukážu v stĺpci Č. protokolu." },
+    { roles: ["sofer",  "externy_sofer"], text: "Protokol odoslaný bez signálu: pri QR kóde pre zákazníka je „Odkaz začne fungovať po odoslaní protokolu“. Portál pri odkaze, ktorý ešte nie je uložený, ukáže „Odkaz sa pripravuje — skúste o chvíľu“." },
+    { roles: ["sofer",  "externy_sofer",  "technik",  "veduci_technik_ba",  "admin"], text: "Nafta so mínusom sa už potichu nezmení na kladné číslo — platforma ju odmietne s hláškou." },
+    { roles: ["externy_sofer"], text: "ŠPZ v protokole je predvyplnená z vášho posledného dnešného protokolu (dá sa zmeniť)." },
+    { roles: ["dispecer_pozicovne",  "veduci_pozicovne",  "admin"], text: "Dnes: schválená žiadosť o zákazku ostáva s tlačidlom „Premeniť na zákazku“, kým nie je premenená. Zrušiť zákazku nepýta dátum konca; okná, ktoré niečo rušia, sa zatvárajú tlačidlom „Späť“. Vymazať zákazku vysvetlí rozdiel oproti Zrušiť zákazku." },
+    { roles: ["dispecer_pozicovne",  "veduci_pozicovne",  "admin"], text: "Výmena stroja: ponuka strojov ukazuje depo, „náhrada za iný model“ predvyplní pôvodný model. „Doplniť“ na karte zákazky skočí rovno na chýbajúce pole." },
+    { roles: ["fakturant_pozicovna",  "admin"], text: "ERP podklady pri pomalom načítaní ukazujú „Načítavam…“; „Spracovať vybrané“ sa pýta len raz." },
+    { roles: ["obchodnik"], text: "Po schválení rezervácie na viac kusov príde jedno súhrnné upozornenie so všetkými strojmi." },
+    { roles: ["sofer",  "externy_sofer",  "dispecer_pozicovne",  "veduci_pozicovne",  "obchodnik",  "admin"], text: "Tlač protokolu o vrátení a portál ukazujú pri čistote neutrálne „Umytie: áno/nie“ (umytie sa fakturuje ako doteraz)." },
+  ] },
   { v: "1.1.21", items: [
     { roles: ["technik", "veduci_technik_ba"], text: "Dnes: pri úlohe dvoch technikov je v riadku „Spolu s: meno“ kolegu. Riadok má nadpis „Servis · stroj · firma“ a popis najviac na 2 riadky; po ťuknutí je „Vypísať protokol“ veľké červené tlačidlo a karta sa dá zbaliť (Zbaliť)." },
     { roles: ["technik", "veduci_technik_ba", "admin"], text: "Kontrola stroja: kým nie je checklist vyplnený, návrh triedy je len text (nie zvolená dlaždica). Na telefóne ostáva hore lišta s číslom stroja, napr. „S-130 · pred vývozom“ (aj v protokole šoféra)." },
@@ -1593,6 +1620,17 @@ function doneProtocolOf(protocolLogs, d) {
   const p = byDmg.get(d.id);
   return p && (!p.status || p.status === "Dokončené") ? p : null;
 }
+// Hotový protokol („Dokončené“ / bez stavu) INÉHO technika k tiketu vybaví jeho dnešnú a meškajúcu úlohu (Rado 8. 12., GS69F-12377);
+// úloha pridelená až po protokole (druhý zásah) ostáva otvorená. Hodiny v štatistikách ostávajú technikom z protokolu (1.1.22, S4).
+// Budúce úlohy kolegov ruší server pri uložení protokolu (sql/step165).
+function colleagueDoneProtocol(a, dmgProtocols, techId, techNames, asgTech, day) {
+  if (a.kind || !a.damageId) return null;
+  return (dmgProtocols || []).find((p) => p.damageId === a.damageId && (!p.status || p.status === "Dokončené") && p.createdAt
+    && asgTech.get(p.assignmentId) !== a.technicianId
+    && !((techId && (p.technicianIds || []).includes(techId)) || (p.technicianName || "").split(/,\s*/).some((n) => techNames.includes(n.trim())))
+    && baDayOf(p.createdAt) >= (a.date || "") && !!a.createdAt && a.createdAt <= (p.submittedAt || p.createdAt) // nová úloha (bez času) ostáva otvorená
+    && (!day || baDayOf(p.createdAt) === day)) || null;
+}
 // Vedúci technik BA pri tikete mimo svojich dep: na mieste tlačidla „Prideliť“ vysvetlenie (1.1.0, R-02 terén).
 const outOfDeposNote = <span className="out-of-depos" style={{ alignSelf: "center", fontSize: 13, color: "var(--text-dim)" }}>Prideľuje servis (mimo BA/NR)</span>;
 // Ktorý modul sa má otvoriť ako prvý hneď po prihlásení, podľa role.
@@ -1875,12 +1913,13 @@ function openPrintableHandoverProtocol(job, machine, p, opts = {}) {
   // Poznámka šoféra k fáze (1.1.1) — sivý rámik pod checklistom, nad podpismi; bez poznámky nič.
   const driverNoteBlock = (t, en) => (t && String(t).trim() ? `<div class="dnote"><div class="dnote-l">${en ? "Note" : "Poznámka"}</div>${esc(String(t).trim())}</div>` : "");
   function checklistCol(phaseKey, noteKey, en) {
-    return (en ? HANDOVER_CHECKLIST_ITEMS_EN : HANDOVER_CHECKLIST_ITEMS).map((label, i) => {
+    return checklistItems(p, en).map((label, i) => {
       const item = (p.checklist && p.checklist[i]) || {};
       const status = item[phaseKey];
-      const mark = status === "ok" ? "✓" : status === "problem" ? "✗" : "—";
-      const markClass = status === "ok" ? "ok" : status === "problem" ? "bad" : "";
-      const note = status === "problem" && item[noteKey] ? `<div class="itemnote">${esc(item[noteKey])}</div>` : "";
+      const wash = washMark(phaseKey, i, item, en); // umytie pri vrátení neutrálne (1.1.22)
+      const mark = wash || (status === "ok" ? "✓" : status === "problem" ? "✗" : "—");
+      const markClass = wash ? "wash" : status === "ok" ? "ok" : status === "problem" ? "bad" : "";
+      const note = status === "problem" && item[noteKey] && !(wash && item[noteKey] === RETURN_WASH_NOTE_SK) ? `<div class="itemnote">${esc(item[noteKey])}</div>` : "";
       const cnt = item[phaseKey === "returnStatus" ? "returnCount" : "handoverCount"]; // počet kľúčov (Rado 2. 12.)
       return `<div class="checkrow"><span>${i + 1}. ${esc(label)}${cnt !== undefined && cnt !== "" ? ` (${esc(cnt)} ${en ? "pcs" : "ks"})` : ""}</span><span class="mark ${markClass}">${mark}</span></div>${note}`;
     }).join("");
@@ -2002,6 +2041,7 @@ function openPrintableHandoverProtocol(job, machine, p, opts = {}) {
   .mark { font-weight: bold; width: 18px; text-align: center; }
   .mark.ok { color: #2e7d32; }
   .mark.bad { color: #c62828; }
+  .mark.wash { width: auto; white-space: nowrap; font-weight: 600; }
   .itemnote { font-size: 11px; color: #c62828; padding: 0 0 4px 4px; }
   .sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
   .dnote { margin: 8px 0 2px; padding: 5px 8px; border: 1px solid #b5b5b5; border-radius: 4px; font-size: 10.5px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -2304,7 +2344,7 @@ ${p.imageUrl ? `<div id="snapshotOverlay" class="modal-overlay" style="align-ite
     <img class="logo" src="data:image/png;base64,${MATECO_LOGO_B64}" alt="mateco">
     <div>
       <h1>PROTOKOL O VYKONANÍ OPRAVY</h1>
-      <div class="protnum"><span class="l">Protokol č.:</span><div class="editfield" data-field="jobNumber" contenteditable="false">${esc(p.jobNumber || (p.id || "").slice(0, 8).toUpperCase())}</div></div>
+      <div class="protnum"><span class="l">Protokol č.:</span><div class="editfield" data-field="jobNumber" contenteditable="false">${esc(p.jobNumber || "—")}</div></div>
     </div>
   </div>
 
@@ -2464,6 +2504,7 @@ ${p.imageUrl ? `<div id="snapshotOverlay" class="modal-overlay" style="align-ite
   function collectRaw() {
     var patch = {};
     document.querySelectorAll('[data-field]').forEach(function(el) { patch[el.dataset.field] = textOf(el); });
+    if (patch.jobNumber === '—') patch.jobNumber = ''; // bez čísla sa ukazuje „—“, nie kus interného id (1.1.22, S15)
     patch.jobDate = document.getElementById('jobDateInput').value;
     patch.workItems = Array.from(document.querySelectorAll('#workBody tr')).map(function(tr) {
       return { work: textOf(tr.querySelector('.work-input')), hours: textOf(tr.querySelector('.hours-input')) };
@@ -2644,8 +2685,10 @@ const PROTOCOL_PAIRABLE_DAMAGE_TYPES = ["poskodenie", "externa", "revizia", "ura
 // Záložka Servisných tiketov, kam tiket patrí.
 const ticketView = (d) => (d?.type === "externa" ? "externe" : d?.type === "predaj" ? "predaj" : d?.type === "revizia" ? "revizie" : d?.type === "uradnaSkuska" ? "uradne_skusky" : "poskodenia"); // revízia / ÚS → ich obrazovka (Rado 2. 12.)
 const DAMAGE_TYPE_LABELS = { poskodenie: "poškodenie", externa: "externá zákazka", revizia: "revízia", uradnaSkuska: "úradná skúška", predaj: "príprava na predaj" };
+// Stroj tiketu: príprava na predaj zo flotily ho nesie v saleMachineId (protokol, karta stroja, depo na Dnes — Rado 8. 12.); predajný stroj mimo flotily žiadny.
+const ticketMachineId = (d) => d?.machineId || (d?.type === "predaj" && d.saleMachineId) || null;
 function buildProtocolParams(d, technicians, machineById) {
-  if (d.type === "predaj" && d.saleMachineId) d = { ...d, machineId: d.saleMachineId }; // stroj z flotily: protokol ako pri stroji flotily
+  if (d.type === "predaj" && d.saleMachineId) d = { ...d, machineId: ticketMachineId(d) }; // stroj z flotily: protokol ako pri stroji flotily
   const params = {};
   const m = d.machineId ? machineById[d.machineId] : null;
   const serial = m ? m.code : (d.serialNumber || "");
@@ -2792,6 +2835,8 @@ const checkItemDone = (it) => it?.checkerStatus === "ok" || it?.checkerStatus ==
 // Druh znečistenia len pri „Potrebné umytie“ a „Nadmerné znečistenie“ (k60 A4).
 const cleanNeedsKinds = (level) => level === "umytie" || level === "nadmerne";
 const cleanDone = (c) => !!c && CLEAN_LEVELS.some(([k]) => k === c.level) && (!cleanNeedsKinds(c.level) || (c.kinds || []).length > 0) && ["ok", "chyba"].includes(c.keys) && ["ok", "chyba"].includes(c.docs);
+// Nafta: mínus sa vo vstupe nechá a odmietne hláškou, nie potichu zahodí („-5“ → „5“; 1.1.22).
+const fuelErr = (v) => (String(v).includes("-") ? "Nafta nemôže byť záporná — zadajte 0 až 999 L." : "Zadajte 0 až 999 L, najviac jedno desatinné miesto.");
 // Kontrola stroja (1.0.879): dotankovaná nafta pri vrátení (fakturuje sa). Pohon a palivo / batéria (k60) a fuel v % (1.0.867) majú
 // len staré kontroly — zobrazujú sa, nové sa nezadávajú.
 function fuelFields(a) {
@@ -2854,6 +2899,7 @@ function photoDuty(job, hp, phase, assignments, handoverProtocols) {
   return "checker"; // neprítomný zákazník pri odovzdaní už fotky nevyžaduje — stačí kontrola checkera (dispečing, Rado 3. 12.; DB step150)
 }
 export const _testFoto = { photoDuty, departureInspection, inspectionPair, isJobInspection }; // src/fotenie.test.js
+export const _testServis = { colleagueDoneProtocol, ticketCloseReady, ticketNavCounts }; // src/servis.test.js
 // Prehľad „Chýba fotodokumentácia“ (A6): zákazky za 30 dní bez povinných 8 záberov pri odchode / návrate podľa photoDuty —
 // kto ich mal urobiť; známe výnimky (papierový protokol, import) s dôvodom. Otvorená kontrola po vrátení ešte nechýba (čaká).
 function photoDocGaps(jobs, handoverProtocols, assignments, today) {
@@ -3454,7 +3500,7 @@ const protocolItems = (key, items) => (items || [])
   .filter((r) => (key === "workItems" ? r.work : r.desc || r.pn));
 function protocolEditPatch(p, raw) {
   const shown = {
-    jobNumber: p.jobNumber || (p.id || "").slice(0, 8).toUpperCase(),
+    jobNumber: p.jobNumber || "", // bez čísla „—“ (1.1.22, S15)
     customerSignatoryName: p.clientContact || p.customerSignatoryName,
     jobDate: p.jobDate || (p.createdAt ? baDayOf(p.createdAt) : ""),
   };
@@ -6630,44 +6676,23 @@ function ConfirmDeleteModal({ label, onClose, onConfirm, trash, admin, warn }) {
   );
 }
 
-// Dvojkrokové potvrdenie pred vyradením protokolu zo zákazky — nech sa nedá omylom
-// odkliknúť (napr. keď checker pri umytí stroja omylom klikne na upozornenie na
-// otvorenú zákazku a protokol sa priradí nesprávne). Protokol sa nezmaže, len sa
-// odpojí od zákazky a vráti na kartu stroja medzi "Ostatné protokoly".
+// Potvrdenie pred vyradením protokolu zo zákazky — jedno okno (1.1.22, S17; predtým dva kroky za sebou).
+// Protokol sa nezmaže, len sa odpojí od zákazky a vráti na kartu stroja medzi "Ostatné protokoly".
 function UnassignProtocolModal({ protocol, onClose, onConfirm }) {
-  const [step, setStep] = useState(1);
   return (
-    <Modal title={step === 1 ? "Vyradiť protokol zo zákazky?" : "Potvrďte vyradenie"} onClose={onClose} elevated>
-      {step === 1 ? (
-        <>
-          <div style={{ fontSize: 15, marginBottom: 6, lineHeight: 1.45 }}>
-            Protokol — {protocol.technicianName || "—"} ({fmtDate(protocol.createdAt)}) — sa odpojí od tejto
-            zákazky a vráti sa medzi "Ostatné protokoly" na karte stroja. Samotný protokol sa nezmaže.
-          </div>
-          <div style={{ fontSize: 14, color: "var(--text-dim)", marginBottom: 18, whiteSpace: "pre-line" }}>
-            {protocol.workDescription || "— bez popisu vykonanej práce —"}
-          </div>
-          <FormFoot confirm>
-            <button className="btn btn-accent" onClick={() => setStep(2)}>
-              Áno, vyradiť →
-            </button>
-          </FormFoot>
-        </>
-      ) : (
-        <>
-          <div className="fnote fnote-r" style={{ fontSize: 15 }}>⚠ 
-            Naozaj vyradiť tento protokol zo zákazky? Zákazka tým môže ostať bez priradeného protokolu.
-          </div>
-          <FormFoot confirm>
-            <button
-              className="btn btn-accent"
-              onClick={() => { onConfirm(); onClose(); }}
-            >
-              Vyradiť zo zákazky
-            </button>
-          </FormFoot>
-        </>
-      )}
+    <Modal title="Vyradiť protokol zo zákazky?" onClose={onClose} elevated>
+      <div style={{ fontSize: 15, marginBottom: 6, lineHeight: 1.45 }}>
+        Protokol — {protocol.technicianName || "—"} ({fmtDate(protocol.createdAt)}) — sa odpojí od tejto
+        zákazky a vráti sa medzi "Ostatné protokoly" na karte stroja. Samotný protokol sa nezmaže. Zákazka tým môže ostať bez priradeného protokolu.
+      </div>
+      <div style={{ fontSize: 14, color: "var(--text-dim)", marginBottom: 18, whiteSpace: "pre-line" }}>
+        {protocol.workDescription || "— bez popisu vykonanej práce —"}
+      </div>
+      <FormFoot confirm>
+        <button className="btn btn-accent" onClick={() => { onConfirm(); onClose(); }}>
+          Vyradiť zo zákazky
+        </button>
+      </FormFoot>
     </Modal>
   );
 }
@@ -6786,7 +6811,7 @@ function ConfirmActionModal({ message, confirmLabel, onClose, onConfirm }) {
   return (
     <Modal title="Potvrdenie" onClose={onClose} elevated>
       <div style={{ fontSize: 15, marginBottom: 18, lineHeight: 1.45 }}>{message}</div>
-      <FormFoot confirm>
+      <FormFoot confirm cancel={/^Zrušiť/.test(confirmLabel || "") ? "Späť" : true}>
         <button
           className="btn btn-accent"
           onClick={() => {
@@ -6864,7 +6889,8 @@ function AskModal({ q, onDone }) {
         </div>
       ))}
       {/* Nevratná voľba („Zahodiť“) je v kóde prvá — Tab ide v poradí ako na obrazovke (PC vľavo; na mobile stĺpec odspodu, posledná dole) — 1.1.0, DB-04. */}
-      <FormFoot confirm missing={missing} cancel={q.altDanger ? false : q.cancelLabel || true}>
+      {/* Okno, ktoré niečo ruší („Zrušiť …“): zatvorenie je „Späť“, nie druhé „Zrušiť“ (1.1.22). */}
+      <FormFoot confirm missing={missing} cancel={q.altDanger ? false : q.cancelLabel || (/^Zrušiť/.test(q.confirmLabel || "") ? "Späť" : true)}>
         {q.altLabel && q.altDanger && <button type="button" className="btn btn-ghost" style={{ color: "var(--danger-text)" }} onClick={() => onDone("alt")}>{q.altLabel}</button>}
         {q.altDanger && <button type="button" className="btn btn-outline ff-cancel" onClick={closeOwnModal}>{q.cancelLabel || "Zrušiť"}</button>}
         {q.altLabel && !q.altDanger && <button type="button" className="btn btn-ghost" onClick={() => onDone("alt")}>{q.altLabel}</button>}
@@ -10663,17 +10689,21 @@ function DispatcherApp() {
     const byId = new Map(rows.map(({ r, m }) => [r.id, m.id]));
     const at = new Date(serverNowMs()).toISOString();
     persistReservations((list) => list.map((x) => (byId.has(x.id) ? { ...x, machineId: byId.get(x.id), status: "approved", assignedBy: currentUser?.name || "", assignedAt: at } : x)));
-    // Upozornenie za každý kus zvlášť, priviazané k jeho zápisu — odíde len za kus, ktorý DB naozaj prijala (súbeh dvoch dispečerov).
-    rows.forEach(({ r, m }) => {
-      const base = { attachTo: r.id, kind: "reservation", roles: [], userName: r.obchodnik || null, link: { module: "poziciovna", view: "calendar", reservationId: r.id } };
-      pushNotification({ ...base,
-        title: "Rezervácia schválená",
-        message: `Vaša nezáväzná rezervácia (${r.customer}, od ${fmtDate(r.expectedStart)}, model ${r.model}) bola schválená — pridelený stroj ${m.code} (${m.type || "—"}, depo ${m.depo || "—"}).`,
-      });
-      if ((m.type || "") !== r.model) pushNotification({ ...base,
-        title: "Zmena modelu v rezervácii",
-        message: `Dispečer pridelil iný model, než ste žiadali (${r.customer}): namiesto ${r.model} stroj ${m.code} (${m.type || "—"}). Overte to so zákazníkom.`,
-      });
+    // Jedno súhrnné upozornenie za celú skupinu (1.1.22), nie „Rezervácia schválená“ za každý kus.
+    // shortcut: priviazané k zápisu prvého kusu — keby DB pri súbehu odmietla iný kus, súhrn ho aj tak spomenie (dispečer dostane chybu zápisu).
+    const r0 = rows[0].r;
+    const base = { attachTo: r0.id, kind: "reservation", roles: [], userName: r0.obchodnik || null, link: { module: "poziciovna", view: "calendar", reservationId: r0.id } };
+    const piece = ({ m }) => `${m.code} (${m.type || "—"}, depo ${m.depo || "—"})`;
+    pushNotification({ ...base,
+      title: "Rezervácia schválená",
+      message: rows.length === 1
+        ? `Vaša nezáväzná rezervácia (${r0.customer}, od ${fmtDate(r0.expectedStart)}, model ${r0.model}) bola schválená — pridelený stroj ${piece(rows[0])}.`
+        : `Vaša nezáväzná rezervácia (${r0.customer}, od ${fmtDate(r0.expectedStart)}) bola schválená — ${rows.length} ks: ${rows.map(piece).join(", ")}.`,
+    });
+    const other = rows.filter(({ r, m }) => (m.type || "") !== r.model);
+    if (other.length) pushNotification({ ...base,
+      title: "Zmena modelu v rezervácii",
+      message: `Dispečer pridelil iný model, než ste žiadali (${r0.customer}): ${other.map(({ r, m }) => `namiesto ${r.model} stroj ${m.code} (${m.type || "—"})`).join(", ")}. Overte to so zákazníkom.`,
     });
     return true;
   }
@@ -12124,7 +12154,9 @@ function DispatcherApp() {
     const doneZZ = isMerged ? !!parts?.zz : d.revizeType === "ZZ";
     const doneEZ = isMerged ? !!parts?.ez : d.revizeType === "EZ";
     const nextDue = addYearsISO(performedDate, 1);
-    persistMachines(
+    const partial = isMerged && !(doneZZ && doneEZ);
+    if (partial && officeOffline("damages", null, true)) return; // rozdelenie tiketu robí server (online, ako zlúčenie)
+    const bumpMachine = () => persistMachines(
       (machines) => machines.map((m) => {
         if (m.id !== d.machineId) return m;
         const patch = {};
@@ -12133,15 +12165,13 @@ function DispatcherApp() {
         return { ...m, ...patch };
       })
     );
-    if (isMerged && !(doneZZ && doneEZ)) {
-      // Splnená len časť — tiket ostáva otvorený, len sa zúži na to, čo ešte chýba.
+    if (!partial) bumpMachine();
+    if (partial) {
+      // Splnená len časť — tiket sa zúži na to, čo ešte chýba, a server splnenú časť oddelí ako uzavretý tiket aj s doterajšími protokolmi (Rado 8. 12.).
       const remainingType = doneZZ ? "EZ" : "ZZ";
       const rest = revisionPart(remainingType, remainingType === "EZ" ? machine?.reviziaEZ : machine?.revizia, today);
-      persistDamages(
-        (damages) => damages.map((x) =>
-          x.id === damageId
-            ? {
-                ...x,
+      const x = d;
+      const narrowed = { // len zmenené polia — server ich zapíše nad čerstvý riadok
                 revizeType: remainingType,
                 revizia: doneZZ ? null : x.revizia,
                 reviziaEZ: doneEZ ? null : x.reviziaEZ,
@@ -12153,10 +12183,12 @@ function DispatcherApp() {
                 // Zvyšok robí iný technik — tiket sa vráti medzi nepridelené revízie a z Na uzavretie ho vráti až nový protokol (1.1.8, Rado 4. 12.: 2b).
                 revPartialAt: new Date(serverNowMs()).toISOString(),
                 ...(assignments.some((a) => !a.kind && a.damageId === x.id && (a.date || "") >= todayISO() && !hasServiceProtocol(a)) ? {} : { technicianId: null, technicianIds: [], assignedDate: null, assignmentId: null }),
-              }
-            : x
-        )
-      );
+              };
+      supabase.rpc("complete_revision_part", { p_id: damageId, p_data: narrowed }).then((res) => {
+        if (res.error) { showNotice(res.error.code ? `Revízia sa neuzavrela — ${res.error.message}` : "Spojenie sa nepodarilo — revízia sa neuzavrela. Skúste to znova."); return; }
+        bumpMachine();
+        applyRevisionSplit(res.data, damageId);
+      }, () => showNotice("Spojenie sa nepodarilo — revízia sa neuzavrela. Skúste to znova."));
     } else {
       // Uložíme aj pôvodný dátum revízie na stroji (pred posunutím) — nech ho vieme
       // vrátiť späť, ak sa toto dokončenie neskôr zruší cez "Otvoriť znova".
@@ -12181,6 +12213,12 @@ function DispatcherApp() {
       dropOpenAssignmentsForDamages([damageId]);
     }
     setCompleteRevisionTarget(null);
+  }
+  // Výsledok complete_revision_part / unsplit_revision do lokálneho stavu (realtime príde tiež, toto je hneď).
+  function applyRevisionSplit({ orig, split, movedIds = [] } = {}, origId) {
+    setDamages((cur) => [...cur.filter((x) => x.id !== split?.id).map((x) => (x.id === origId && orig ? { ...orig, id: origId } : x)), ...(split ? [split] : [])]);
+    const to = split?.id || origId;
+    setProtocolLogs((cur) => cur.map((p) => (movedIds.includes(p.id) ? { ...p, damageId: to } : p)));
   }
   function completeUradnaSkuska(damageId, performedDate) {
     const d = allDamages.find((x) => x.id === damageId);
@@ -12222,9 +12260,23 @@ function DispatcherApp() {
     } else if (d.type === "uradnaSkuska") {
       restore("uradnaSkuska", "previousUradnaSkuska", "setUS");
     }
-    if (d.machineId && Object.keys(machinePatch).length > 0) {
-      persistMachines((machines) => machines.map((m) => (m.id === d.machineId ? { ...m, ...machinePatch } : m)));
+    const restoreMachine = () => {
+      if (d.machineId && Object.keys(machinePatch).length > 0) persistMachines((machines) => machines.map((m) => (m.id === d.machineId ? { ...m, ...machinePatch } : m)));
+    };
+    // Splnená časť ZZ+EZ, kým je zvyšok otvorený: server ju zruší a protokoly vráti na pôvodný tiket (ako „Zrušiť čiastočné dokončenie“).
+    const orig = d.splitFromId && allDamages.find((x) => x.id === d.splitFromId);
+    if (orig && !orig.resolved && orig.splitToId === d.id) {
+      if (officeOffline("damages", null, true)) return;
+      supabase.rpc("unsplit_revision", { p_id: d.id }).then((res) => {
+        if (res.error) { showNotice(res.error.code ? `Revízia sa neotvorila — ${res.error.message}` : "Spojenie sa nepodarilo — revízia sa neotvorila. Skúste to znova."); return; }
+        if (!res.data) { showNotice("Revíziu medzičasom zmenil niekto iný — obnovte stránku (F5)."); return; }
+        restoreMachine();
+        applyRevisionSplit(res.data, orig.id);
+        setDamages((cur) => cur.filter((x) => x.id !== d.id));
+      }, () => showNotice("Spojenie sa nepodarilo — revízia sa neotvorila. Skúste to znova."));
+      return;
     }
+    restoreMachine();
     // Polia o dokončení sa ZMAŽÚ (nie null) — inak by ďalšie dokončenie/otvorenie
     // pracovalo s null ako s platným pôvodným dátumom.
     persistDamages(
@@ -12281,13 +12333,23 @@ function DispatcherApp() {
   }
   // day: len protokol odoslaný v ten deň (Hotové dnes technika — aj meškajúci servis, k39 terén D6).
   function hasServiceProtocol(a, day) {
+    return !!serviceProtocolOf(a, day);
+  }
+  // Pri preradení sa nahrádza úloha bez vlastného protokolu; vybavenú len protokolom kolegu (S4) zmaže, len keď technika odoberám.
+  function noOwnProtocol(a, keptIds) { const p = serviceProtocolOf(a); return !p || (!!p.byOther && !keptIds.includes(a.technicianId)); }
+  // Protokol, ktorý úlohu vybavil (null = otvorená). p.byOther: hotový protokol kolegu k tomu istému tiketu (1.1.22, S4).
+  function serviceProtocolOf(a, day) {
     const tech = technicians.find((t) => t.id === a.technicianId);
     const techNames = tech?.name ? [tech.name, ...(tech.previousNames || [])] : []; // aj protokol spred premenovania karty
     const cand = [...(protocolLogIdx.byAsg.get(a.id) || []), ...((a.damageId && protocolLogIdx.byDmg.get(a.damageId)) || [])];
-    return cand.some((p) => (p.assignmentId === a.id
+    const inDay = (p) => !day || (!!p.createdAt && baDayOf(p.createdAt) === day);
+    const own = cand.find((p) => (p.assignmentId === a.id
       // protokol inej (napr. meškajúcej) úlohy toho istého technika nie je hotové nové pridelenie v ten deň (k66 terén V1)
       || (p.damageId && p.damageId === a.damageId && !(p.assignmentId && protocolLogIdx.asgTech.get(p.assignmentId) === a.technicianId) && tech && ((p.technicianIds || []).includes(tech.id) || (p.technicianName || "").split(/,\s*/).some((n) => techNames.includes(n.trim()))) && p.createdAt && baDayOf(p.createdAt) >= (a.date || ""))) // aj neskôr vypísaný protokol vybaví meškajúcu úlohu (879, servis N2)
-      && (!day || (!!p.createdAt && baDayOf(p.createdAt) === day)));
+      && inDay(p));
+    if (own || !a.damageId || a.kind) return own || null;
+    const other = colleagueDoneProtocol(a, protocolLogIdx.byDmg.get(a.damageId), tech?.id, techNames, protocolLogIdx.asgTech, day);
+    return other ? { ...other, byOther: true } : null;
   }
   function damageInMyDepos(d) {
     return damageInDeposOf(effectiveUser, d, machineById);
@@ -12334,11 +12396,15 @@ function DispatcherApp() {
     const today = todayISO();
     // Len technici, ktorých tiket už pozná (alebo vyberám) — čerstvé pridelenie iného dispečera, ktoré
     // ešte nie je na tikete, sa nezmaže (inak tiket ukazuje technika bez pridelenia — súbeh dvoch dispečerov).
-    const isReplaced = (a) => !a.kind && a.damageId === damageId && !keep.includes(a.technicianId) && !hasServiceProtocol(a) && (current.includes(a.technicianId) || ids.includes(a.technicianId));
+    // Úloha vybavená len protokolom kolegu (S4) sa pri odobratí technika zmaže — sám na nej nepracoval.
+    const isReplaced = (a) => !a.kind && a.damageId === damageId && !keep.includes(a.technicianId) && noOwnProtocol(a, ids) && (current.includes(a.technicianId) || ids.includes(a.technicianId));
     // Úloha s protokolom v ten deň sa nepočíta — druhý zásah v ten istý deň je nová úloha (k66 flow S2).
     const sameDayOpen = (a, tid) => !a.kind && a.damageId === damageId && a.technicianId === tid && a.date === date && !hasServiceProtocol(a);
-    const hadSameDay = (tid) => assignments.some((a) => sameDayOpen(a, tid));
-    const newAssignments = ids.filter((tid) => !assignments.some((a) => sameDayOpen(a, tid) && !isReplaced(a))).map((technicianId) => ({
+    // Dispečer len odoberá technika: ostávajúci s hotovým protokolom v ten deň nedostane novú prázdnu úlohu (1.1.22, S5).
+    const removing = current.some((t) => !ids.includes(t) && !keep.includes(t) && technicians.some((x) => x.id === t && !x.archived));
+    const staysDone = (tid) => removing && current.includes(tid) && assignments.some((a) => !a.kind && a.damageId === damageId && a.technicianId === tid && a.date === date && hasServiceProtocol(a));
+    const hadSameDay = (tid) => staysDone(tid) || assignments.some((a) => sameDayOpen(a, tid));
+    const newAssignments = ids.filter((tid) => !staysDone(tid) && !assignments.some((a) => sameDayOpen(a, tid) && !isReplaced(a))).map((technicianId) => ({
       id: uid(),
       technicianId,
       date,
@@ -12413,7 +12479,7 @@ function DispatcherApp() {
     // meškajúca úloha bez protokolu sa presunie s novým pridelením — inak by ju technik videl 2× (rozhodnutie 23. 10.).
     // Ten istý technik na ten istý deň už pridelený = bez zmeny (žiadna duplicita, žiadne nové upozornenie).
     const sameDay = (dId, tid) => assignments.find((a) => !a.kind && a.damageId === dId && a.technicianId === tid && a.date === date);
-    const isReplaced = (a) => !a.kind && !!keepByDamage[a.damageId] && !keepByDamage[a.damageId].includes(a.technicianId) && !hasServiceProtocol(a)
+    const isReplaced = (a) => !a.kind && !!keepByDamage[a.damageId] && !keepByDamage[a.damageId].includes(a.technicianId) && noOwnProtocol(a, ids) // ako assignDamage (S5)
       && !(a.date === date && ids.includes(a.technicianId)) && (curByDamage[a.damageId].includes(a.technicianId) || ids.includes(a.technicianId)); // súbeh: cudzie čerstvé pridelenie nemazať
     // Odobraté úlohy: jedno upozornenie na technika za celý hromadný presun.
     const removedByTech = {};
@@ -14639,6 +14705,7 @@ function DispatcherApp() {
     onGo: navigateFromNotification,
     onOpenJob: (j) => setJobDetail(j),
     onOpenReservation: (r) => setReservationCardTarget(r),
+    onConvertReservation: (r) => setShowAddJob({ prefillReservation: r }),
     onCompleteJob: (j) => setCompleteJobTarget(j),
     onAssignDamage: (d) => setDamageAssignTarget(d),
     onCompleteDamage: (d) => (d.type === "revizia" ? setCompleteRevisionTarget(d) : d.type === "uradnaSkuska" ? setCompleteUradnaSkuskaTarget(d) : handleAttemptCompleteDamage(d)),
@@ -14715,7 +14782,8 @@ function DispatcherApp() {
 
 
   const navModules = buildNavModules(effectiveUser, 0, myEmployee, navCounts);
-  const navGo = async (m, v) => { if (_leaveGuard && !(await _leaveGuard())) return; setModule(m); setView(v); window.scrollTo(0, 0); }; // nová obrazovka od začiatku (nie posunutá ako predošlá)
+  const navGo = async (m, v) => { if (v === "pouzivatelia") return setShowUserAdmin(true); if (v === "export") return exportBackup(); // položky menu, ktoré len otvoria okno (S18)
+    if (_leaveGuard && !(await _leaveGuard())) return; setModule(m); setView(v); window.scrollTo(0, 0); }; // nová obrazovka od začiatku (nie posunutá ako predošlá)
   const navPickDoc = (m, st) => { if (!st.url) setModule(m); pickDocumentsSubView(st); };
   // R7: obchodník predaja má vlastné „+ Nová príprava na predaj“; v „+ Nové ▾“ má len Nahlásiť poruchu a Novú prípravu (Rado 2. 12.)
   const hasMobileBar = !!effectiveUser && effectiveUser.role !== "nezaradeny"; // obchodník predaja: Príprava na predaj + Stroje (Rado 26a)
@@ -14954,6 +15022,9 @@ function DispatcherApp() {
             ezMeasurements={ezMeasurements}
             weeklyDuty={weeklyDuty}
             hasServiceProtocol={hasServiceProtocol}
+            // Vedúci technik BA: nepridelené tikety jeho dep — ten istý výpočet ako číslo v menu (1.1.22, S3).
+            leadUnassigned={effectiveUser?.role === "veduci_technik_ba" ? (() => { const cr = ticketCloseReady(assignments, protocolLogs, today, hasServiceProtocol);
+              return allDamages.filter((d) => !d.resolved && (d.type === "poskodenie" || d.type === "externa") && !damageHasTech(d) && damageInDeposOf(effectiveUser, d, machineById) && !cr(d)).sort(byKeys("dateReported", "createdAt")); })() : null}
             onProtocol={(a) => openProtocol(protocolParamsForAssignment(a))}
             onInspection={(a) => setCheckerInspectionTarget(a)}
             onConfirmPair={confirmPairedInspection}
@@ -15855,6 +15926,7 @@ function DispatcherApp() {
           <p className="page-intro">Zmazané záznamy sa tu automaticky natrvalo vymažú po 30 dňoch.</p>
           <TrashView
             trash={trash}
+            damages={allDamages}
             machineById={machineById}
             currentUser={effectiveUser}
             onRestore={restoreFromTrash}
@@ -16052,6 +16124,7 @@ function DispatcherApp() {
           salespeople={salespeople}
           onSaveCustomer={upsertCustomer}
           onAddNewContact={addCustomerContact}
+          focusField={showAddJob.focusField}
           prefillMachineId={showAddJob.machineId}
           prefillStartDate={showAddJob.startDate}
           prefillReservation={showAddJob.prefillReservation}
@@ -16063,7 +16136,9 @@ function DispatcherApp() {
             // DB trigger čakajúcu žiadosť pri zmazaní zamietne („Zákazka bola zmazaná.“) — ako Ukončiť zákazku.
             const pe = portalRequests.find((r) => r.jobId === id && r.type === "extension" && r.status === "pending");
             askDelete(showAddJob.existing?.reservationId ? "túto zákazku z rezervácie (rezervácia sa zruší, obchodník dostane upozornenie)" : "túto zákazku", () => deleteJob(id), true,
-              pe ? `Zákazník čaká na schválenie ${pe.requestedEndDate < showAddJob.existing?.endDate ? "skrátenia" : "predĺženia"} prenájmu do ${fmtDate(pe.requestedEndDate)} — zmazaním sa žiadosť zamietne.` : null);
+              // Dva spôsoby zahodenia zákazky (1.1.22): Vymazať = zadaná omylom; nerealizovaný prenájom sa ruší (ostane v histórii).
+              [!showAddJob.existing?.notRealized && "Vymazajte len zákazku zadanú omylom. Ak sa prenájom nerealizuje (stroj neodíde), zatvorte toto okno a na karte zákazky zvoľte ⋯ › Zrušiť zákazku — ostane v histórii ako nerealizovaná a šofér aj obchodník dostanú upozornenie.",
+                pe && `Zákazník čaká na schválenie ${pe.requestedEndDate < showAddJob.existing?.endDate ? "skrátenia" : "predĺženia"} prenájmu do ${fmtDate(pe.requestedEndDate)} — zmazaním sa žiadosť zamietne.`].filter(Boolean).join(" ") || null);
           }}
           onOpenJob={(j) => { setShowAddJob(null); setJobDetail(j); }}
           isDeparted={!!(showAddJob.existing && handoverProtocols.some((h) => h.jobId === showAddJob.existing.id && (h.handoverDone || h.returnDone)))}
@@ -16435,7 +16510,7 @@ function DispatcherApp() {
           key={machineCard.id}
           machine={enrichedMachines.find((m) => m.id === machineCard.id) || machineCard}
           machineModels={machineModels}
-          history={damages.filter((d) => d.machineId === machineCard.id).sort(byKeys("-dateReported", "-createdAt"))}
+          history={allDamages.filter((d) => ticketMachineId(d) === machineCard.id && (d.type !== "predaj" || d.saleStatus === "aktivny")).sort(byKeys("-dateReported", "-createdAt"))} // aj príprava na predaj (Rado 8. 12.)
           sales={saleTickets.filter((d) => d.saleMachineId === machineCard.id && (d.saleStatus === "schvalena" || d.saleStatus === "aktivny"))}
           onDesignateSale={["veduci_pozicovne", "admin"].includes(effectiveUser?.role) ? (m) => setDesignateSaleTarget(m) : null}
           onOpenSale={SALE_VIEW_ROLES.includes(effectiveUser?.role) ? (d) => { setMachineCard(null); setModule("servis"); setView("predaj"); setHighlightDamageId(d.id); setHighlightLocation({ module: "servis", view: "predaj" }); } : undefined}
@@ -16506,7 +16581,7 @@ function DispatcherApp() {
             // presmeruj a zvýrazni ten záznam, namiesto mŕtveho okna bez akcií.
             // 1.1.20 (Rado 7. 12.): aj nevyriešený tiket rovno ako karta (detail má akcie Prideliť / Ukončiť); zavretie vráti do karty stroja.
             pushCard("machine", machineCard);
-            setViewResolutionTarget(d);
+            if (d.resolved) setViewResolutionTarget(d); else setServiceEventDetail(d); // otvorený: detail s protokolmi a akciami (Rado 8. 12.: protokol prípravy z karty stroja)
             setMachineCard(null);
           }}
           onToggleTrackRevisions={() => {
@@ -17029,9 +17104,9 @@ function DispatcherApp() {
           onSaveSupplierDocs={(id, ph, list) => { const j = jobs.find((x) => x.id === id); if (j && updateJob(id, { supplierDocs: { ...(j.supplierDocs || {}), [ph]: list } }) !== false) showToast("Protokol od dodávateľa uložený."); }}
           onClose={closeCardTo(() => setJobDetail(null))}
           onBack={cardHistory.length > 0 ? () => { goBackCard(); setJobDetail(null); } : null}
-          onEdit={() => {
+          onEdit={(o) => {
             pushCard("job", liveJob);
-            setShowAddJob({ existing: liveJob });
+            setShowAddJob({ existing: liveJob, focusField: o?.focusField });
             setJobDetail(null);
           }}
           onComplete={(o) => {
@@ -17171,6 +17246,7 @@ function DispatcherApp() {
           existing={handoverProtocols.find((h) => h.jobId === showHandoverProtocol.id)}
           myEmployee={myEmployee}
           vehicleSpz={myEmployee ? vehicleByEmployeeId[myEmployee.id]?.spz || "" : ""}
+          lastPlate={effectiveUser?.role === "externy_sofer" && myEmployee ? lastPlateToday(handoverProtocols, jobs, myEmployee.id, todayISO()) : ""}
           user={effectiveUser}
           canDelete={isAdminUser(effectiveUser)}
           forcePhase={handoverDirectPhase}
@@ -17288,7 +17364,7 @@ function DispatcherApp() {
       )}
       {historyOpen && myEmployee && (() => {
         const isDrv = ["sofer", "externy_sofer"].includes(effectiveUser?.role);
-        const items = workHistoryItems({ isDriver: isDrv, myId: myEmployee.id, myName: myEmployee.name, today, jobs, handoverProtocols, assignments, protocolLogs, damages, machineById });
+        const items = workHistoryItems({ isDriver: isDrv, myId: myEmployee.id, myName: myEmployee.name, today, jobs, handoverProtocols, assignments, protocolLogs, damages, machineById, protoOf: serviceProtocolOf });
         return <WorkHistoryModal items={items} isDriver={isDrv} today={today} onClose={() => setHistoryOpen(false)} onOpen={(o) => {
           if (o.kind === "hp") openPrintableHandoverProtocol(o.job, machineById[o.hp.machineId || o.job.machineId], o.hp);
           else if (o.kind === "sp") openPrintableServiceProtocol(o.p, [], can(effectiveUser, "protocol_edit_locked"), isAdminUser(effectiveUser));
@@ -18453,7 +18529,12 @@ function trashSubline(t) {
   const term = d.startDate ? `${fmtDate(d.startDate)}–${fmtDate(d.endDate || d.startDate)}` : ""; // zákazka: termín a miesto
   return [t.note, d.model, d.customer || d.location, term, d.toLocation, popis.length > 40 ? `${popis.slice(0, 40).trim()}…` : popis].filter((x) => x && x !== t.label).join(" · ");
 }
-function TrashView({ trash, currentUser, onRestore, onPermanentDelete, askDelete, machineById }) {
+// Servisný protokol v Koši: kód stroja z tiketu (nie S/N z protokolu) a dátum D. M. RRRR — štítok z DB má ISO dátum (1.1.22, S16).
+function trashProtocolLabel(t, damages, machineById) {
+  const p = t.originalData || {}; const d = p.damageId && (damages || []).find((x) => x.id === p.damageId);
+  return [d?.code || machineById?.[d?.machineId || p.machineId]?.code || p.machineSerial || "—", p.technicianName || "—", p.createdAt && fmtDate(baDayOf(p.createdAt))].filter(Boolean).join(" · ");
+}
+function TrashView({ trash, damages, currentUser, onRestore, onPermanentDelete, askDelete, machineById }) {
   const [typeFilter, setTypeFilter] = useState("all");
   const visible = useMemo(() => {
     return trash
@@ -18514,7 +18595,7 @@ function TrashView({ trash, currentUser, onRestore, onPermanentDelete, askDelete
               <tr key={t.id}>
                 <td data-label="Typ">{t.recordType === "damage" && t.originalData?.type === "predaj" ? "Príprava na predaj" : TRASH_TYPE_LABELS[t.recordType] || t.recordType}</td>
                 <td className="td-plain" style={{ fontWeight: 600 }}>
-                  {t.recordType === "damage" && t.originalData?.type === "predaj" ? saleMachineLabel(t.originalData, machineById) : t.label || "—"}
+                  {t.recordType === "damage" && t.originalData?.type === "predaj" ? saleMachineLabel(t.originalData, machineById) : t.recordType === "serviceProtocol" && t.originalData ? trashProtocolLabel(t, damages, machineById) : t.label || "—"}
                   {trashSubline(t) && <div className="cell-sub" style={{ fontWeight: 400 }}>{trashSubline(t)}</div>}
                 </td>
                 <td data-label={t.mergedInto ? "Zlúčil(a)" : "Kto zmazal"}>{t.mergedInto && t.deletedByName ? <><span className="tc-pc-only">zlúčil(a) </span>{t.deletedByName}</> : t.deletedByName || "—"}</td>
@@ -18972,13 +19053,14 @@ const OWN_H1_VIEWS = new Set(["dnes", "dokumenty", "erp_pozicovna", "kos", "zame
 const resPendingLive = (r, today) => r.status === "pending" && (r.expectedEnd || r.expectedStart || "9999") >= today;
 // Tiket čaká už len na uzavretie: hotový protokol, nečaká na diely ani na ďalší zásah, žiadna dnešná/budúca otvorená úloha (Dnes „Na uzavretie“, RS-01).
 // Stavy čakajúce na ďalší zásah (1.1.2/1.1.3) — aj ručne zvolené pri „Uzavrieť“ — tiket presunú do „Bez termínu“, kým nepríde novší hotový protokol (Rado 4. 12.).
-const TICKET_CLOSE_TYPES = new Set(["poskodenie", "externa", "revizia", "uradnaSkuska"]);
+// Príprava na predaj tiež (Rado 8. 12.) — len prebiehajúca („aktivny“); uzavretie = „Ukončiť prípravu“ (stav predaja ani blokovanie stroja sa nemení).
+const TICKET_CLOSE_TYPES = new Set(["poskodenie", "externa", "revizia", "uradnaSkuska", "predaj"]);
 const TICKET_NOT_CLOSE_STAV = new Set(["caka_diely", "dalsi_zasah", "zavazna_porucha", "diely_dodane"]);
 function ticketCloseReady(assignments, protocolLogs, today, hasServiceProtocol) {
   const pendingTermIds = new Set((assignments || []).filter((a) => !a.kind && a.damageId && (a.date || "") >= today && !hasServiceProtocol(a)).map((a) => a.damageId));
   // Nový hotový protokol PO nastavení stavu (napr. závažná porucha, ktorá ostáva aj cez nový termín) → tiket opäť čaká na uzavretie.
   // Revízie a úradné skúšky tiež (1.1.8, Rado 4. 12.: 1b); po čiastočnom uzavretí ZZ+EZ len novší protokol (2b).
-  return (d) => { if (d.resolved || !TICKET_CLOSE_TYPES.has(d.type) || pendingTermIds.has(d.id)) return false;
+  return (d) => { if (d.resolved || !TICKET_CLOSE_TYPES.has(d.type) || (d.type === "predaj" && d.saleStatus !== "aktivny") || pendingTermIds.has(d.id)) return false;
     const p = doneProtocolOf(protocolLogs, d);
     if (!p || (d.revPartialAt && (p.createdAt || "") <= d.revPartialAt)) return false;
     return !TICKET_NOT_CLOSE_STAV.has(d.stav) || (!!d.stavAt && (p.createdAt || "") > d.stavAt); };
@@ -18991,13 +19073,14 @@ function ticketNavCounts(user, damages, saleTickets, mkCloseReady, machineById) 
   const st = { poskodenie: can(user, "damage_status"), externa: can(user, "external_status") };
   const closeReady = (asg.poskodenie || asg.externa || st.poskodenie || st.externa) && mkCloseReady(); // len rolám, ktoré to vidia
   if (closeReady) (damages || []).forEach((d) => {
-    if (d.resolved || (d.type !== "poskodenie" && d.type !== "externa")) return;
-    if (closeReady(d)) { if (st[d.type]) c.uzavretie++; return; }
+    if (d.resolved || (d.type !== "poskodenie" && d.type !== "externa" && d.type !== "predaj")) return;
+    if (closeReady(d)) { if (st[d.type === "predaj" ? "poskodenie" : d.type]) c.uzavretie++; return; } // príprava na predaj: práva servisu požičovne
+    if (d.type === "predaj") return; // nepridelené prípravy ráta c.predaj nižšie
     if (asg[d.type] && !damageHasTech(d) && damageInDeposOf(user, d, machineById)) c[d.type === "externa" ? "externe" : "pozicovna"]++; // vedúci technik BA len svoje depá
   });
   // Príprava na predaj: vedúci požičovne žiadosti o stroj, servis nepridelené (vedúci technik BA len svoje depá, k73 admin D5).
   c.predaj = (can(user, "sale_decide") ? (saleTickets || []).filter((d) => d.saleStatus === "ziadost").length : 0)
-    + (asg.poskodenie ? (saleTickets || []).filter((d) => d.saleStatus === "aktivny" && !d.resolved && !damageHasTech(d) && damageInDeposOf(user, d, machineById)).length : 0);
+    + (asg.poskodenie ? (saleTickets || []).filter((d) => d.saleStatus === "aktivny" && !d.resolved && !damageHasTech(d) && damageInDeposOf(user, d, machineById) && !(closeReady && closeReady(d))).length : 0);
   return c;
 }
 // Plán servisu: depá bez checkera (červené v pláne) a úlohy/kontroly neprítomného technika (dovolenka/PN) bez zástupu
@@ -19059,6 +19142,9 @@ function buildNavModules(effectiveUser, damageAlertCount, myEmployee, counts = {
     ...(can(effectiveUser, "vehicle_manage") ? [{ id: "auta", label: "Autá" }] : []),
     ...(can(effectiveUser, "trash_view") ? [{ id: "kos", label: "Kôš" }] : []),
     ...(isAdminUser(effectiveUser) ? [{ id: "audit", label: "Audit log" }, { id: "stav", label: "Stav platformy" }] : []),
+    // Aj v ľavom menu, nielen v menu profilu (1.1.22, S18) — otvoria okno / stiahnu zálohu (navGo).
+    ...(isAdminUser(effectiveUser) ? [{ id: "pouzivatelia", label: "Používatelia" }] : []),
+    ...(isAdminUser(effectiveUser) && can(effectiveUser, "backup_export") ? [{ id: "export", label: "Export dát" }] : []),
   ];
   // Menu podľa roly (ako pred „Dnes“): externý šofér má len „Dnes“ (svoje prepravy); šofér Prepravy +
   // Kalendár (bez Servisu); technik Servis + Kalendár požičovne na nahliadnutie. „Dnes“ je pre všetkých prvé.
@@ -19116,6 +19202,7 @@ const NAV_ICON_PATHS = {
   statistiky: "M4 20V10 M10 20V4 M16 20v-7 M22 20H2",
   modely: "M3 7.5 12 3l9 4.5v9L12 21l-9-4.5z",
   zamestnanci: "M16 21v-2a4 4 0 0 0-8 0v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
+  pouzivatelia: "M16 21v-2a4 4 0 0 0-8 0v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
   checkeri: "M9 4h6v3H9z M6 5h12v16H6z M9 13l2 2 4-4",
   auta: "M1 6h13v10H1z M14 9h4l3 3v4h-7z M5.5 19a1.5 1.5 0 1 0 0-.1 M17.5 19a1.5 1.5 0 1 0 0-.1",
   kos: "M4 7h16 M9 7V4h6v3 M6 7l1 14h10l1-14",
@@ -20420,8 +20507,9 @@ function ProtocolModal({ html, params, onClose, user, assignments, protocolLogs 
         })}
       </div>
       {s.sigTech ? (
-        <button type="button" className="sp-signed" data-sp-sign="sig-tech" onClick={() => setSign("sig-tech")} aria-label="Podpis technika — podpísané, podpísať znova">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>Technik podpísal<span className="sp-hint">{s.techs.join(", ")}</span>
+        // Kto podpísal (podpis je jeden za všetkých technikov) + náhľad podpisu (1.1.22, S6 — Rado 8. 12.)
+        <button type="button" className="sp-signed sp-signed-cust" data-sp-sign="sig-tech" onClick={() => setSign("sig-tech")} aria-label="Podpis technika — podpísané, podpísať znova">
+          <img src={s.sigTech} alt="" /><span><b>Podpísal: {me || s.techs[0] || "technik"}{s.techs.length === 2 ? " (za oboch technikov)" : s.techs.length > 2 ? " (za všetkých technikov)" : ""}</b><span className="sp-hint">podpísať znova</span></span>
         </button>
       ) : (
         <button type="button" className="sp-signbtn sp-signbtn-sm" data-sp-sign="sig-tech" onClick={() => setSign("sig-tech")}>Podpis technika<span>{s.techs.join(", ")}</span></button>
@@ -24362,6 +24450,8 @@ function CompleteJobModal({ job, machine, drivers, today, handoverDone, pendingE
   const d = job._draft; // znovu otvorené po výpadku servera — vyplnené údaje
   const [endDate, setEndDate] = useState(d?.endDate || job.endDate || today);
   const [notRealized, setNotRealized] = useState(!!d?.notRealized);
+  // Zrušiť zákazku (stroj neodišiel): plánovaný koniec sa nepýta — koniec je dnes (budúca zákazka: deň začiatku) (1.1.22).
+  const cancelEnd = job.startDate && job.startDate > today ? job.startDate : today;
   // Dátum zvozu sa ťahá s koncom, kým ho dispečer ručne nezmení. Už ručne
   // nastavený zvoz (iný než koniec, napr. z Prepráv) sa zachová.
   const manualPickup = job.pickupDate && job.pickupDate !== job.endDate ? job.pickupDate : "";
@@ -24398,8 +24488,8 @@ function CompleteJobModal({ job, machine, drivers, today, handoverDone, pendingE
       </div>
       {/* DB trigger čakajúcu žiadosť pri ukončení zamietne („Prenájom bol ukončený.“). */}
       {pendingExtension && <div role="status" className="fnote fnote-y">⚠ Zákazník čaká na schválenie {pendingExtension.requestedEndDate < job.endDate ? "skrátenia" : "predĺženia"} prenájmu do {fmtDate(pendingExtension.requestedEndDate)} — ukončením sa žiadosť zamietne.</div>}
-      <Field label="Dátum konca zákazky *"><input type="date" value={endDate} min={job.startDate || undefined} onChange={(e) => setEndDate(e.target.value)} style={{ width: "100%" }} /></Field>
-      {dateError && <div className="fnote fnote-r">⚠ {dateError}</div>}
+      {!(notRealized && !handoverDone) && <Field label="Dátum konca zákazky *"><input type="date" value={endDate} min={job.startDate || undefined} onChange={(e) => setEndDate(e.target.value)} style={{ width: "100%" }} /></Field>}
+      {dateError && !(notRealized && !handoverDone) && <div className="fnote fnote-r">⚠ {dateError}</div>}
       {!handoverDone && (
         <label className="fck">
           <input type="checkbox" checked={notRealized} onChange={(e) => setNotRealized(e.target.checked)} />
@@ -24408,9 +24498,9 @@ function CompleteJobModal({ job, machine, drivers, today, handoverDone, pendingE
       )}
       {handoverDone && notRealized && <div role="status" className="fnote fnote-y">⚠ Šofér medzitým odovzdal stroj (protokol o odovzdaní) — zákazka sa realizovala, ukončite ju bežne.</div>}
       {notRealized && !handoverDone ? (
-        <FormFoot missing={!endDate ? ["dátum konca"] : []}>
-          <button className="btn btn-accent" disabled={!endDate || !!dateError} onClick={() => onSave({ endDate, notRealized: true })}>
-            Ukončiť ako nerealizovanú
+        <FormFoot cancel="Späť">
+          <button className="btn btn-accent" onClick={() => onSave({ endDate: cancelEnd, notRealized: true })}>
+            Zrušiť zákazku
           </button>
         </FormFoot>
       ) : (<>
@@ -24738,10 +24828,10 @@ function SignatureOverlay({ label, summary, initialValue, fieldAspect, onCancel,
    (Prevzatie pri vývoze, Vrátenie pri zvoze), presne podľa papierového vzoru.
 --------------------------------------------------------- */
 // en: anglicky pre zákazníka pri podpise (poznámka ostáva, ako ju napísal šofér).
-function HandoverProtocolChecklistRecap({ checklist, statusKey, noteKey, en }) {
+function HandoverProtocolChecklistRecap({ checklist, statusKey, noteKey, en, v }) {
   return (
     <div style={{ border: "1px solid var(--border)", borderRadius: 8, marginBottom: 12, overflow: "hidden" }}>
-      {(en ? HANDOVER_CHECKLIST_ITEMS_EN : HANDOVER_CHECKLIST_ITEMS).map((label, i) => {
+      {checklistItems({ checklistV: v }, en).map((label, i) => {
         const item = checklist[i] || {};
         const status = item[statusKey];
         return (
@@ -24780,7 +24870,7 @@ const ckMissing = (checklist, statusKey, noteKey) => {
   const noNote = items.map((it, i) => (it?.[statusKey] === "problem" && !ckDone(it, statusKey, noteKey) ? i + 1 : null)).filter(Boolean);
   return [items.some((it) => it?.[statusKey] !== "ok" && it?.[statusKey] !== "problem" && it?.[statusKey] !== "na") && "všetky body checklistu", noNote.length > 0 && `popis problému pri ${noNote.length > 1 ? "bodoch" : "bode"} ${noNote.join(", ")}`];
 };
-function ChecklistEditor({ checklist: raw, statusKey, noteKey, onChange, onAllOk, washLocked }) {
+function ChecklistEditor({ checklist: raw, statusKey, noteKey, onChange, onAllOk, washLocked, v }) {
   // Vždy plná dĺžka podľa HANDOVER_CHECKLIST_ITEMS (staršie/neúplné záznamy).
   const checklist = HANDOVER_CHECKLIST_ITEMS.map((_, i) => raw[i] || {});
   const setItem = (i, patch) => onChange(checklist.map((it, idx) => (idx === i ? { ...it, ...patch } : it)));
@@ -24801,7 +24891,7 @@ function ChecklistEditor({ checklist: raw, statusKey, noteKey, onChange, onAllOk
         </div>
       )}
       <div className="ckl">
-        {HANDOVER_CHECKLIST_ITEMS.map((label, i) => {
+        {checklistItems({ checklistV: v }).map((label, i) => {
           const item = checklist[i] || {};
           const status = item[statusKey];
           if (washLocked && i === RETURN_SKIP_IDX) return (
@@ -25495,6 +25585,8 @@ function PaperProtocolModal({ job, machine, phase, existing, drivers = [], onClo
   const [to, setTo] = useState(ed ? (ret ? ed.returnDriverName : ed.handoverCustomerName) || "" : ret ? assigned : job.customerContactName || "");
   const [paper, setPaper] = useState(ed?.[px + "PaperPhoto"] || "");
   const [plate, setPlate] = useState(ed?.[px + "Plate"] || ""); // ŠPZ z papiera zapíše dispečer (879); pri osobnom odbere/vrátení nepovinná
+  // Číslo z papiera ide do protocolNumber (ako pri digitálnom protokole) — ERP podklady ho ukážu v stĺpci Č. protokolu (1.1.22).
+  const [pn, setPn] = useState(existing?.protocolNumber || String(job.erpProtocolNumber || ""));
   const plateOptional = !!(ret ? job.selfReturn : job.selfPickup);
   const [shots, setShots] = useState(() => (ed ? toShotItems(ed[px + "Photos"], ed[px + "PhotoShots"]) : []));
   const [busy, setBusy] = useState(0);
@@ -25515,7 +25607,7 @@ function PaperProtocolModal({ job, machine, phase, existing, drivers = [], onClo
     const sorted = sortShotItems(shots);
     const p = ret ? "return" : "handover";
     onSave({ ...(existing ? {} : { id }), [`${p}Done`]: true, [`${p}Date`]: date, [`${p}DriverName`]: (ret ? to : by).trim(), [`${p}CustomerName`]: (ret ? by : to).trim(),
-      [`${p}PaperPhoto`]: paper, ...(plate.trim() ? { [`${p}Plate`]: plate.toUpperCase().replace(/\s+/g, " ").trim() } : {}), [`${p}Photos`]: sorted.map((x) => x.url), [`${p}PhotoShots`]: sorted.map((x) => x.shot || null),
+      [`${p}PaperPhoto`]: paper, ...(pn.trim() ? { protocolNumber: pn.trim() } : {}), ...(plate.trim() ? { [`${p}Plate`]: plate.toUpperCase().replace(/\s+/g, " ").trim() } : {}), [`${p}Photos`]: sorted.map((x) => x.url), [`${p}PhotoShots`]: sorted.map((x) => x.shot || null),
       ...(ret ? { returnDoneAt: new Date(serverNowMs()).toISOString() } : existing?.handoverDone ? {} : { handoverDoneAt: new Date(serverNowMs()).toISOString() }) });
   };
   return (
@@ -25532,6 +25624,7 @@ function PaperProtocolModal({ job, machine, phase, existing, drivers = [], onClo
         <Field label={ret ? "Prevzal (prepravca / šofér) *" : "Prevzal (za nájomcu) *"}><input value={to} onChange={(e) => setTo(e.target.value)} list={ret ? "paper-drivers" : undefined} data-miss={!to.trim() || undefined} placeholder={ret ? "vyberte alebo napíšte meno" : "meno"} style={{ width: "100%" }} /></Field>
         <datalist id="paper-drivers">{driverList.map((d) => <option key={d.id} value={d.name}>{d.role === "externy_sofer" && d.carrierName ? d.carrierName : "mateco"}</option>)}</datalist>
         <Field label={plateOptional ? "ŠPZ vozidla (nepovinné — osobný odber)" : "ŠPZ vozidla *"}><input value={plate} onChange={(e) => setPlate(e.target.value)} data-miss={(!plateOptional && !plate.trim()) || undefined} placeholder="napr. ZV 123AB" autoCapitalize="characters" maxLength={15} style={{ width: "100%" }} /></Field>
+        <Field label="Číslo papierového protokolu"><input value={pn} onChange={(e) => setPn(e.target.value)} inputMode="numeric" placeholder="napr. 222493211" style={{ width: "100%" }} /></Field>
       </div>
       <FormStep n={1} title="Fotka papierového protokolu *" />
       <div className="fphotos" style={{ marginBottom: 10 }}>
@@ -25556,7 +25649,23 @@ function PaperProtocolModal({ job, machine, phase, existing, drivers = [], onClo
   );
 }
 
-function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz = "", user, onClose, onSave, onDelete, canDelete, forcePhase, onReportTransportIssue, checkerInspection, checkerWarn, assignments, onEnsurePortalLink, prevShots }) {
+// Externý šofér bez auta v Autá (1.1.22): ŠPZ z jeho posledného dnešného protokolu (vývoz alebo zvoz, podľa času uloženia).
+function lastPlateToday(hps, jobs, empId, today) {
+  if (!empId) return "";
+  const jobById = new Map((jobs || []).map((j) => [j.id, j]));
+  let best = null;
+  for (const h of hps || []) {
+    const j = jobById.get(h.jobId);
+    for (const [px, drv] of [["handover", "driverId"], ["return", "returnDriverId"]]) {
+      const plate = h[px + "Plate"];
+      if (!plate || !h[px + "Done"] || j?.[drv] !== empId || String(h[px + "Date"] || "").slice(0, 10) !== today) continue;
+      const at = h[px + "DoneAt"] || "";
+      if (!best || at > best.at) best = { at, plate };
+    }
+  }
+  return best?.plate || "";
+}
+function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz = "", lastPlate = "", user, onClose, onSave, onDelete, canDelete, forcePhase, onReportTransportIssue, checkerInspection, checkerWarn, assignments, onEnsurePortalLink, prevShots }) {
   // Problém s prepravou — v záhlaví vedľa krížika (šofér), nech padne do oka.
   const issueBtn = onReportTransportIssue && can(user, "transport_issue_report") ? (
     <button className="btn btn-ghost header-damage-btn" onClick={onReportTransportIssue}>
@@ -25604,6 +25713,7 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
   // Číslo z ERP zo zákazky, kým protokol číslo nemá — uloží sa aj za šoféra/checkera, ktorý pole nevidí. Uzavreté prevzatie DB terénu nepustí meniť; kancelárii ho doplní úprava zákazky.
   const jobProtocolNumber = !existing?.protocolNumber && !existing?.handoverDone ? String(job?.erpProtocolNumber || "").trim() : "";
   const [protocolNumber, setProtocolNumber] = useState(existing?.protocolNumber || jobProtocolNumber);
+  const checklistV = existing ? Number(existing.checklistV) || 0 : 2; // text bodu 7 (náplne) od 1.1.22 len pre nové protokoly
   const [checklist, setChecklist] = useState(
     existing?.checklist ||
       HANDOVER_CHECKLIST_ITEMS.map(() => ({ handoverStatus: null, handoverNote: "", returnStatus: null, returnNote: "" }))
@@ -25642,7 +25752,7 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
   );
   // ŠPZ auta, ktoré stroj viezlo (879): vlastný šofér predvyplnené z Autá, externý povinná, osobný odber/vrátenie nepovinná.
   const plateSelf = (ph) => !!(ph === "vratenie" ? job?.selfReturn : job?.selfPickup);
-  const plateInit = (ph) => existing?.[ph === "vratenie" ? "returnPlate" : "handoverPlate"] || (existing?.[ph === "vratenie" ? "returnDone" : "handoverDone"] || plateSelf(ph) ? "" : String(vehicleSpz || "").slice(0, 15));
+  const plateInit = (ph) => existing?.[ph === "vratenie" ? "returnPlate" : "handoverPlate"] || (existing?.[ph === "vratenie" ? "returnDone" : "handoverDone"] || plateSelf(ph) ? "" : String(vehicleSpz || lastPlate || "").slice(0, 15));
   const [plate, setPlate] = useState(() => plateInit(phase));
   // Poznámka šoféra k fáze — tlačí sa na protokole, vidí ju aj zákazník (Rado 3. 12., 1.1.1).
   const noteInit = (ph) => existing?.[ph === "vratenie" ? "returnDriverNote" : "handoverDriverNote"] || "";
@@ -25745,7 +25855,7 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
 
   async function handleSave() {
     if (storing) return;
-    const patch = { protocolNumber: protocolNumber.trim() || jobProtocolNumber, checklist };
+    const patch = { protocolNumber: protocolNumber.trim() || jobProtocolNumber, checklist, ...(checklistV >= 2 ? { checklistV } : {}) };
     const plateKey = isReturnPhase ? "returnPlate" : "handoverPlate";
     patch[isReturnPhase ? "returnDriverNote" : "handoverDriverNote"] = driverNote.trim().slice(0, 500) || null;
     if (isReturnPhase && !job?.selfReturn) patch.returnRefuelL = driverRefuel.trim() !== "" && driverRefuelOk ? driverRefuelNum : null;
@@ -26043,6 +26153,7 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
             <div style={{ flex: 1, minWidth: 200 }}>
               <div style={{ fontSize: 13, marginBottom: 6 }}>
                 {customerAbsent ? "Zákazník nebol prítomný — odkaz na portál mu pošle dispečer, aby protokol potvrdil." : "Ukážte tento QR kód zákazníkovi — naskenovaním uvidí stav zákazky a tento protokol, bez prihlásenia."}
+                {sentQueued !== false && (sentQueued || !navigator.onLine) && <div style={{ fontWeight: 600, color: "var(--warn-ink, #8a5a00)", marginTop: 4 }}>Odkaz začne fungovať po odoslaní protokolu.</div>}
               </div>
               <input readOnly value={portalLink} onFocus={(e) => e.target.select()} style={{ width: "100%", fontSize: 12, marginBottom: 6 }} />
               <button className="btn btn-ghost" onClick={(e) => copyWithFeedback(e, portalLink)}>Kopírovať odkaz</button>
@@ -26168,14 +26279,14 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
           </button>
         );
       })() : (
-        <ChecklistEditor checklist={checklist} statusKey={statusKey} noteKey={noteKey} washLocked={washLocked} onChange={(c) => setChecklist(washLocked ? withReturnWash(c) : c)}
+        <ChecklistEditor checklist={checklist} statusKey={statusKey} noteKey={noteKey} washLocked={washLocked} v={checklistV} onChange={(c) => setChecklist(washLocked ? withReturnWash(c) : c)}
           onAllOk={() => { setCklCollapsed(true); setTimeout(() => photosStepRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }} />
       )}
 
       {isReturnPhase && !job?.selfReturn && (
         <Field label="Doplnenie nafty (L, nepovinné)">
-          <input type="text" inputMode="decimal" value={driverRefuel} onChange={(e) => setDriverRefuel(e.target.value.replace(/[^\d.,]/g, "").slice(0, 5))} aria-invalid={!driverRefuelOk || undefined} data-miss={!driverRefuelOk || undefined} placeholder="napr. 20" aria-label="Doplnenie nafty v litroch" style={{ width: 140, maxWidth: "100%" }} />
-          <div className="fhint" style={!driverRefuelOk ? { color: "var(--danger-text)" } : undefined}>{driverRefuelOk ? "Ak ste u zákazníka dotankovali naftu. Uvidí to checker v kontrole po vrátení." : "Zadajte 0 až 999 L, najviac jedno desatinné miesto."}</div>
+          <input type="text" inputMode="decimal" value={driverRefuel} onChange={(e) => setDriverRefuel(e.target.value.replace(/[^\d.,-]/g, "").slice(0, 5))} aria-invalid={!driverRefuelOk || undefined} data-miss={!driverRefuelOk || undefined} placeholder="napr. 20" aria-label="Doplnenie nafty v litroch" style={{ width: 140, maxWidth: "100%" }} />
+          <div className="fhint" style={!driverRefuelOk ? { color: "var(--danger-text)" } : undefined}>{driverRefuelOk ? "Ak ste u zákazníka dotankovali naftu. Uvidí to checker v kontrole po vrátení." : fuelErr(driverRefuel)}</div>
         </Field>
       )}
       <Field label="Poznámka (nepovinná)">
@@ -26215,7 +26326,7 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
       {custEn ? (
         <div lang="en">
           <div className="fhint" style={{ marginTop: 0, marginBottom: 6 }}>Machine condition — {isReturnPhase ? "return" : "handover"}</div>
-          <HandoverProtocolChecklistRecap checklist={checklist} statusKey={statusKey} noteKey={noteKey} en />
+          <HandoverProtocolChecklistRecap checklist={checklist} statusKey={statusKey} noteKey={noteKey} en v={checklistV} />
           <ol style={{ fontSize: 13, color: "var(--text-dim)", margin: "0 0 6px", paddingLeft: 20, lineHeight: 1.45 }}>
             {HANDOVER_LEGAL_RULES_EN.map((rule, i) => <li key={i} style={{ marginBottom: 2 }}>{rule}</li>)}
           </ol>
@@ -26280,7 +26391,8 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
         <div><Field label={custEn ? `Vehicle registration${plateRequired ? " *" : ""}` : `ŠPZ vozidla${plateRequired ? " *" : plateSelf(phase) ? " (nepovinné — osobný odber)" : ""}`}>
           <input value={plate} onChange={(e) => setPlate(e.target.value)} onBlur={() => setPlate((v) => normPlate(v))} placeholder="napr. ZV 123AB" autoCapitalize="characters" maxLength={15}
             data-miss={(plateRequired && !plate.trim()) || undefined} style={{ width: "100%" }} />
-        </Field>{!plateRequired && !plateSelf(phase) && vehicleSpz && normPlate(plate) === normPlate(vehicleSpz) && <div className="fhint">Auto pridelené v Autá — ak ste išli iným, prepíšte.</div>}</div>
+        </Field>{!plateRequired && !plateSelf(phase) && vehicleSpz && normPlate(plate) === normPlate(vehicleSpz) && <div className="fhint">Auto pridelené v Autá — ak ste išli iným, prepíšte.</div>}
+          {!vehicleSpz && !plateSelf(phase) && lastPlate && normPlate(plate) === normPlate(lastPlate) && <div className="fhint">Z vášho dnešného protokolu — ak ste išli iným autom, prepíšte.</div>}</div>
       </div>
       <div className="resp-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 16 }}>
         {customerAbsent ? <div /> : <div><SignaturePad key={`${phase}-customer`} en={custEn} label={custEn ? "Lessee's signature (customer)" : "Podpis nájomcu (zákazník)"} summary={custEn ? sigSummaryEn : sigSummary} value={customerSig} onChange={setCustomerSig} miss={!customerSig} readOnly={customerSigLocked} /><div className="fhint">{custEn ? `By signing, the lessee confirms the ${isReturnPhase ? "return" : "handover"} of the machine in the stated condition and the terms of rental (point 3), including the general terms and conditions.` : <>Podpisom nájomca potvrdzuje {isReturnPhase ? "vrátenie" : "prevzatie"} stroja v uvedenom stave a zásady prenájmu (bod 3) vrátane VOP.</>}</div><PrivacyNote en={custEn} /></div>}
@@ -26304,6 +26416,7 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
           !driverSigLocked && !driverName.trim() && (driverSig || !isCorrection) && "meno prenajímateľa",
           !driverSig && !isCorrection && "podpis prenajímateľa",
           plateRequired && !plate.trim() && "ŠPZ vozidla",
+          !driverRefuelOk && "doplnenie nafty (L)",
         ].filter(Boolean)}
         left={(existing || canDelete) && (
           <>
@@ -26808,8 +26921,8 @@ function CheckerInspectionModal({ assignment, checkerName, job, machine, handove
       <FormStep n={3} title={legacy ? "Motohodiny" : "Stav stroja"} />
       {!legacy && refuelHere && showForm && (
         <Field label="Dotankovaná nafta (L)">
-          <input type="text" inputMode="decimal" value={refuel} onChange={(e) => setRefuel(e.target.value.replace(/[^\d.,]/g, "").slice(0, 5))} data-miss={!refuelValid || undefined} aria-invalid={(refuel.trim() !== "" && !refuelOk) || undefined} placeholder="napr. 20" aria-label="Dotankovaná nafta v litroch" style={{ width: 120 }} />
-          <div className="fhint" role={refuel.trim() !== "" && !refuelOk ? "alert" : undefined} style={refuel.trim() !== "" && !refuelOk ? { color: "var(--danger-text)" } : undefined}>{refuel.trim() !== "" && !refuelOk ? "Zadajte 0 až 999 L, najviac jedno desatinné miesto." : "Koľko litrov nafty sa po vrátení dotankovalo — fakturuje sa zákazníkovi. Ak sa netankovalo, zadajte 0."}{driverRefuelL != null && <div className="fnote fnote-i" style={{ marginTop: 6 }}>Šofér pri zvoze doplnil <b className="tnum">{String(driverRefuelL).replace(".", ",")} L</b>{assignment.refuelL == null ? " — predvyplnené" : ""}. Ak ste dotankovali aj vy, pripočítajte.</div>}</div>
+          <input type="text" inputMode="decimal" value={refuel} onChange={(e) => setRefuel(e.target.value.replace(/[^\d.,-]/g, "").slice(0, 5))} data-miss={!refuelValid || undefined} aria-invalid={(refuel.trim() !== "" && !refuelOk) || undefined} placeholder="napr. 20" aria-label="Dotankovaná nafta v litroch" style={{ width: 120 }} />
+          <div className="fhint" role={refuel.trim() !== "" && !refuelOk ? "alert" : undefined} style={refuel.trim() !== "" && !refuelOk ? { color: "var(--danger-text)" } : undefined}>{refuel.trim() !== "" && !refuelOk ? fuelErr(refuel) : "Koľko litrov nafty sa po vrátení dotankovalo — fakturuje sa zákazníkovi. Ak sa netankovalo, zadajte 0."}{driverRefuelL != null && <div className="fnote fnote-i" style={{ marginTop: 6 }}>Šofér pri zvoze doplnil <b className="tnum">{String(driverRefuelL).replace(".", ",")} L</b>{assignment.refuelL == null ? " — predvyplnené" : ""}. Ak ste dotankovali aj vy, pripočítajte.</div>}</div>
         </Field>
       )}
       {!legacy && !showForm && fuelFields(assignment).length > 0 && <div style={{ fontSize: 14, marginBottom: 6 }}>{fuelText(assignment)}</div>}
@@ -27696,7 +27809,7 @@ function JobDetailModal({ onStockMark, onCancelPaperProtocol, onFixMachine, priv
             {email && <><dt className="dl-wide">Email zákazníka</dt><dd className="dl-wide"><a href={`mailto:${email.v}`} style={email.firm ? { color: "var(--text-dim)" } : undefined}>{email.v}</a>{email.firm && firmTag}</dd></>}
             {job.cisloZmluvy && <><dt>Číslo zmluvy</dt><dd>{job.cisloZmluvy}</dd></>}
             {job.erpProtocolNumber && <><dt>Rezervácia/Protokol č.</dt><dd>{job.erpProtocolNumber}</dd></>}
-            {missing.length > 0 && <><dt>Doplniť</dt><dd>{can(user, "job_edit") ? <button type="button" className="fill-link" onClick={onEdit} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--text)", textDecoration: "underline", cursor: "pointer", textAlign: "left" }}>{missing.join(", ")}</button> : <span style={{ color: "var(--text-dim)" }}>{missing.join(", ")}</span>}</dd></>}
+            {missing.length > 0 && <><dt>Doplniť</dt><dd>{can(user, "job_edit") ? <button type="button" className="fill-link" onClick={() => onEdit({ focusField: job.cisloZmluvy || missing.length > 1 ? "Kontaktná osoba" : "Číslo zmluvy" })} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--text)", textDecoration: "underline", cursor: "pointer", textAlign: "left" }}>{missing.join(", ")}</button> : <span style={{ color: "var(--text-dim)" }}>{missing.join(", ")}</span>}</dd></>}
           </>;
         })()}
         {/* Šofér vývozu je v súhrne hore — tu len zvoz/dispečer, ak sa nedajú meniť (v1.0.805). */}
@@ -28198,12 +28311,15 @@ function TransportModeToggle({ selfMode, onChange, disabled, supplierMode, onSup
 }
 
 // Náhrada za iný model — malé políčko priamo pod výberom stroja (1.1.12, Rado 5. 12.); value: null = nie, "" = bez modelu, "model".
-function SubstPick({ value, onChange, machines, excludeType, label }) {
+function SubstPick({ value, onChange, machines, excludeType, label, prefer = "" }) {
   const on = value != null;
   const models = [...new Set((machines || []).filter((m) => !m.archived && m.type && (m.objekt || "Požičovňový stroj") === "Požičovňový stroj" && m.type !== excludeType).map((m) => m.type))].sort((a, b) => a.localeCompare(b, "sk"));
+  const canPrefer = models.includes(prefer);
+  useEffect(() => { if (value === "" && canPrefer) onChange(prefer); }, [excludeType]); // eslint-disable-line react-hooks/exhaustive-deps -- políčko zaškrtnuté pred zmenou stroja
   return (
     <div className="job-subst">
-      <label className="job-subst-l"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked ? "" : null)} aria-label={`Náhrada za iný model (${label})`} /> náhrada za iný model</label>
+      {/* prefer: pôvodný model zákazky / model rezervácie — predvyplní nahrádzaný model (1.1.22) */}
+      <label className="job-subst-l"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked ? (canPrefer ? prefer : "") : null)} aria-label={`Náhrada za iný model (${label})`} /> náhrada za iný model</label>
       {on && (
         <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={`Nahrádza model (${label})`} data-miss={!value || undefined}>
           <option value="">— nahrádza model —</option>
@@ -28213,9 +28329,20 @@ function SubstPick({ value, onChange, machines, excludeType, label }) {
     </div>
   );
 }
-function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jobs, damages, reservations, salespeople, onSaveCustomer, onAddNewContact, prefillMachineId, prefillStartDate, prefillReservation, existing, draft, onClose, onSave, onDelete, onOpenJob, isDeparted, isReturned, recordLocks, currentUser }) {
+function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jobs, damages, reservations, salespeople, onSaveCustomer, onAddNewContact, prefillMachineId, prefillStartDate, prefillReservation, existing, draft, onClose, onSave, onDelete, onOpenJob, isDeparted, isReturned, recordLocks, currentUser, focusField}) {
   // Po výpadku servera sa okno otvorí znova s rozpísanými údajmi (draft) — porovnáva sa stále s uloženou zákazkou (existing).
   const init = draft ? { ...existing, ...draft } : existing;
+  // „Doplniť“ na karte zákazky (1.1.22): po otvorení posunie a zameria prvé chýbajúce pole (podľa popisu poľa).
+  useEffect(() => {
+    if (!focusField) return;
+    const t = setTimeout(() => {
+      const f = [...document.querySelectorAll(".modal-panel .fld")].reverse().find((x) => (x.querySelector(".fld-l")?.textContent || "").startsWith(focusField));
+      const c = f?.querySelector("input, select, textarea");
+      if (!c) return;
+      c.scrollIntoView({ block: "center" }); c.focus({ preventScroll: true });
+    }, 350);
+    return () => clearTimeout(t);
+  }, [focusField]);
   // Mäkký zámok "edituje X" — len pri úprave existujúcej zákazky (nová zákazka
   // ešte nemá s kým kolidovať). Zapíše sa pri otvorení, obnovuje heartbeatom,
   // zmaže pri zatvorení — pozri writeRecordLock/clearRecordLock vyššie.
@@ -28326,7 +28453,8 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
   }, [machineId]);
 
   const badgeRange = { jobs, reservations, damages, excludeJobId: existing?.id, from: jobFrom({ startDate, departureDate, endDate, pickupDate }), to: jobTo({ startDate, departureDate, endDate, pickupDate }) };
-  const machineOptions = machines.filter((m) => !m.archived || m.id === existing?.machineId).map((m) => ({ value: m.id, label: `${m.code}${m.type ? " — " + m.type : ""}`, badge: machineStateBadge(m, badgeRange) })).sort((a, b) => a.label.localeCompare(b.label, "sk", { numeric: true }));
+  // Depo v ponuke (1.1.22) — pri výmene stroja vidieť, odkiaľ by išiel.
+  const machineOptions = machines.filter((m) => !m.archived || m.id === existing?.machineId).map((m) => ({ value: m.id, label: `${m.code}${m.type ? " — " + m.type : ""}${m.depo ? ` · ${m.depo}` : ""}`, badge: machineStateBadge(m, badgeRange) })).sort((a, b) => a.label.localeCompare(b.label, "sk", { numeric: true }));
 
   // Čakajúca rezervácia na ten istý stroj a zákazníka — ponúknuť premenu (rozhodnutie 23. 10.).
   const [convertMatch, setConvertMatch] = useState(true);
@@ -28449,7 +28577,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
                 ⚠ Stroj na tento termín nie je voľný — {conflict.type === "job" ? "má už inú zákazku" : "má schválenú nezáväznú rezerváciu"} ({conflict.label}). Zmeňte stroj alebo termín.
               </div>
             )}
-            {!isExt && <SubstPick value={subst} onChange={setSubst} machines={machines} excludeType={machine?.type} label="stroj" />}
+            {!isExt && <SubstPick value={subst} onChange={setSubst} machines={machines} excludeType={machine?.type} label="stroj" prefer={(existing ? machines.find((mm) => mm.id === existing.machineId)?.type : prefillReservation?.model) || ""} />}
           </Field>
           {multiOk && !isExt && (<>
             {extraIds.map((xid, i) => (
@@ -30821,6 +30949,9 @@ const CalendarGrid = React.memo(function CalendarGrid({
                 const supDir = j.supplierPickup && j.supplierReturn ? "vývoz aj zvoz" : j.supplierPickup ? "vývoz" : j.supplierReturn ? "zvoz" : "";
                 const hasNote = !isDone && j.notes;
                 const privNote = privNotes?.get(j.id)?.text || ""; // poznámka vedenia požičovne (880): značka v pruhu, text v bublinke
+                const privShort = privNote ? privNote.split("\n")[0].slice(0, 28) + (privNote.length > 28 || privNote.includes("\n") ? "…" : "") : "";
+                // Krátky pruh: pilulka sa nezmestí za text — nad pravý horný roh pruhu s chvostíkom (1.1.22, Rado 8. 12.: c); odhad ~6 px na znak písma 10 px.
+                const pillFloat = !!privNote && (String(label).length + (extName ? extName.length + 3 : 0) + privShort.length + 4) * 6 + 24 > barW(startCol, endCol);
                 const showNote = hasNote && !compactMode; // v riadku samotnom (nie v tooltipe nižšie) sa v kompaktnom režime schová, nie je tam dosť miesta
                 // Ťahanie je dovolené len s právom job_edit a len pri neukončenej
                 // zákazke (ukončená zostáva len na prehliadanie, nič sa na nej
@@ -30892,6 +31023,7 @@ const CalendarGrid = React.memo(function CalendarGrid({
                         pointerEvents: turnClip ? "auto" : undefined,
                       }}
                     />
+                    {pillFloat && <span className="gantt-priv-pill gantt-priv-float" title={`Poznámka vedenia: ${privNote}`} aria-label={`Poznámka vedenia: ${privNote}`}><NavIcon id="zamok" size={10} /> {privShort}</span>}
                     {/* Popisok aj tooltip sú zámerne MIMO farebného pozadia
                         vyššie (to má overflow:hidden) — keby boli vnútri,
                         "lepenie" (position:sticky) by sa obmedzilo len na
@@ -30921,7 +31053,7 @@ const CalendarGrid = React.memo(function CalendarGrid({
                             {jobBreak ? "⚠ " : ""}{nr ? `Nerealizovaná · ${label}` : isDone ? `✓ ${label}` : noEnd ? `⚠ ${label}` : label}
                           </>;
                           // Poznámka vedenia (napr. EXT €/mesiac) za textom v žltej pilulke — mimo orezania dlhého názvu, celá v bubline (1.1.12, Rado 5. 12.).
-                          const pill = privNote ? <span className="gantt-priv-pill" title={`Poznámka vedenia: ${privNote}`} aria-label={`Poznámka vedenia: ${privNote}`}><NavIcon id="zamok" size={10} /> {privNote.split("\n")[0].slice(0, 28)}{privNote.length > 28 || privNote.includes("\n") ? "…" : ""}</span> : null;
+                          const pill = privNote && !pillFloat ? <span className="gantt-priv-pill" title={`Poznámka vedenia: ${privNote}`} aria-label={`Poznámka vedenia: ${privNote}`}><NavIcon id="zamok" size={10} /> {privShort}</span> : null;
                           return extName || pill ? (
                             <div style={{ display: "flex", alignItems: "center", whiteSpace: "nowrap" }}>
                               <span style={{ overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{text}</span>
@@ -32196,7 +32328,7 @@ function MachineCardModal({ machine, machineModels, history, sales, onOpenSale, 
                   <span className="mono" style={{ fontSize: 12, fontWeight: 600 }}>{fmtDate(d.dateReported)}</span>
                   <span className={`badge ${badgeClass}`}>{status}</span>
                   <span style={{ fontSize: 12, color: "var(--text-dim)", flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {d.popis}
+                    {d.type === "predaj" ? `Príprava na predaj${d.popis ? `: ${d.popis}` : ""}` : d.popis}
                   </span>
                   {hasProtocol && <span style={{ fontSize: 11, color: "var(--accent)" }} title="Má vypísaný servisný protokol"><NavIcon id="protokol" size={13} /></span>}
                 </div>
@@ -32683,7 +32815,7 @@ function ServiceEventDetailModal({ d, damages, portalRequests, onMerge, technici
   const isRevizia = d.type === "revizia";
   const isUradnaSkuska = d.type === "uradnaSkuska";
   const isSimple = isRevizia || isUradnaSkuska;
-  const machine = !isExterna && d.machineId ? machineById[d.machineId] : null;
+  const machine = !isExterna && ticketMachineId(d) ? machineById[ticketMachineId(d)] : null; // príprava na predaj zo flotily: ⋯ › Karta stroja (Rado 8. 12.)
   const place = machine ? machinePlace(machine) : null;
   const liveLocation = place?.kind === "zvoz" ? `${place.job.customer || place.job.toLocation || "—"} — čaká na zvoz (vrátenie nezapísané)` : machineCurrentLocation(machine);
   const locationChanged = machine && liveLocation && d.location && liveLocation !== d.location;
@@ -32794,9 +32926,12 @@ function ServiceEventDetailModal({ d, damages, portalRequests, onMerge, technici
       {(protocolLogs || []).filter((p) => p.damageId === d.id).sort(byKeys("-createdAt")).map((p) => (
         <div key={p.id} style={{ marginBottom: 14 }}>
           <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 6, overflowWrap: "anywhere" }}>
-            Vypísaný protokol — {p.technicianName || "—"} ({nbDates(fmtDate(p.createdAt))}){p.status ? ` · stav: ${p.status}` : ""}
+            Vypísaný protokol — {p.technicianName || "—"} ({nbDates(fmtDate(p.createdAt))}{p.createdAt ? ` ${new Date(p.createdAt).toLocaleTimeString("sk-SK", { hour: "numeric", minute: "2-digit", timeZone: "Europe/Bratislava" })}` : ""}){p.status ? ` · stav: ${p.status}` : ""}
             {protocolInvoicedLabel(p, d) && <> <span className="badge badge-ok">{protocolInvoicedLabel(p, d)}</span></>}
             {p.seenAt && <> · vzaté na vedomie: {p.seenBy || "—"}, {fmtDate(baDayOf(p.seenAt))}</>}
+            {/* Riadky rozlíšiteľné: prvý riadok práce a iný stroj v protokole (1.1.22, S14) */}
+            {(() => { const w = String(p.workDescription || p.workItems?.[0]?.work || "").split("\n")[0].trim(); return w ? <div style={{ color: "var(--text)" }}>{w.length > 100 ? w.slice(0, 100) + "…" : w}</div> : null; })()}
+            {p.machineSerial && d.code && String(p.machineSerial).replace(/\s+/g, "").toUpperCase() !== String(d.code).replace(/\s+/g, "").toUpperCase() && <div style={{ color: "var(--warn-text, var(--warn))", fontWeight: 600 }}>⚠ V protokole je iný stroj: {p.machineSerial} (tiket {d.code})</div>}
           </div>
           {(() => {
             // 1.1.21 (R1): text na celú šírku, akcie pod ním; „Vyradiť“ a „Zmazať“ (červené) na PC oddelené, na telefóne v ⋯
@@ -33225,8 +33360,10 @@ function reopenableTicketIds(tickets) {
   tickets.forEach((d) => { (byMachine[d.machineId] = byMachine[d.machineId] || []).push(d); });
   const ids = new Set();
   Object.values(byMachine).forEach((list) => {
-    if (list.some((d) => !d.resolved)) return;
-    const latest = list.filter((d) => d.resolved).sort((a, b) => (b.vykonanaDatum || b.dateReported || "").localeCompare(a.vykonanaDatum || a.dateReported || ""))[0];
+    // Výnimka: splnená časť ZZ+EZ, kým je zvyšok otvorený — „Otvoriť znova“ ju vráti do pôvodného tiketu (unsplit_revision).
+    if (list.some((d) => !d.resolved)) { list.forEach((d) => { if (!d.resolved && d.splitToId && list.some((x) => x.id === d.splitToId && x.resolved)) ids.add(d.splitToId); }); return; }
+    const latest = list.filter((d) => d.resolved).sort((a, b) => (b.vykonanaDatum || b.dateReported || "").localeCompare(a.vykonanaDatum || a.dateReported || "")
+      || !!b.splitToId - !!a.splitToId)[0]; // v ten istý deň je zvyšok ZZ+EZ uzavretý až po splnenej časti
     if (latest) ids.add(latest.id);
   });
   return ids;
@@ -33272,6 +33409,10 @@ function ServiceEventCard({ faults, d, doneProtocol, technicianById, machineById
   const perm = PERM_GROUP[permGroup];
   const pill = (cls) => `spill ${STATUS_CLS[cls] || cls}`;
   const canEditStav = !isSimple && can(user, perm.status);
+  // Technik: tiket s hotovým protokolom čaká už len na uzavretie kanceláriou; pri vlastnom protokole ho len zobrazí (1.1.22, S2).
+  const awaitingClose = !!doneProtocol && !d.resolved && !can(user, perm.status);
+  const ownDone = awaitingClose && !!user?.name && String(doneProtocol.technicianName || "").split(/,\s*/).includes(user.name);
+  const showOwn = () => openPrintableServiceProtocol(doneProtocol, [], can(user, "protocol_edit_locked"), isAdminUser(user));
   return (
     <div
       ref={cardRef}
@@ -33345,6 +33486,8 @@ function ServiceEventCard({ faults, d, doneProtocol, technicianById, machineById
               ) : (
                 <span className={pill("noveRevizia")}>Nové</span>
               )
+            ) : awaitingClose ? (
+              <span className={pill("opravene")}>Čaká na uzavretie</span>
             ) : (
               <span className={pill(damageBadgeCls(d))} style={{ whiteSpace: "normal" }}>
                 {damageLabel(d)}{damageDisplayStav(d) === "pridelene" ? <> — {assignedTechNames} · {nbDates(fmtDate(d.assignedDate))}</> : ""}
@@ -33435,8 +33578,8 @@ function ServiceEventCard({ faults, d, doneProtocol, technicianById, machineById
                 ))
             : null)}
           {onProtocol && can(user, "protocol_write") && !isSimple && (
-            <button className="btn btn-ghost" style={{ fontSize: 14, minHeight: 40 }} onClick={() => onProtocol(d)}>
-              Vypísať protokol
+            <button className="btn btn-ghost" style={{ fontSize: 14, minHeight: 40 }} onClick={() => (ownDone ? showOwn() : onProtocol(d))}>
+              {ownDone ? "Zobraziť protokol" : "Vypísať protokol"}
             </button>
           )}
           {/* Meranie VTZ EZ má zmysel len pri revízii s EZ časťou a pri stroji z flotily
@@ -33456,7 +33599,7 @@ function ServiceEventCard({ faults, d, doneProtocol, technicianById, machineById
             btnStyle={{ minWidth: 40, minHeight: 40, padding: "0 10px", fontSize: 18, lineHeight: 1, borderColor: "var(--field-line)" }}
             label="⋯"
             actions={[
-              isSimple && onProtocol && can(user, "protocol_write") && { label: "Vypísať protokol", onClick: () => onProtocol(d) },
+              isSimple && onProtocol && can(user, "protocol_write") && (ownDone ? { label: "Zobraziť protokol", onClick: showOwn } : { label: "Vypísať protokol", onClick: () => onProtocol(d) }),
               isSimple && onProtocol && can(user, "ez_measurement_add") && d.machineId && isEzRevision(d) && { label: "Záznam z merania VTZ EZ", onClick: () => openEzMeasurement({ id: d.machineId, code: d.code, type: d.model }) },
               canEditStav && { label: completeLabel, onClick: () => onComplete(d) },
               onDelete && perm.del && can(user, perm.del) && { label: "Zmazať", onClick: () => onDelete(d.id), danger: true },
@@ -34131,7 +34274,7 @@ function SalePrepView({ tickets, machineById, jobs, reservations, handoverProtoc
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {list.length === 0 && (
           <div className="panel" style={{ padding: 30, textAlign: "center", color: "var(--text-dim)" }}>
-            {filters.size === 0 ? "Vyberte aspoň jeden filter." : isRep ? "Žiadna príprava na predaj v tomto filtri. Novú založíte tlačidlom vyššie." : "Žiadna príprava na predaj v tomto filtri."}
+            {filters.size === 0 ? "Vyberte aspoň jeden filter." : isRep ? "Žiadna príprava na predaj v tomto filtri. Novú založíte tlačidlom vyššie." : "Žiadna príprava na predaj v tomto filtri. Prípravu na predaj zakladá obchodník predaja."}
           </div>
         )}
         {list.map((d) => {
@@ -36089,7 +36232,7 @@ function ErpMonthlyView({ handoverProtocols, jobById, machineById, onMonthly, on
       </div>
       {rows.length === 0 ? (
         <div className="panel" style={{ padding: 30, textAlign: "center", color: "var(--text-dim)", boxShadow: "none", borderRadius: 12 }}>
-          Žiadne prenájmy na fakturáciu za {mName}.
+          {!_freshTables.has("handoverProtocols") || !_freshTables.has("jobs") ? "Načítavam…" : `Žiadne prenájmy na fakturáciu za ${mName}.`}
         </div>
       ) : (
         <div className="panel jobs-wrap" style={{ boxShadow: "none", borderRadius: 12 }}>
@@ -36199,7 +36342,6 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
   const [showHistory, setShowHistory] = useState(false);
   const [search, setSearch] = useState("");
   const [markPrompt, setMarkPrompt] = useState(null); // { ids, all, initial }
-  const [confirmAll, setConfirmAll] = useState(null); // číslo faktúry čakajúce na potvrdenie „Spracovať všetky“
   const [limit, setLimit] = useState(100);
 
   const jobById = useMemo(() => Object.fromEntries(jobs.map((j) => [j.id, j])), [jobs]);
@@ -36277,7 +36419,7 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
       </div>
       {rows.length === 0 ? (
         <div className="panel" style={{ padding: 30, textAlign: "center", color: "var(--text-dim)", boxShadow: "none", borderRadius: 12 }}>
-          {showHistory ? "Žiadne spracované záznamy." : "Žiadne nespracované ukončené prenájmy."}
+          {!_freshTables.has("handoverProtocols") || !_freshTables.has("jobs") ? "Načítavam…" /* pomalá DB: nie „žiadne“, kým protokoly nedorazia (1.1.22) */ : showHistory ? "Žiadne spracované záznamy." : "Žiadne nespracované ukončené prenájmy."}
         </div>
       ) : (
         <div className="panel jobs-wrap" style={{ boxShadow: "none", borderRadius: 12 }}>
@@ -36389,19 +36531,10 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
           initialValue={markPrompt.initial}
           helpText={markPrompt.all ? `Priradí sa vybraným záznamom (${markPrompt.ids.length}) a presunie ich do spracovaných.` : undefined}
           onClose={() => setMarkPrompt(null)}
-          onConfirm={(orderNumber) => {
-            if (markPrompt.all) { setConfirmAll(orderNumber); return; }
+          onConfirm={(orderNumber) => { // jedno potvrdenie aj pri viacerých (počet hovorí helpText) — 1.1.22
             onMark(markPrompt.ids, orderNumber); setSel(new Set());
             setMarkPrompt(null);
           }}
-        />
-      )}
-      {markPrompt && confirmAll != null && (
-        <ConfirmActionModal
-          message={`Priradiť číslo faktúry ${confirmAll} ${markPrompt.ids.length} záznamom?`}
-          confirmLabel="Áno, priradiť"
-          onClose={() => setConfirmAll(null)}
-          onConfirm={() => { onMark(markPrompt.ids, confirmAll); setMarkPrompt(null); setSel(new Set()); }}
         />
       )}
     </div>
@@ -36625,6 +36758,11 @@ function UradneSkuskyView({ damages, technicians, machineById, today, user, onAs
   );
 }
 
+// Udalosť v Pláne servisu (auto do servisu, inventúra…) je na celý deň — okno Prideliť na ňu upozorní ako na dovolenku (1.1.22, S10).
+function eventOn(assignments, technicianId, date) {
+  const e = (assignments || []).find((x) => x.technicianId === technicianId && x.date === date && x.kind === "udalost");
+  return e ? `Udalosť: ${e.poznamka || e.stroj || "celý deň"}` : null;
+}
 /* ---------------------------------------------------------
    Damage assign modal (assign a damage report to a technician/day)
 --------------------------------------------------------- */
@@ -36637,6 +36775,7 @@ function DamageAssignModal({ contact, damage, technicians, user, assignments, to
   const [technicianIds, setTechnicianIds] = useState(() =>
     (damage.technicianIds || (damage.technicianId ? [damage.technicianId] : [])).filter((id) => technicians.some((t) => t.id === id && !t.archived))
   );
+  const [initialIds] = useState(technicianIds);
   const [date, setDate] = useState(damage.assignedDate && damage.assignedDate >= today ? damage.assignedDate : today);
   const canSave = technicianIds.length > 0 && okDay(date);
   const hasExistingAssignment = (damage.technicianIds && damage.technicianIds.length > 0) || !!damage.technicianId;
@@ -36656,7 +36795,7 @@ function DamageAssignModal({ contact, damage, technicians, user, assignments, to
   const ABSENCE_LABELS = { dovolenka: "Na dovolenke", pn: "Na PN / u doktora" };
   function absenceOn(technicianId) {
     const a = (assignments || []).find((x) => x.technicianId === technicianId && x.date === date && (x.kind === "dovolenka" || x.kind === "pn"));
-    return a ? ABSENCE_LABELS[a.kind] : null;
+    return a ? ABSENCE_LABELS[a.kind] : eventOn(assignments, technicianId, date);
   }
   function workloadOn(technicianId) {
     return (assignments || []).filter(
@@ -36702,7 +36841,9 @@ function DamageAssignModal({ contact, damage, technicians, user, assignments, to
         {restDayNote(date) && <div style={{ fontSize: 12, color: "var(--warn)", fontWeight: 600, marginTop: 4 }}>⚠ {restDayNote(date)}</div>}
       </Field>
       {(() => {
-        const again = technicianIds.filter((id) => (assignments || []).some((a) => !a.kind && a.damageId === damage.id && a.technicianId === id && a.date === date && hasServiceProtocol?.(a)));
+        // Len odobratie technika (S5): ostávajúci s hotovým protokolom druhý zásah nedostane.
+        const removing = initialIds.some((id) => !technicianIds.includes(id) && !hiddenOtherDepoIds.includes(id));
+        const again = technicianIds.filter((id) => !(removing && initialIds.includes(id)) && (assignments || []).some((a) => !a.kind && a.damageId === damage.id && a.technicianId === id && a.date === date && hasServiceProtocol?.(a)));
         return again.length > 0 && <div className="fnote fnote-y" style={{ marginBottom: 10 }}>{again.map((id) => technicians.find((t) => t.id === id)?.name).filter(Boolean).join(", ")} už {fmtDate(date)} k tomuto tiketu protokol {again.length > 1 ? "vypísali" : "vypísal"} — uložením pribudne druhý zásah v ten istý deň.</div>;
       })()}
       {damage.stav === "caka_diely" && <div className="fnote fnote-y" style={{ marginBottom: 10 }}>Tiket čaká na diely — pridelením na dnes alebo neskôr ho prepnete na „Pridelené“.</div>}
@@ -36737,7 +36878,7 @@ function BulkAssignModal({ damages, technicians, assignments, today, user, onClo
   const canSave = technicianIds.length > 0 && okDay(date);
   // Rovnaké varovanie ako pri jednotlivom pridelení — dovolenka/PN na zvolený deň.
   const ABSENCE = { dovolenka: "Na dovolenke", pn: "Na PN / u doktora" };
-  const absenceOn = (tid) => { const a = (assignments || []).find((x) => x.technicianId === tid && x.date === date && (x.kind === "dovolenka" || x.kind === "pn")); return a ? ABSENCE[a.kind] : null; };
+  const absenceOn = (tid) => { const a = (assignments || []).find((x) => x.technicianId === tid && x.date === date && (x.kind === "dovolenka" || x.kind === "pn")); return a ? ABSENCE[a.kind] : eventOn(assignments, tid, date); };
 
   function toggle(id) {
     setTechnicianIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -36978,21 +37119,39 @@ function DamageResolutionModal({ damage, technicianById, protocolLogs, user, onC
   const isSimple = d.type === "revizia" || d.type === "uradnaSkuska";
   const techIds = d.technicianIds && d.technicianIds.length ? d.technicianIds : (d.technicianId ? [d.technicianId] : []);
   const techNames = techIds.map((id) => technicianById?.[id]?.name).filter(Boolean).join(", ");
+  // Protokoly aj pri otvorenom tikete (1.1.22, Rado 8. 12.: náhľad bol až po uzavretí).
+  const protoList = (protocolLogs || []).filter((p) => p.damageId === d.id).sort(byKeys("-createdAt")).map((p) => (
+    <div key={p.id} style={{ marginTop: 14 }}>
+      <div className="flegend" style={{ fontSize: 14 }}>
+        Vypísaný protokol — {p.technicianName || "—"} ({nbDates(fmtDate(p.createdAt))}){p.status ? ` · ${p.status}` : ""}
+        {protocolInvoicedLabel(p, d) && <> <span className="badge badge-ok">{protocolInvoicedLabel(p, d)}</span></>}
+      </div>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button className="btn btn-outline" onClick={() => openPrintableServiceProtocol(p, [], can(user, "protocol_edit_locked"), isAdminUser(user))}>Zobraziť protokol</button>
+        {p.imageUrl && (
+          <button className="btn btn-outline" style={{ borderColor: "var(--field-line)" }} onClick={() => openPhotoLightbox(p.imageUrl)}>Pôvodný snapshot</button>
+        )}
+      </div>
+    </div>
+  ));
 
   if (!d.resolved) {
     // Nové / Pridelené — len na čítanie. Reálne pridelenie sa dá robiť
     // len zo záložky Poškodenia/Externé, kde sú práva nastavené správne.
-    const stavLabel = techIds.length ? "Pridelené" : "Nové";
+    const waitsClose = !!doneProtocolOf(protocolLogs, d);
+    const stavLabel = waitsClose ? "Čaká na uzavretie" : techIds.length ? "Pridelené" : "Nové";
+    const warnNew = !techIds.length && !waitsClose;
     return (
       <Modal eyebrow="Servisný záznam" title={d.code} onClose={onClose} onBack={onBack}>
         <div className="fsum">
           <div><span>Nahlásené</span>{`${fmtDate(d.dateReported)}${d.reportedBy ? ` · ${d.reportedBy}` : ""}`}</div>
-          <div style={!techIds.length ? { background: "var(--danger-bg)", color: "var(--danger-text)", fontWeight: 600 } : undefined}><span>Stav</span>{!techIds.length ? "⚠ " : ""}{stavLabel}</div>
+          <div style={warnNew ? { background: "var(--danger-bg)", color: "var(--danger-text)", fontWeight: 600 } : undefined}><span>Stav</span>{warnNew ? "⚠ " : ""}{stavLabel}</div>
           <div><span>Pridelené komu</span>{techNames || "— zatiaľ nikomu —"}</div>
           <div><span>Na kedy</span>{d.assignedDate ? fmtDate(d.assignedDate) : "—"}</div>
         </div>
         <div className="fld-l" style={{ color: "var(--text-dim)", fontWeight: 600 }}>Popis</div>
         <div style={{ fontSize: 14 }}>{d.popis}</div>
+        {protoList}
       </Modal>
     );
   }
@@ -37012,20 +37171,7 @@ function DamageResolutionModal({ damage, technicianById, protocolLogs, user, onC
           <div style={{ fontSize: 14 }}>{d.opravaKomentar || "— bez komentára —"}</div>
         </>
       )}
-      {(protocolLogs || []).filter((p) => p.damageId === d.id).sort(byKeys("-createdAt")).map((p) => (
-        <div key={p.id} style={{ marginTop: 14 }}>
-          <div className="flegend" style={{ fontSize: 14 }}>
-            Vypísaný protokol — {p.technicianName || "—"} ({nbDates(fmtDate(p.createdAt))})
-            {protocolInvoicedLabel(p, d) && <> <span className="badge badge-ok">{protocolInvoicedLabel(p, d)}</span></>}
-          </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button className="btn btn-outline" onClick={() => openPrintableServiceProtocol(p, [], can(user, "protocol_edit_locked"), isAdminUser(user))}>Zobraziť protokol</button>
-            {p.imageUrl && (
-              <button className="btn btn-outline" style={{ borderColor: "var(--field-line)" }} onClick={() => openPhotoLightbox(p.imageUrl)}>Pôvodný snapshot</button>
-            )}
-          </div>
-        </div>
-      ))}
+      {protoList}
     </Modal>
   );
 }
@@ -37080,7 +37226,7 @@ function TechniciansOverview({ technicians, assignments, machines, damages, week
     const linkedDamage = a.damageId ? damageById[a.damageId] : null;
     const check = a.kind === "kontrolaStroja";
     const label = check ? `Kontrola · ${machine?.code || "—"} · ${a.phase === "vratenie" ? "po vrátení" : "pred vývozom"}${a.resolved ? " ✓" : ""}`
-      : a.kind === "udalost" ? (a.poznamka || a.stroj || "Udalosť") : a.kind ? QUICK_KIND_LABELS[a.kind] || a.kind : (machine?.code || a.stroj || "— stroj neurčený —");
+      : a.kind === "udalost" ? `${a.poznamka || a.stroj || "Udalosť"}${a.workHours != null ? ` · ✓ ${String(a.workHours).replace(".", ",")} h` : ""}` : a.kind ? QUICK_KIND_LABELS[a.kind] || a.kind : (machine?.code || a.stroj || "— stroj neurčený —"); // vykázané hodiny ako na Dnes (1.1.22, S11)
     const clickable = !a.kind || check;
     const done = !a.kind && !!hasServiceProtocol?.(a); // hotová úloha ✓ a stlmená ako v Kalendári (audit M6)
     // Klik: kontrola → checklist; moja úloha bez protokolu → rovno protokol; inak detail.
@@ -37730,7 +37876,7 @@ function TechnicianPlanner({ onEventHours, hasServiceProtocol, onAssignDamage, e
                           const tooltip = isEz
                             ? `Spracovanie meraní EZ (${ezOpen.length} z ${a.ezItems.length} čaká)${ezLate ? " — po termíne" : ""}: ${a.ezItems.map((x) => x.machineCode || "—").join(", ")}`
                             : a.kind === "udalost"
-                            ? `${a.poznamka || "Udalosť"}${a.workHours != null ? ` — vykázané ${String(a.workHours).replace(".", ",")} h${a.hoursBy ? ` (${a.hoursBy})` : ""}` : " — klik: vykázať hodiny"}`
+                            ? `${a.poznamka || "Udalosť"}${a.workHours != null ? ` — vykázané ${String(a.workHours).replace(".", ",")} h${a.hoursBy ? ` (${a.hoursBy})` : ""}` : a.date > today ? " — klik: upraviť" : " — klik: vykázať hodiny"}`
                             : isCheckerInspection
                             ? `${a.self ? (isReturnInspection ? "Osobné vrátenie v depe (protokol + kontrola)" : "Osobný odber v depe (kontrola + odovzdanie)") : `Kontrola stroja ${isReturnInspection ? "po vrátení" : "pred vývozom"}`} — ${machine?.code || "—"}${machine?.type ? " · " + machine.type : ""}`
                             : quickKind
@@ -37740,7 +37886,7 @@ function TechnicianPlanner({ onEventHours, hasServiceProtocol, onAssignDamage, e
                             <div
                               key={a.id}
                               onClick={isEz && !quickMode ? () => onOpenEzDay(a.technicianId, a.date) : isCheckerInspection && !quickMode ? () => onOpenCheckerInspection(a)
-                                : a.kind === "udalost" && !quickMode && onEventHours ? (e) => { e.stopPropagation(); onEventHours(a); } : handleClick}
+                                : a.kind === "udalost" && !quickMode && onEventHours && a.date <= today ? (e) => { e.stopPropagation(); onEventHours(a); } : handleClick /* budúca udalosť → okno dňa (úprava, 1.1.22 S12) */}
                               title={awayWarn ? `${tooltip} — technik je ${away.kind === "pn" ? "na PN" : "na dovolenke"}, úlohu presuňte` : tooltip}
                               style={{
                                 height: 24,
@@ -38092,10 +38238,11 @@ function AssignSlotModal({ slot, assignments, machines, damages, machineById, te
                   <div style={{ fontSize: 15 }}>
                     <strong className="tnum">{machine?.code || a.stroj || linkedDamage?.serialNumber || linkedDamage?.model || "— stroj neurčený —"}</strong>{machine?.type ? ` · ${machine.type}` : linkedDamage?.serialNumber && linkedDamage?.model ? ` · ${linkedDamage.model}` : ""}
                   </div>
-                  <div className="cell-sub">{machineCurrentLocation(machine) || a.umiestnenie || "—"}{a.firma ? " · " + a.firma : ""}</div>
+                  {/* Udalosť bez miesta: bez „—“ a bez zopakovaného textu (1.1.22, S12) */}
+                  {(!a.kind || machine || a.umiestnenie || a.firma) && <div className="cell-sub">{machineCurrentLocation(machine) || a.umiestnenie || "—"}{a.firma ? " · " + a.firma : ""}</div>}
                   {!a.kind && (() => { const ct = ticketContact(linkedDamage, a, machine); // kontakt aj v Pláne (Rado 27b)
                     return ct && (ct.meno || ct.telefon) ? <div className="cell-sub">{[ct.firma !== a.firma && ct.firma, ct.meno].filter(Boolean).join(" · ")}{ct.meno || (ct.firma && ct.firma !== a.firma) ? " · " : ""}<TelText t={ct.telefon} /></div> : null; })()}
-                  {a.poznamka && <div style={{ fontSize: 14, marginTop: 4 }}>{a.poznamka}</div>}
+                  {a.poznamka && a.poznamka !== a.stroj && <div style={{ fontSize: 14, marginTop: 4 }}>{a.poznamka}</div>}
                   {(protocolLogs || []).filter((p) => p.assignmentId === a.id || (a.damageId && p.damageId === a.damageId)).sort(byKeys("-createdAt")).map((p) => (
                     <span key={p.id} style={{ display: "inline-flex", alignItems: "center", gap: 8, marginTop: 6 }}>
                       <button
@@ -38704,7 +38851,7 @@ const STAT_INFO = {
   "Rezervácie podľa obchodníka": "Rezervácie založené v období podľa obchodníka a koľko z nich sa premenilo na zákazku (úspešnosť). Nerealizovaná zákazka sa ráta ako nepremenená rezervácia.",
   "Potvrdenie protokolu zákazníkom": "Protokoly o odovzdaní a vrátení v období: zákazník podpísal na mieste, alebo nebol prítomný — potom potvrdil protokol v portáli, nesúhlasil s ním, alebo ešte čaká. Pri potvrdení v portáli aj priemerný čas od protokolu po potvrdenie.",
   "Poškodenia po prenájme podľa zákazníka": "Poškodenia stroja nahlásené v deň vrátenia alebo do 2 dní po ňom, priradené zákazníkovi, ktorý stroj vrátil. „1 z 15 vrátení“ = pri 1 z jeho 15 vrátení v období sa našlo poškodenie. Podklad pri fakturácii škôd.",
-  "Vyťaženosť technikov za mesiac": "Vykázané hodiny technika v mesiaci voči jeho fondu. Vykázané = hodiny na servisných protokoloch + čas na ceste + hodiny z checklistov kontroly stroja (pred vývozom aj po vrátení, pripíšu sa tomu, kto kontrolu urobil). Fond = (pracovné dni po–pi − sviatky s pracovným pokojom − dovolenka − PN/lekár z Plánu servisu) × 8 h; pri aktuálnom mesiaci k dnešku, pri novom technikovi od vytvorenia jeho karty. Pohotovosť a nadčasy sa rátajú, preto môže byť viac ako 100 %. Nevykázané = fond − vykázané (technik nemal prácu alebo nepísal protokoly). Spoločný protokol sa pripíše každému technikovi na ňom.",
+  "Vyťaženosť technikov za mesiac": "Vykázané hodiny technika v mesiaci voči jeho fondu. Vykázané = hodiny na servisných protokoloch + čas na ceste + hodiny z checklistov kontroly stroja (pred vývozom aj po vrátení, pripíšu sa tomu, kto kontrolu urobil) + interná práca (hodiny vykázané pri udalostiach v Pláne servisu). Fond = (pracovné dni po–pi − sviatky s pracovným pokojom − dovolenka − PN/lekár z Plánu servisu) × 8 h; pri aktuálnom mesiaci k dnešku, pri novom technikovi od vytvorenia jeho karty. Pohotovosť a nadčasy sa rátajú, preto môže byť viac ako 100 %. Nevykázané = fond − vykázané (technik nemal prácu alebo nepísal protokoly). Spoločný protokol sa pripíše každému technikovi na ňom.",
   "Poškodenia": "Nahlásené = poškodenia s dátumom nahlásenia v období, vyriešené = s dátumom opravy v období. Priemerne dní do opravy = od nahlásenia po opravu pri vyriešených. Graf otvorených ukazuje, koľko poškodení bolo otvorených na konci každého dňa/týždňa — keď rastie, servis nestíha.",
   "Kde sa čaká": "Kde sa stráca čas pri opravách porúch opravených v období: od nahlásenia po prvé zaradenie poruchy do plánu technika, a od zaradenia po opravu. Čakanie na diely = poruchy, ktoré sú teraz v stave „Čaká na diely“, a koľko dní v ňom sú.",
   "Poruchovosť modelov": "Počet porúch nahlásených v období na 100 dní, keď boli stroje modelu u zákazníka. Férovejšie ako samotný počet porúch — zohľadní, že niektoré modely sú vonku častejšie. Pomôže rozhodnúť, ktoré stroje vyradiť.",
@@ -39719,6 +39866,8 @@ function ServisStatistiky({ machines, technicians, formerTechnicians = [], proto
       travel += Number(p.travelHours) || 0;
     });
     checklistHours.forEach((c) => { if (canon(c.technicianName) === t.name && c.date >= month && c.date <= mEnd) work += c.hours; });
+    // Interná práca (udalosti s vykázanými hodinami) je aj vo vyťaženosti, nielen v Odpracovaných (1.1.22, S1).
+    (assignments || []).forEach((a) => { if (a.kind === "udalost" && a.workHours != null && a.technicianId === t.id && a.date >= month && a.date <= mEnd) work += Number(a.workHours) || 0; });
     // Fond od vytvorenia karty (nový kolega v strede mesiaca nemá fond za celý mesiac), archivovaný do archivácie.
     const from = t.createdAt && localDay(t.createdAt) > month ? localDay(t.createdAt) : month;
     const to = [mEndC, t.archived && t.archivedDate, t.techRoleUntil].filter(Boolean).sort()[0];
@@ -40637,7 +40786,8 @@ const TODAY_TAG = {
 };
 
 // Dnes technika (návrh 9): najbližších 5 pracovných dní — počet úloh, dovolenka/PN, pohotovosť; ťuk = Plán servisu na ten deň.
-function TechWeekStrip({ assignments, weeklyDuty, myId, today, onGo, lateN = 0, isWork = (a) => !a.kind || a.kind === "kontrolaStroja" }) {
+// extraN: úlohy dneška mimo plánu dní (udalosť bez hodín, potvrdenie spoločnej kontroly) — číslo sedí s hlavičkou Dnes (1.1.22, S7).
+function TechWeekStrip({ assignments, weeklyDuty, myId, today, onGo, lateN = 0, extraN = 0, isWork = (a) => !a.kind || a.kind === "kontrolaStroja" }) {
   if (!myId) return null;
   const days = [];
   for (let d = today; days.length < 5; d = addDaysISO(d, 1)) { const w = new Date(d + "T00:00:00").getDay(); if ((w !== 0 && w !== 6) || d === today) days.push(d); } // cez víkend aj dnešok (práca/meškajúce)
@@ -40647,7 +40797,7 @@ function TechWeekStrip({ assignments, weeklyDuty, myId, today, onGo, lateN = 0, 
     <section aria-label="Môj týždeň" className="panel" style={{ padding: "10px 12px", marginBottom: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
         <span style={{ fontWeight: 700, fontSize: 15 }}>Môj týždeň</span>
-        <span style={{ fontSize: 13, color: "var(--text-dim)" }}>{plural(mine.filter(isWork).length + lateN, "úloha", "úlohy", "úloh")}{lateN > 0 && <b style={{ color: "var(--danger-text)" }}> ({plural(lateN, "mešká", "meškajú", "mešká")})</b>}</span>
+        <span style={{ fontSize: 13, color: "var(--text-dim)" }}>{plural(mine.filter(isWork).length + lateN + extraN, "úloha", "úlohy", "úloh")}{lateN > 0 && <b style={{ color: "var(--danger-text)" }}> ({plural(lateN, "mešká", "meškajú", "mešká")})</b>}</span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 6 }}>
         {days.map((d) => {
@@ -40656,12 +40806,13 @@ function TechWeekStrip({ assignments, weeklyDuty, myId, today, onGo, lateN = 0, 
           const phone = (weeklyDuty || []).some((w) => w.technicianId === myId && w.weekStart && w.weekStart <= d && (w.weekEnd || addDaysISO(w.weekStart, 6)) >= d); // služba na telefóne (k66 terén D4)
           const isToday = d === today, h = holidayInfo(d)?.rest;
           const lateHere = d === days[0] ? lateN : 0; // meškajúce patria k prvému pracovnému dňu (cez víkend pondelok)
+          const extraHere = d === days[0] ? extraN : 0;
           const name = new Date(d + "T00:00:00").toLocaleDateString("sk-SK", { weekday: "short" });
           return (
-            <button key={d} onClick={() => onGo?.({ module: "servis", view: "plan", plannerDate: d })} aria-label={`${fmtDate(d)}: ${off ? info[off.kind] : plural(work.length + lateHere, "úloha", "úlohy", "úloh")}${lateHere ? `, ${plural(lateHere, "mešká", "meškajú", "mešká")}` : ""}`}
+            <button key={d} onClick={() => onGo?.({ module: "servis", view: "plan", plannerDate: d })} aria-label={`${fmtDate(d)}: ${off ? info[off.kind] : plural(work.length + lateHere + extraHere, "úloha", "úlohy", "úloh")}${lateHere ? `, ${plural(lateHere, "mešká", "meškajú", "mešká")}` : ""}`}
               style={{ border: isToday ? "0" : "1px solid var(--border)", background: isToday ? "var(--text)" : off ? "var(--panel-2)" : "var(--panel)", color: isToday ? "var(--panel)" : off ? "var(--text-dim)" : "var(--text)", borderRadius: 10, padding: "6px 0", minHeight: 76, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, font: "inherit", cursor: "pointer" }}>
               <span style={{ fontSize: 12, fontWeight: 700 }}>{name} {Number(d.slice(8))}.</span>
-              <span className="tnum" style={{ fontSize: 20, fontWeight: 700 }}>{off ? "–" : work.length + lateHere}</span>
+              <span className="tnum" style={{ fontSize: 20, fontWeight: 700 }}>{off ? "–" : work.length + lateHere + extraHere}</span>
               <span aria-hidden="true" style={{ display: "flex", gap: 2 }}>{!off && work.slice(0, 5).map((a) => <i key={a.id} style={{ width: 8, height: 5, borderRadius: 2, background: a.kind === "kontrolaStroja" ? "var(--c4)" : "var(--c1)", display: "block" }} />)}</span>
               <span style={{ fontSize: 11 }}>{off ? info[off.kind] : h ? "sviatok" : duty ? "pohotovosť" : lateHere ? <b>{plural(lateHere, "mešká", "meškajú", "mešká")}</b> : phone ? "služba" : isToday ? "dnes" : ""}</span>
             </button>
@@ -40677,7 +40828,7 @@ function TechWeekStrip({ assignments, weeklyDuty, myId, today, onGo, lateN = 0, 
 }
 // História 7 dní (1.1.20, Rado 7. 12.: 1b 2b): čo človek urobil, od najnovšieho, po dňoch; ťuk otvorí protokol / kontrolu.
 // Zo zoznamov, ktoré sú už v telefóne — funguje aj bez signálu (dnešok určite, staršie dni podľa toho, čo je načítané).
-function workHistoryItems({ isDriver, myId, myName, today, jobs, handoverProtocols, assignments, protocolLogs, damages, machineById }) {
+function workHistoryItems({ isDriver, myId, myName, today, jobs, handoverProtocols, assignments, protocolLogs, damages, machineById, protoOf }) {
   const since = addDaysISO(today, -6), out = [];
   const inWin = (at) => { const d = at ? (String(at).length > 10 ? baDayOf(at) : String(at).slice(0, 10)) : ""; return d >= since && d <= today ? d : ""; };
   const mcode = (id) => machineById?.[id]?.code || "—";
@@ -40702,6 +40853,11 @@ function workHistoryItems({ isDriver, myId, myName, today, jobs, handoverProtoco
       } else if (a.kind === "udalost" && a.workHours) {
         const day = inWin(a.hoursAt || a.date); if (!day) return;
         out.push({ key: a.id, day, at: String(a.hoursAt || a.date), hours: Number(a.workHours) || 0, tag: "UDALOSŤ", title: `${a.poznamka || a.stroj || "Udalosť"} · ${fmtMth(a.workHours)} h`, sub: a.workNote || "Interná práca", open: { kind: "event", a } });
+      } else if (!a.kind && a.damageId) {
+        // Úlohu vybavil protokol kolegu (S4) — v histórii bez hodín, s menom, kto ju vybavil.
+        const p = protoOf?.(a), day = p?.byOther && inWin(p.createdAt); if (!day) return;
+        const d = dmg.get(a.damageId), mid = a.machineId || d?.machineId;
+        out.push({ key: a.id, day, at: String(p.createdAt), hours: 0, tag: "SERVIS", title: mid ? mcode(mid) : d?.code || a.stroj || "Servis", sub: `vybavil: ${p.technicianName || "kolega"}`, open: { kind: "sp", p } });
       }
     });
     (protocolLogs || []).filter((p) => !p.deletedAt && ((p.technicianIds || []).includes(myId) || (!!myName && String(p.technicianName || "").split(/,\s*/).includes(myName)))).forEach((p) => {
@@ -40737,7 +40893,7 @@ function WorkHistoryModal({ items, isDriver, today, onOpen, onClose }) {
   );
 }
 function TodayView({ onHistory, onEventHours, saleTickets, blockedItems, hpDrafts, draftsOnCards, onOpenHpDraft, allAssignments, onDiscardBlocked, onRetryBlocked, jobDispatcher, user, myEmployee, today, tomorrow, assignments, handoverProtocols, damages, jobs, machineById, partHandovers, ezMeasurements, weeklyDuty, hasServiceProtocol,
-  onProtocol, onInspection, onConfirmPair, onSplitPair, onEzDay, onPartHandover, onOpenDamage, whoPanel, transportsPanel, onAskDaily, employees, depoCheckers, checkerSubstitutions, onGo, onDriverReport }) {
+  onProtocol, onInspection, onConfirmPair, onSplitPair, onEzDay, onPartHandover, onOpenDamage, whoPanel, transportsPanel, onAskDaily, employees, depoCheckers, checkerSubstitutions, onGo, onDriverReport, leadUnassigned }) {
   const role = user?.role;
   const isDriver = role === "sofer" || role === "externy_sofer";
   const myId = myEmployee?.id;
@@ -40895,7 +41051,10 @@ function TodayView({ onHistory, onEventHours, saleTickets, blockedItems, hpDraft
     // Kde stroj je — rovnako ako adresa v servisnom protokole (buildProtocolParams); externý stroj bez štítku.
     const where = m && d?.type !== "externa" ? (m.handedOut && m.currentJob ? "u zákazníka" : m.awaitingPickup ? "čaká na zvoz" : "v depe") : "";
     const whereBadge = where && <span className={`badge${where === "u zákazníka" ? " badge-info" : where === "čaká na zvoz" ? " badge-warn" : ""}`} style={{ marginLeft: 8, verticalAlign: "middle", whiteSpace: "nowrap" }}>{where}</span>;
-    const ct = ticketContact(d, a, m); // komu zavolať (878)
+    const ct0 = ticketContact(d, a, m); // komu zavolať (878)
+    // Stroj je teraz u inej firmy než zákazník tiketu — druhá firma s „teraz u:“ (1.1.22, S13).
+    const nowAt = m && d?.type !== "externa" && d?.type !== "predaj" ? (m.handedOut ? m.currentJob : m.awaitingPickup)?.customer : "";
+    const ct = ct0 && nowAt && ct0.firma === nowAt && ct0.firma !== (a.firma || d?.customer || "") && (a.firma || d?.customer) ? { ...ct0, firma: `teraz u: ${ct0.firma}` } : ct0;
     const ctLine = contactLine(ct && ct.firma && what.includes(ct.firma) ? { ...ct, firma: "" } : ct); // firma raz (v nadpise)
     // Kolega na tej istej úlohe (tiket, deň) — obaja môžu vypísať protokol (audit M2).
     const mates = a.damageId ? [...new Set((allAssignments || assignments || []).filter((x) => !x.kind && x.damageId === a.damageId && x.date === a.date && x.technicianId && x.technicianId !== myId && !x.cancelledAt).map((x) => x.technicianId))]
@@ -40911,7 +41070,7 @@ function TodayView({ onHistory, onEventHours, saleTickets, blockedItems, hpDraft
       actions: [
         { label: "Vypísať protokol", onClick: () => onProtocol(a) },
         place && { label: "Navigovať", href: mapsUrl(place) },
-        telHref(ct?.telefon) && { label: "Zavolať", href: telHref(ct.telefon), ariaLabel: `Zavolať ${[ct.meno, ct.firma].filter(Boolean).join(", ")} ${ct.telefon}`.trim() },
+        telHref(ct?.telefon) && { label: "Zavolať", href: telHref(ct.telefon), ariaLabel: `Zavolať ${[ct.meno, ct0.firma].filter(Boolean).join(", ")} ${ct.telefon}`.trim() },
         d && { label: "Detail", onClick: () => onOpenDamage(d) },
       ] };
   };
@@ -40938,10 +41097,17 @@ function TodayView({ onHistory, onEventHours, saleTickets, blockedItems, hpDraft
     return { ...it, sub: <>{it.sub}<span className="today-draft">{note}</span></>, heroSub: <>{it.heroSub}<span className="today-draft">{note}</span></>, rowSub: [note, it.rowSub].filter(Boolean).join(" · "),
       actions: [{ ...it.actions[0], label: a.kind === "kontrolaStroja" ? "Pokračovať v kontrole" : "Pokračovať v protokole" }, ...it.actions.slice(1)] };
   };
-  const itemFor = (a, late) => withDraft(a, a.kind === "kontrolaStroja" ? checkItem(a, late) : servisItem(a, late));
+  // Spoločná kontrola za obe zákazky (po vrátení + pred vývozom toho istého stroja): jeden riadok so štítkom, kontrola pred vývozom sa neráta zvlášť (1.1.22, S7).
+  const pairOf = new Map();
+  mine.forEach((a) => { if (a.kind === "kontrolaStroja" && a.phase === "vratenie") { const pr = inspectionPair(a, allAssignments || assignments, handoverProtocols, jobs, today); if (pr) pairOf.set(a.id, pr.dep); } });
+  const pairDepIds = new Set([...pairOf.values()].map((x) => x.id));
+  const pairRow = (a, it) => { const dep = pairOf.get(a.id); if (!dep) return it; const j = jobById[a.jobId], dj = jobById[dep.jobId], m = machineById[a.machineId || j?.machineId];
+    return { ...it, tag: "KONTROLA PO VRÁTENÍ + PRED VÝVOZOM", rowTitle: <><span>{`Kontrola po vrátení + pred vývozom · ${jobMachineName(m, j)}`}</span><span className="badge badge-info" style={{ marginLeft: 8, verticalAlign: "middle", whiteSpace: "nowrap" }}>obe zákazky</span></>,
+      rowSub: [j?.customer && `vrátenie: ${j.customer}`, dj && `vývoz ${fmtDate(dj.departureDate || dj.startDate)}: ${dj.customer || "—"}`].filter(Boolean).join(" · "), sub: [it.sub, dj && `aj pred vývozom pre ${dj.customer || "—"}`].filter(Boolean).join(" · "), heroSub: [it.heroSub, dj && `aj pred vývozom pre ${dj.customer || "—"} (${fmtDate(dj.departureDate || dj.startDate)})`].filter(Boolean).join(" · ") }; };
+  const itemFor = (a, late) => withDraft(a, a.kind === "kontrolaStroja" ? pairRow(a, checkItem(a, late)) : servisItem(a, late));
   // Úloha k už vyriešenému tiketu (kolega ho opravil skôr) nie je „mešká“.
   // Jedna definícia „úlohy“ pre text, Môj týždeň aj odznak: otvorená, tiket nie je vyriešený ani nečaká na diely (technik nemôže nič, dispečer ju naplánuje znova).
-  const isWork = (a) => (a.kind === "kontrolaStroja" || !a.kind) && open(a) && !(a.damageId && (damageById[a.damageId]?.resolved || damageById[a.damageId]?.stav === "caka_diely"));
+  const isWork = (a) => (a.kind === "kontrolaStroja" || !a.kind) && open(a) && !pairDepIds.has(a.id) && !(a.damageId && (damageById[a.damageId]?.resolved || damageById[a.damageId]?.stav === "caka_diely"));
   const late = mine.filter((a) => a.date < today && isWork(a)).sort(byKeys("date", "createdAt"));
   const todays = mine.filter((a) => a.date === today && isWork(a)).sort(byKeys("createdAt"));
   // Podľa dňa dokončenia, nie plánovaného dňa (aj meškajúca kontrola urobená dnes, k38 terén D9).
@@ -40997,7 +41163,7 @@ function TodayView({ onHistory, onEventHours, saleTickets, blockedItems, hpDraft
       {draftSec()}
       {blockedSec}
       {whoPanel}
-      <TechWeekStrip assignments={assignments} weeklyDuty={weeklyDuty} myId={myId} today={today} onGo={onGo} lateN={late.length} isWork={isWork} />
+      <TechWeekStrip assignments={assignments} weeklyDuty={weeklyDuty} myId={myId} today={today} onGo={onGo} lateN={late.length} extraN={pairedToday.length + events.length} isWork={isWork} />
       {((total === 0 && tomorrowN > 0) || duty || infos.length > 0) && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12, fontSize: 14 }}>
           {total === 0 && tomorrowN > 0 && <button type="button" className="btn btn-ghost" style={{ border: "none", padding: "0 6px", fontSize: 14 }} onClick={() => document.getElementById("today-zajtra")?.scrollIntoView({ behavior: "smooth" })}>{nextDayLabel}: {tomorrowN} ›</button>}
@@ -41005,7 +41171,7 @@ function TodayView({ onHistory, onEventHours, saleTickets, blockedItems, hpDraft
           {infos.map((a) => <span key={a.id} className="badge">{a.kind === "udalost" ? `${a.poznamka || "Udalosť"}${a.workHours != null ? ` · ✓ ${String(a.workHours).replace(".", ",")} h` : ""}` : { pohotovost: "Pohotovosť", dovolenka: "Dovolenka", pn: "PN / Doktor" }[a.kind] || a.kind}</span>)}
         </div>
       )}
-      {!hero && <EmptyLift text="Nič nečaká." />}
+      {!hero && !leadUnassigned?.length && <EmptyLift text="Nič nečaká." />}
       {hero && <TodayHero id={hero.domId} tag={hero.tag} head={hero.head} headSmall={hero.headSmall} sub={hero.heroSub} problem={hero.problem} actions={hero.actions} />}
       {lateRest.length > 0 && <><div className="today-sec red">⚠ Mešká · {lateRest.length}</div>{lateRest.map(asRow)}</>}
       {hero && <div className="today-sec">Ďalej dnes · {todayRest.length}</div>}
@@ -41029,7 +41195,7 @@ function TodayView({ onHistory, onEventHours, saleTickets, blockedItems, hpDraft
           </div>}
         </>
       )}
-      {role === "veduci_technik_ba" && <LeadTechTodayPanel {...{ saleTickets, machineById, today, tomorrow, assignments, damages, employees, depoCheckers, checkerSubstitutions, weeklyDuty, hasServiceProtocol, onGo }} />}
+      {role === "veduci_technik_ba" && <LeadTechTodayPanel {...{ saleTickets, machineById, today, tomorrow, assignments, damages, employees, depoCheckers, checkerSubstitutions, weeklyDuty, hasServiceProtocol, onGo, leadUnassigned }} />}
     </div>
   );
 }
@@ -41053,7 +41219,7 @@ function techTodayRow(t, { assignments, damages, weeklyDuty, hasServiceProtocol,
 }
 // Vedúci technik BA: checker bez zástupu a technici dnes — len jeho depá (BA, NR), ako v servisnej kancelárii.
 const LEAD_TECH_DEPOS = ["Bratislava", "Nitra"];
-function LeadTechTodayPanel({ saleTickets, machineById, today, tomorrow, assignments, damages, employees, depoCheckers, checkerSubstitutions, weeklyDuty, hasServiceProtocol, onGo }) {
+function LeadTechTodayPanel({ saleTickets, machineById, today, tomorrow, assignments, damages, employees, depoCheckers, checkerSubstitutions, weeklyDuty, hasServiceProtocol, onGo, leadUnassigned }) {
   // Prípravy na predaj v BA a NR — prideľuje ich vedúci technik BA (Rado 24. 11.; k78 toky D4).
   const salePreps = (saleTickets || []).filter((d) => d.saleStatus === "aktivny" && !d.resolved
     && LEAD_TECH_DEPOS.includes(d.saleMachineId ? machineById?.[d.saleMachineId]?.depo || d.assignedDepo : d.assignedDepo)).sort(byKeys((d) => d.handoverDate || "9999"));
@@ -41071,6 +41237,11 @@ function LeadTechTodayPanel({ saleTickets, machineById, today, tomorrow, assignm
     .sort(byKeys("depo", "name"));
   return (
     <>
+      {leadUnassigned?.length > 0 && (
+        <TodayList title="Nepridelené BA/NR" rows={leadUnassigned.map((d) => ({ key: d.id, tag: d.type === "externa" ? "EXTERNÁ" : "POŽIČOVŇA", tone: "warn",
+          title: `${d.code || "—"}${d.model ? ` · ${d.model}` : ""}`, sub: [oneLinePopis(d.popis || "", 120), d.type === "externa" ? d.assignedDepo : machineById?.[d.machineId]?.depo, d.dateReported && `nahlásené ${fmtDate(d.dateReported)}`].filter(Boolean).join(" · "),
+          actions: [{ label: "Prideliť", onClick: () => onGo({ module: "servis", view: d.type === "externa" ? "externe" : "poskodenia", damageId: d.id }) }] }))} />
+      )}
       {noSub.length > 0 && (
         <TodayList title="Checker bez zástupu" rows={noSub.map((x) => ({ key: "sub-" + x.depo, tag: "ZÁSTUP", tone: "warn",
           title: `${empById[x.base]?.name || "Checker"} — ${x.kind === "pn" ? "PN / doktor" : "dovolenka"} ${x.day === today ? "dnes" : "zajtra"}`,
@@ -41414,7 +41585,7 @@ function TodayGroups({ rows, links, empty, userId }) {
 const scrollToRow = (id) => { const el = id && document.getElementById(id); if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.focus?.({ preventScroll: true }); } };
 function todayOfficeModel({ onStockMark, user, myEmployee, today, tomorrow, jobs, reservations, portalRequests, handoverProtocols, notifications, isMyJob, mySubstitutedNames, driverById,
   damages, assignments, partHandovers, spareParts, ezMeasurements, protocolLogs, employees, depoCheckers, checkerSubstitutions, weeklyDuty, machineById, hasServiceProtocol,
-  onGo, onOpenJob, onOpenReservation, onCompleteJob, onAssignDamage, onCompleteDamage, onOpenDamage, onCheckPartHandover, onPartHandover, onConvertPortalProblem, onRejectPortalRequest, onReadNotification, onAskDaily, whoPanel, erpPozPanel, srvDepo }) {
+  onGo, onOpenJob, onOpenReservation, onConvertReservation, onCompleteJob, onAssignDamage, onCompleteDamage, onOpenDamage, onCheckPartHandover, onPartHandover, onConvertPortalProblem, onRejectPortalRequest, onReadNotification, onAskDaily, whoPanel, erpPozPanel, srvDepo }) {
   const role = user?.role;
   const admin = isAdminUser(user);
   const poz = admin || POZ_OFFICE_ROLES.includes(role);
@@ -41459,7 +41630,8 @@ function todayOfficeModel({ onStockMark, user, myEmployee, today, tomorrow, jobs
     const mismatch = (notifications || []).filter((n) => n.title === "Nesúlad depa pri zvoze" && !(n.readBy || []).includes(user.id)).sort(byKeys("-createdAt"));
     const portal = (portalRequests || []).filter((r) => r.type !== "problem" && r.status === "pending" && jobById[r.jobId] && !jobById[r.jobId].notRealized && isMyJob(jobById[r.jobId])).sort(byKeys("createdAt"));
     const ending = mine.filter((j) => j.status !== "completed" && !j.notRealized && j.endDate && j.endDate <= nextWd).sort(byKeys("endDate", "createdAt")); // aj dávno po konci — zabudnuté neukončené
-    const resv = (reservations || []).filter((r) => r.status === "pending" && isMyJob({ fromDepo: machineById[r.machineId]?.depo || r.depo })).sort(byKeys("expectedStart", "createdAt"));
+    // Schválená žiadosť o zákazku ostáva, kým ju niekto nepremení na zákazku (1.1.22) — inak by z Dnes zmizla nedokončená.
+    const resv = (reservations || []).filter((r) => (r.status === "pending" || (r.status === "approved" && r.requestedAsJob)) && isMyJob({ fromDepo: machineById[r.machineId]?.depo || r.depo })).sort(byKeys("expectedStart", "createdAt"));
     const resvLive = resv.filter((r) => resPendingLive(r, today)); // uplynuté ostanú ako riadok (dajú sa zamietnuť), do dlaždice sa nerátajú
     const todayT = transports.filter((t) => t.date === today).sort(byKeys("type", (t) => t.j.createdAt));
     const lateT = transports.filter((t) => t.driverId && t.date < today && t.date >= addDaysISO(today, -14)) /* ako Prepravy (14 dní) */.sort(byKeys("date", "type", (t) => t.j.createdAt)); // so šoférom, ale bez protokolu
@@ -41494,7 +41666,7 @@ function todayOfficeModel({ onStockMark, user, myEmployee, today, tomorrow, jobs
       actions: [can(user, "job_complete") && { label: "Ukončiť zákazku", onClick: () => onCompleteJob(j) }, { label: "Otvoriť", onClick: () => onOpenJob(j) }] }));
     // 24 pracovných hodín bez schválenia (DB step157 zapísal remindedFrom) — oranžová, po 48 h sa sama zmaže (1.1.8, Rado 4. 12.: 3b).
     const res24 = (r) => !!r.remindedFrom && r.remindedFrom === (r.expiryFrom || r.createdAt);
-    resv.forEach((r) => rows.push({ key: r.id, noCount: !resPendingLive(r, today), tag: r.requestedAsJob ? "ŽIADOSŤ O ZÁKAZKU" : "REZERVÁCIA", tone: r.requestedAsJob || res24(r) || (r.expectedStart && r.expectedStart <= tomorrow) ? "warn" : "info", title: `${r.customer || "—"} · ${isModelPiece(r) ? r.model : mcode(r.machineId)} od ${fmtDate(r.expectedStart)}`, sub: <>{!resPendingLive(r, today) && <><span style={{ color: "var(--danger-text)", fontWeight: 600 }}>uplynulá</span> · </>}{res24(r) && <><span style={{ color: "var(--s-wait)", fontWeight: 600 }}>24 h bez schválenia — po 48 h sa sama zmaže</span> · </>}{r.createdBy ? `zadal ${r.createdBy}` : ""}</>, actions: [{ label: "Otvoriť", onClick: () => onOpenReservation(r) }] }));
+    resv.forEach((r) => rows.push({ key: r.id, noCount: !resPendingLive(r, today), tag: r.requestedAsJob ? "ŽIADOSŤ O ZÁKAZKU" : "REZERVÁCIA", tone: r.requestedAsJob || res24(r) || (r.expectedStart && r.expectedStart <= tomorrow) ? "warn" : "info", title: `${r.customer || "—"} · ${isModelPiece(r) ? r.model : mcode(r.machineId)} od ${fmtDate(r.expectedStart)}`, sub: <>{r.status === "approved" ? <><span style={{ color: "var(--s-wait)", fontWeight: 600 }}>schválená — čaká na premenu na zákazku</span> · </> : !resPendingLive(r, today) && <><span style={{ color: "var(--danger-text)", fontWeight: 600 }}>uplynulá</span> · </>}{res24(r) && <><span style={{ color: "var(--s-wait)", fontWeight: 600 }}>24 h bez schválenia — po 48 h sa sama zmaže</span> · </>}{r.createdBy ? `zadal ${r.createdBy}` : ""}</>, actions: [r.status === "approved" && onConvertReservation && can(user, "reservation_convert") && { label: "Premeniť na zákazku", onClick: () => onConvertReservation(r) }, { label: "Otvoriť", onClick: () => onOpenReservation(r) }] }));
     // Revízia/ÚS stroja vyprší ešte počas prenájmu (rovnaké pravidlo ako upozornenie a „Teraz treba“, step97).
     const isoD = isRealISODate;
     const revExp = [];
@@ -41536,7 +41708,7 @@ function todayOfficeModel({ onStockMark, user, myEmployee, today, tomorrow, jobs
     // Výber depa (vedúci a dispečer servisu, k41 D1) — ako filter v Poškodeniach/Externých: záznam bez depa len pri „Všetky“.
     const inDepo = (dep) => !srvDepo || dep === srvDepo;
     const mDepo = (id) => machineById[id]?.depo;
-    const dDepo = (d) => (d.type === "externa" ? d.assignedDepo : mDepo(d.machineId));
+    const dDepo = (d) => (d.type === "externa" ? d.assignedDepo : d.type === "predaj" ? mDepo(ticketMachineId(d)) || d.assignedDepo : mDepo(d.machineId));
     const srvDamages = (damages || []).filter((d) => inDepo(dDepo(d)));
     const open = (d) => !d.resolved && (d.type === "poskodenie" || d.type === "externa");
     // Revízie a úradné skúšky na Dnes (1.1.19, Rado 7. 12.): nepridelené len po termíne (ostatné sú v odkazoch Revízie / Úradné skúšky),
@@ -41557,8 +41729,13 @@ function todayOfficeModel({ onStockMark, user, myEmployee, today, tomorrow, jobs
     const noTerm = (damages || []).filter((d) => (inDepo(dDepo(d)) || (d.type === "externa" && !d.assignedDepo)) && (open(d) || openRev(d)) && d.stav !== "caka_diely" && (d.technicianId || (d.technicianIds || []).length)
       // Otvorená meškajúca úloha (bez protokolu) je termín — technik ju má na Dnes (rozhodnutie k65 servis R1).
       && !liveTermDamageIds.has(d.id) && !lateOpenIds.has(d.id)).sort(byKeys("dateReported", "createdAt"));
-    const toClose = (damages || []).filter((d) => (inDepo(dDepo(d)) || (d.type === "externa" && !d.assignedDepo)) && closeReady(d)).sort(byKeys("dateReported", "createdAt"));
-    const noTermOpen = noTerm.filter((d) => !toClose.includes(d));
+    const toClose = (damages || []).filter((d) => (inDepo(dDepo(d)) || (!dDepo(d) && (d.type === "externa" || d.type === "predaj"))) && closeReady(d)).sort(byKeys("dateReported", "createdAt"));
+    // Najnovší protokol tiketu (pre „Na kontrolu — servis nedokončený“); tiket tam je len raz, nie aj v Bez termínu (1.1.22, S8).
+    const showUndone = isAdminUser(user) || ["dispecer_servisu", "veduci_servisu"].includes(user?.role);
+    const lastP = new Map();
+    (protocolLogs || []).forEach((p) => { if (!p.damageId) return; const c = lastP.get(p.damageId); if (!c || (p.createdAt || "") > (c.createdAt || "")) lastP.set(p.damageId, p); });
+    const undoneOf = (d) => { const p = lastP.get(d.id); return showUndone && !d.resolved && d.type !== "predaj" && p && p.status && p.status !== "Dokončené" && !p.seenAt ? p : null; };
+    const noTermOpen = noTerm.filter((d) => !toClose.includes(d) && !(undoneOf(d) && inDepo(dDepo(d))));
     const portalProblems = (portalRequests || []).filter((r) => r.type === "problem" && r.status === "pending" && jobById[r.jobId] && !jobById[r.jobId].notRealized && inDepo(mDepo(r.machineId))).sort(byKeys("createdAt")); // zmazaná (Kôš) alebo nerealizovaná zákazka nie
     const toCheck = (partHandovers || []).filter((p) => p.status === "check" && (inDepo(p.depo) || !p.depo)).sort(byKeys((p) => p.handedAt || p.createdAt));
     // Čakajúci výdaj, ktorý nikto neodovzdá (nepridelený alebo kolega už nepracuje) — inak visí (k64 diely P4).
@@ -41583,7 +41760,7 @@ function todayOfficeModel({ onStockMark, user, myEmployee, today, tomorrow, jobs
     // Prípravy na predaj v servise (877, Rado 2b): vlastná dlaždica s najbližším termínom odovzdania.
     const saleDepo = (d) => (d.saleMachineId && mDepo(d.saleMachineId)) || d.assignedDepo;
     const salePreps = (damages || []).filter((d) => d.type === "predaj" && d.saleStatus === "aktivny" && !d.resolved && (inDepo(saleDepo(d)) || !saleDepo(d))).sort(byKeys((d) => d.handoverDate || "9999"));
-    const saleUnassigned = salePreps.filter((d) => !d.technicianId && !(d.technicianIds || []).length).length;
+    const saleUnassigned = salePreps.filter((d) => !damageHasTech(d) && !closeReady(d)).length; // hotová príprava bez technika je „Na uzavretie“
     const erpChecks = (assignments || []).filter((a) => checkHoursForErp(a) && !a.erpProcessed);
     const erpProtocols = erpServiceProtocols(protocolLogs, damages).filter((p) => !p.erpProcessed);
     // ERP podklady (interné protokoly a kontroly) sú na „Dnes“ len pre fakturanta servisu (a admina) —
@@ -41621,17 +41798,21 @@ function todayOfficeModel({ onStockMark, user, myEmployee, today, tomorrow, jobs
           if (note) onRejectPortalRequest(r, note);
         } },
         jobById[r.jobId] && { label: "Zákazka", onClick: () => onOpenJob(jobById[r.jobId]) }] }); });
+    // Stroj má viac otvorených porúch — značka pri nepridelenom tikete (ako skupina „Stroj má viac otvorených tiketov“, 1.1.22, S9).
+    const dupN = new Map();
+    srvDamages.forEach((d) => { if (d.type === "poskodenie" && !d.resolved && !d.prepCheck && d.machineId) dupN.set(d.machineId, (dupN.get(d.machineId) || 0) + 1); });
     unassigned.forEach((d) => rows.push({ key: d.id, grp: "tik", tag: ticketKindTag(d), kind: ticketKind(d), tone: "red", alert: d.type !== "externa", title: `${extNoSerialLabel(d) || d.code || "bez stroja"} — ${(d.popis || "—").length > 140 ? d.popis.slice(0, 140).trimEnd() + "…" : d.popis || "—"}`, // dlhý popis celý v detaile
-      sub: [d.customer, d.location, d.dateReported ? `nahlásené ${fmtDate(d.dateReported)}` : ""].filter(Boolean).join(" · "),
+      sub: [d.type === "poskodenie" && !d.prepCheck && dupN.get(d.machineId) > 1 && `⚠ ${dupN.get(d.machineId)} ${dupN.get(d.machineId) < 5 ? "tikety" : "tiketov"} — zlúčiť`, d.customer, d.location, d.dateReported ? `nahlásené ${fmtDate(d.dateReported)}` : ""].filter(Boolean).join(" · "),
       actions: [(d.machineId || d.type === "externa") && can(user, d.type === "externa" ? "external_assign" : "damage_assign") && { label: "Prideliť", onClick: () => onAssignDamage(d) }, { label: "Detail", onClick: () => onOpenDamage(d) }] }));
     // Príprava na predaj bez technika — tiež medzi nepridelenými (1.1.10, Rado 4. 12.); príprava do požičovne (nový stroj) je tiket požičovne a je tu vždy.
-    salePreps.filter((d) => !damageHasTech(d)).forEach((d) => { const m = machineById?.[d.saleMachineId];
+    salePreps.filter((d) => !damageHasTech(d) && !closeReady(d)).forEach((d) => { const m = machineById?.[d.saleMachineId];
       rows.push({ key: d.id, grp: "tik", tag: ticketKindTag(d), kind: ticketKind(d), tone: "red", title: `${m?.code || d.code || "stroj z flotily"} — Príprava na predaj${d.customer ? ` · ${d.customer}` : ""}`,
         sub: [d.handoverDate ? `odovzdanie kupujúcemu ${fmtDate(d.handoverDate)}` : "", d.salesRepName ? `obchodník ${d.salesRepName}` : ""].filter(Boolean).join(" · "),
         actions: [can(user, "damage_assign") && { label: "Prideliť", onClick: () => onAssignDamage(d) }, { label: "Detail", onClick: () => onOpenDamage(d) }] }); });
     toClose.forEach((d) => { const p = doneProtocolOf(protocolLogs, d);
-      rows.push({ key: d.id, grp: "close", tag: ticketKindTag(d), kind: ticketKind(d), tone: "info", title: `${extNoSerialLabel(d) || d.code || "bez stroja"} — ${oneLinePopis(d.popis || "—", 140)}`, // skrátené ako v Nepridelených (audit M7)
-        sub: [`protokol ${fmtDate(baDayOf(p.createdAt))}${p.technicianName ? ` · ${p.technicianName}` : ""}`, d.customer || d.location].filter(Boolean).join(" · "),
+      rows.push({ key: d.id, grp: "close", tag: ticketKindTag(d), kind: ticketKind(d), tone: "info", title: d.type === "predaj" ? `${machineById?.[d.saleMachineId]?.code || d.code || d.serialNumber || "stroj"} — Príprava na predaj${d.customer ? ` · ${d.customer}` : ""}`
+        : `${extNoSerialLabel(d) || d.code || "bez stroja"} — ${oneLinePopis(d.popis || "—", 140)}`, // skrátené ako v Nepridelených (audit M7)
+        sub: [`protokol ${fmtDate(baDayOf(p.createdAt))}${p.technicianName ? ` · ${p.technicianName}` : ""}`, d.type === "predaj" ? d.handoverDate && `odovzdanie kupujúcemu ${fmtDate(d.handoverDate)}` : d.customer || d.location].filter(Boolean).join(" · "),
         actions: [can(user, TICKET_CLOSE_PERM[d.type] || "damage_status") && onCompleteDamage && { label: "Uzavrieť", onClick: () => onCompleteDamage(d) }, { label: "Detail", onClick: () => onOpenDamage(d) }] }); });
     noTermOpen.forEach((d) => { const last = (assignments || []).filter((a) => !a.kind && a.damageId === d.id).sort(byKeys("-date"))[0];
       rows.push({ key: d.id, grp: "noterm", tag: ticketKindTag(d), kind: ticketKind(d), tone: "warn", title: `${extNoSerialLabel(d) || d.code || "bez stroja"} — ${oneLinePopis(d.popis || "—", 140)}`,
@@ -41639,11 +41820,9 @@ function todayOfficeModel({ onStockMark, user, myEmployee, today, tomorrow, jobs
         actions: [can(user, d.type === "externa" ? "external_assign" : "damage_assign") && { label: "Naplánovať", onClick: () => onAssignDamage(d) }, { label: "Detail", onClick: () => onOpenDamage(d) }] }); });
     // Najnovší protokol otvoreného tiketu nie je „Dokončené“ (Čaká na diely, Nedokončené, Závažná porucha) a servis ho ešte nevzal
     // na vedomie — aj pri revízii / úradnej skúške, kde sa inak nič neukázalo (1.1.19, Rado 7. 12.).
-    if (isAdminUser(user) || ["dispecer_servisu", "veduci_servisu"].includes(user?.role)) {
-      const lastP = new Map();
-      (protocolLogs || []).forEach((p) => { if (!p.damageId) return; const c = lastP.get(p.damageId); if (!c || (p.createdAt || "") > (c.createdAt || "")) lastP.set(p.damageId, p); });
-      srvDamages.filter((d) => !d.resolved && d.type !== "predaj").forEach((d) => { const p = lastP.get(d.id);
-        if (!p || !p.status || p.status === "Dokončené" || p.seenAt) return;
+    if (showUndone) {
+      srvDamages.forEach((d) => { const p = undoneOf(d);
+        if (!p) return;
         rows.push({ key: "undone-" + p.id, grp: "undone", tag: "NEDOKONČENÉ", tone: "warn",
           title: `${extNoSerialLabel(d) || d.code || "bez stroja"} — ${d.type === "revizia" ? "revízia" : d.type === "uradnaSkuska" ? "úradná skúška" : oneLinePopis(d.popis || "—", 60)}: ${p.status}`,
           sub: [`protokol ${fmtDate(baDayOf(p.createdAt))}${p.technicianName ? ` · ${p.technicianName}` : ""}`, d.customer || d.location].filter(Boolean).join(" · "),
@@ -43352,6 +43531,7 @@ function cronHuman(expr, ref = new Date()) {
   return `${days} o ${at.map((d) => loc(d, { hour: "numeric", minute: "2-digit" })).join(" a ")}`;
 }
 export const _testAdmin = { auditChange, trashSubline, accountRoleDiffers, cronHuman }; // admin.test.js
+export const _testSofer = { lastPlateToday }; // logika.test.js (1.1.22)
 // Úvodný sprievodca — prechádza skutočné obrazovky platformy (prepne modul/záložku) a vysvetlí ich kartičkou dole.
 // Krok s obrazovkou sa ukáže len tomu, kto ju v menu má; roles: null = všetkým.
 const FIELD_ROLES = ["sofer", "externy_sofer", "technik", "veduci_technik_ba"];
@@ -44356,6 +44536,8 @@ function GlobalStyle() {
       .gantt-zoom button { min-width: 40px; font-weight: 700; padding: 0 8px; }
       .gantt-zoom button:nth-child(2) { min-width: 58px; font-weight: 600; font-size: 13px; }
       .gantt-priv-pill { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: #f6d55c; color: #3d2f00; font-weight: 700; font-size: 10px; line-height: 1.3; white-space: nowrap; } /* poznámka vedenia za textom (1.1.11) */
+      .gantt-priv-float { position: absolute; bottom: calc(100% - 3px); right: -4px; margin-left: 0; z-index: 40; pointer-events: auto; box-shadow: 0 1px 3px rgba(0,0,0,.45); }
+      .gantt-priv-float::after { content: ""; position: absolute; top: 100%; right: 9px; border: 4px solid transparent; border-top-color: #f6d55c; border-bottom: 0; }
       /* Porucha stroja v kalendári — pás ako zákazka (CalendarGrid, breakPieces). */
       /* Stroj na predaj (salePieces): plný takmer čierny pás; v tmavom režime svetlý obrys, aby nesplýval s pozadím. */
       .cal-sale { background: #111827; }

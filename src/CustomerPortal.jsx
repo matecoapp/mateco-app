@@ -2,8 +2,8 @@ import React, { createContext, useContext, useEffect, useId, useRef, useState } 
 import { createClient } from "@supabase/supabase-js";
 // Texty protokolu (SK zhodné s App.jsx, EN preklad) — spoločný modul s platformou.
 import {
-  HANDOVER_CHECKLIST_ITEMS, HANDOVER_CHECKLIST_ITEMS_EN, SHOT_LABEL_EN, MONTHS_EN, HANDOVER_LEGAL_RULES, HANDOVER_LEGAL_RULES_EN,
-  HANDOVER_VOP_NOTE, HANDOVER_VOP_NOTE_EN, HANDOVER_TRANSLATION_NOTE_EN, PRIVACY_URL, PRIVACY_URL_EN, protokolT, paperProtocolLine,
+  HANDOVER_CHECKLIST_ITEMS, HANDOVER_CHECKLIST_ITEMS_EN, checklistItems, SHOT_LABEL_EN, MONTHS_EN, HANDOVER_LEGAL_RULES, HANDOVER_LEGAL_RULES_EN,
+  HANDOVER_VOP_NOTE, HANDOVER_VOP_NOTE_EN, HANDOVER_TRANSLATION_NOTE_EN, PRIVACY_URL, PRIVACY_URL_EN, protokolT, paperProtocolLine, washMark, RETURN_WASH_NOTE_SK,
 } from "./protokolTexty.js";
 
 // Samostatná, ľahká stránka bez prihlásenia — zámerne NEIMPORTUJE App.jsx (obrovský
@@ -83,12 +83,13 @@ function buildOfficialProtocolHtml(data, en) {
   // Poznámka šoféra k fáze (1.1.1) — ako v tlači platformy.
   const driverNoteBlock = (t) => (t && String(t).trim() ? `<div class="dnote"><div class="dnote-l">${en ? "Note" : "Poznámka"}</div>${esc(String(t).trim())}</div>` : "");
   function checklistCol(statusKey, noteKey) {
-    return (en ? HANDOVER_CHECKLIST_ITEMS_EN : HANDOVER_CHECKLIST_ITEMS).map((label, i) => {
+    return checklistItems(data, en).map((label, i) => {
       const item = (data.checklist && data.checklist[i]) || {};
       const status = item[statusKey];
-      const mark = status === "ok" ? "✓" : status === "problem" ? "✗" : "—";
-      const markClass = status === "ok" ? "ok" : status === "problem" ? "bad" : "";
-      const note = status === "problem" && item[noteKey] ? `<div class="itemnote">${esc(item[noteKey])}</div>` : "";
+      const wash = washMark(statusKey, i, item, en); // umytie pri vrátení neutrálne (1.1.22)
+      const mark = wash || (status === "ok" ? "✓" : status === "problem" ? "✗" : "—");
+      const markClass = wash ? "wash" : status === "ok" ? "ok" : status === "problem" ? "bad" : "";
+      const note = status === "problem" && item[noteKey] && !(wash && item[noteKey] === RETURN_WASH_NOTE_SK) ? `<div class="itemnote">${esc(item[noteKey])}</div>` : "";
       const cnt = item[statusKey === "returnStatus" ? "returnCount" : "handoverCount"]; // počet kľúčov (rovnako ako tlač v platforme)
       return `<div class="checkrow"><span>${i + 1}. ${esc(label)}${cnt !== undefined && cnt !== "" ? ` (${esc(cnt)} ${en ? "pcs" : "ks"})` : ""}</span><span class="mark ${markClass}">${mark}</span></div>${note}`;
     }).join("");
@@ -121,6 +122,7 @@ function buildOfficialProtocolHtml(data, en) {
   .mark { font-weight: bold; width: 18px; text-align: center; }
   .mark.ok { color: #2f7d32; }
   .mark.bad { color: #c62828; }
+  .mark.wash { width: auto; white-space: nowrap; font-weight: 600; }
   .itemnote { font-size: 11px; color: #c62828; padding: 0 0 4px 4px; }
   .sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
   .dnote { margin: 8px 0 2px; padding: 5px 8px; border: 1px solid #b5b5b5; border-radius: 4px; font-size: 10.5px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -213,6 +215,7 @@ function Ico({ id, size = 16 }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: "-0.2em" }}><path d={ICO[id]} /></svg>;
 }
 // Stavy bez obsahu zákazky (neplatný / ešte neaktívny odkaz, chyba) — komu zavolať: obchodník, ak ho poznáme, inak linka porúch (k69 S7).
+const SEEN_PREFIX = "mateco_portal_seen_"; // odkaz sa na tomto zariadení už raz načítal (rozlíšenie „pripravuje sa“ / „neplatný“)
 function HelpContact({ data }) {
   const t = useT();
   return (
@@ -322,7 +325,7 @@ function ExternalTransportPhase({ title, first, back }) {
   );
 }
 
-function ProtocolPhase({ title, date, statusKey, noteKey, checklist, custSig, driverSig, custAbsent, confirm, photos, photoLabels, onConfirm, paper }) {
+function ProtocolPhase({ title, date, statusKey, noteKey, checklist, checklistV, custSig, driverSig, custAbsent, confirm, photos, photoLabels, onConfirm, paper }) {
   const t = useT();
   const en = useContext(LangCtx) === "en";
   // Zväčšená fotka v okne (aj staršia base64 — odkaz data: v novej karte prehliadač zablokuje).
@@ -343,12 +346,13 @@ function ProtocolPhase({ title, date, statusKey, noteKey, checklist, custSig, dr
       </div>
       {paper ? <div style={{ fontSize: 14, color: "#3A3A3A", overflowWrap: "anywhere" }}>{paper}</div> : <>
       <div style={{ marginBottom: 10 }}>
-        {(en ? HANDOVER_CHECKLIST_ITEMS_EN : HANDOVER_CHECKLIST_ITEMS).map((label, i) => {
+        {checklistItems({ checklistV }, en).map((label, i) => {
           const item = (checklist && checklist[i]) || {};
           const status = item[statusKey];
-          const mark = status === "ok" ? "✓" : status === "problem" ? "✗" : "—";
-          const markColor = status === "ok" ? "#2f7d32" : status === "problem" ? "#c62828" : "#767676";
-          const note = status === "problem" && item[noteKey] ? item[noteKey] : null;
+          const wash = washMark(statusKey, i, item, en); // umytie pri vrátení neutrálne (1.1.22)
+          const mark = wash || (status === "ok" ? "✓" : status === "problem" ? "✗" : "—");
+          const markColor = wash ? "#3A3A3A" : status === "ok" ? "#2f7d32" : status === "problem" ? "#c62828" : "#767676";
+          const note = status === "problem" && item[noteKey] && !(wash && item[noteKey] === RETURN_WASH_NOTE_SK) ? item[noteKey] : null;
           return (
             <div key={i} style={{ padding: "4px 0", borderBottom: i < HANDOVER_CHECKLIST_ITEMS.length - 1 ? "1px solid #f2f2f2" : "none" }}>
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
@@ -683,6 +687,7 @@ export default function CustomerPortal({ token }) {
     // pretek — kým sa zápis nestihol prejaviť. Pár rýchlych opakovaní hneď na
     // začiatku (namiesto čakania na 20-sekundový interval nižšie) tento
     // bežný prípad prekryje a "naozaj neplatný" odkaz ukáže len o pár sekúnd neskôr.
+    const seenKey = () => { try { return localStorage.getItem(SEEN_PREFIX + token); } catch { return null; } };
     function refetch(showLoading, attemptsLeft = 0) {
       if (showLoading) setState((s) => (s === "verifying" ? s : "loading"));
       // Visiaca odpoveď (slabý signál): po 15 s chybový blok s „Skúsiť znova“, nie večné „Načítavam…“ (k73 portál D2).
@@ -710,9 +715,12 @@ export default function CustomerPortal({ token }) {
               setTimeout(() => { if (!cancelled) refetch(true, attemptsLeft - 1); }, 1500);
               return;
             }
-            setState("invalid"); // aj pri obnove na pozadí — dispečer odkaz medzitým zneplatnil
+            // DB nerozlíši neznámy a zrušený odkaz (oboje null) — odkaz, ktorý tu už raz fungoval, je zrušený; nikdy nevidený sa ešte
+            // len pripravuje (šofér bez signálu ukázal QR, protokol čaká vo fronte; 1.1.22) — interval nižšie ho načíta sám.
+            setState(seenKey() ? "invalid" : "pending");
             return;
           }
+          try { localStorage.setItem(SEEN_PREFIX + token, "1"); } catch { /* súkromné okno */ }
           setData(result);
           setState("ok");
         });
@@ -780,6 +788,14 @@ export default function CustomerPortal({ token }) {
         {state === "invalid" && (
           <div role="status" style={{ background: "#fff", borderRadius: 12, border: "1px solid #E2E2E2", padding: 24, textAlign: "center", color: "#5A5A5A", fontSize: 15 }}>
             {t("Tento odkaz už nie je platný.", "This link is no longer valid.")}
+            <HelpContact data={data} />
+          </div>
+        )}
+        {state === "pending" && (
+          <div role="status" style={{ background: "#fff", borderRadius: 12, border: "1px solid #E2E2E2", padding: 24, textAlign: "center", color: "#5A5A5A", fontSize: 15 }}>
+            {t("Odkaz sa pripravuje — skúste o chvíľu.", "The link is being prepared — please try again in a moment.")}
+            <div style={{ fontSize: 13, marginTop: 8 }}>{t("Začne fungovať, keď sa odošle protokol. Ak sa nenačíta ani neskôr, odkaz už nemusí platiť.", "It will work once the protocol has been sent. If it still does not load later, the link may no longer be valid.")}</div>
+            <button type="button" onClick={() => setRetry((n) => n + 1)} style={{ ...BTN, border: "1px solid #1A1A1A", color: "#1A1A1A", marginTop: 14 }}>{t("Skúsiť znova", "Try again")}</button>
             <HelpContact data={data} />
           </div>
         )}
@@ -959,6 +975,7 @@ export default function CustomerPortal({ token }) {
                   statusKey="handoverStatus"
                   noteKey="handoverNote"
                   checklist={data.checklist}
+                  checklistV={data.checklistV}
                   custSig={data.handoverCustomerSignature}
                   custAbsent={data.handoverCustomerAbsent}
                   confirm={data.handoverCustomerConfirm}
@@ -979,6 +996,7 @@ export default function CustomerPortal({ token }) {
                     statusKey="returnStatus"
                     noteKey="returnNote"
                     checklist={data.checklist}
+                    checklistV={data.checklistV}
                     custSig={data.returnCustomerSignature}
                     custAbsent={data.returnCustomerAbsent}
                     confirm={data.returnCustomerConfirm}
