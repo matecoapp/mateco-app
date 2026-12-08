@@ -42,12 +42,17 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.22";
+const APP_VERSION = "1.1.23";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.23", items: [
+    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Hotový protokol k tiketu zruší budúce úlohy k tiketu (aj technikov uvedených v protokole), len keď ho vypísal niekto, kto na tikete pracuje. Pri revízii ZZ + EZ úlohy na druhú časť ostávajú. Neskoro odoslaný protokol nezruší minulú prácu ani úlohu s vlastným protokolom. Kolega, ktorého dnešnú úlohu vybavil protokol iného technika, dostane upozornenie." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "admin"], text: "Prideliť: keď len odoberiete kolegu, technik s hotovým protokolom nedostane novú prázdnu úlohu ani na iný deň. Revízia ZZ + EZ uzavretá len čiastočne: protokol „Čaká na diely“ ostáva na otvorenom zvyšku." },
+    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Záporná nafta: lišta pri uložení píše „nafta nemôže byť záporná“." },
+  ] },
   { v: "1.1.22", items: [
     { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Revízia ZZ+EZ uzavretá len čiastočne: splnená časť je samostatný uzavretý tiket (napr. „Revízia ZZ“) so všetkými doterajšími protokolmi. Otvorený tiket ostane len pre zvyšok (EZ), bez protokolu, a na Dnes › Na uzavretie sa vráti až s novým protokolom. „Otvoriť znova“ na splnenej časti vráti dátum revízie na stroji a tiket je znova ZZ+EZ. Staré čiastočne uzavreté revízie sú rozdelené rovnako." },
     { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Príprava na predaj s hotovým protokolom je na Dnes v „Na uzavretie“ a ráta sa v čísle Servisných tiketov, aj keď protokol prišiel skôr. „Uzavrieť“ prípravu ukončí; stroj ostáva určený na predaj. Po uzavretí dostane vedúci požičovne „Archivujte predaný stroj“ a obchodník predaja „Pripravené na predaj“." },
@@ -1622,10 +1627,14 @@ function doneProtocolOf(protocolLogs, d) {
 }
 // Hotový protokol („Dokončené“ / bez stavu) INÉHO technika k tiketu vybaví jeho dnešnú a meškajúcu úlohu (Rado 8. 12., GS69F-12377);
 // úloha pridelená až po protokole (druhý zásah) ostáva otvorená. Hodiny v štatistikách ostávajú technikom z protokolu (1.1.22, S4).
-// Budúce úlohy kolegov ruší server pri uložení protokolu (sql/step165).
-function colleagueDoneProtocol(a, dmgProtocols, techId, techNames, asgTech, day) {
-  if (a.kind || !a.damageId) return null;
+// Budúce úlohy kolegov ruší server pri uložení protokolu (sql/step165, step166).
+// d = tiket, ticketTechs = technici s úlohou k tiketu. Zlúčená revízia ZZ+EZ nie (technici robia rôzne časti) a protokol technika
+// bez vzťahu k tiketu (nie je na ňom, nemá k nemu úlohu) nevybaví nič (step166 V1, V2).
+function colleagueDoneProtocol(a, dmgProtocols, techId, techNames, asgTech, day, d, ticketTechs) {
+  if (a.kind || !a.damageId || (d?.type === "revizia" && d.revizeType === "ZZ+EZ")) return null;
+  const onTicket = new Set([d?.technicianId, ...(d?.technicianIds || []), ...(ticketTechs || [])].filter(Boolean));
   return (dmgProtocols || []).find((p) => p.damageId === a.damageId && (!p.status || p.status === "Dokončené") && p.createdAt
+    && [...(p.technicianIds || []), asgTech.get(p.assignmentId)].some((t) => t && onTicket.has(t))
     && asgTech.get(p.assignmentId) !== a.technicianId
     && !((techId && (p.technicianIds || []).includes(techId)) || (p.technicianName || "").split(/,\s*/).some((n) => techNames.includes(n.trim())))
     && baDayOf(p.createdAt) >= (a.date || "") && !!a.createdAt && a.createdAt <= (p.submittedAt || p.createdAt) // nová úloha (bez času) ostáva otvorená
@@ -7382,8 +7391,10 @@ function DispatcherApp() {
     const byAsg = new Map(), byDmg = new Map();
     const add = (m, k, p) => { const l = m.get(k); if (l) l.push(p); else m.set(k, [p]); };
     protocolLogs.forEach((p) => { add(byAsg, p.assignmentId, p); if (p.damageId) add(byDmg, p.damageId, p); });
-    return { byAsg, byDmg, asgTech: new Map(assignments.map((a) => [a.id, a.technicianId])) };
-  }, [protocolLogs, assignments]);
+    const dmgTechs = new Map(); // technici s úlohou k tiketu (colleagueDoneProtocol)
+    assignments.forEach((a) => { if (!a.kind && a.damageId) add(dmgTechs, a.damageId, a.technicianId); });
+    return { byAsg, byDmg, asgTech: new Map(assignments.map((a) => [a.id, a.technicianId])), dmgTechs, dmg: new Map(allDamages.map((d) => [d.id, d])) };
+  }, [protocolLogs, assignments, allDamages]);
   const hpByJobMap = useMemo(() => new Map(handoverProtocols.map((h) => [h.jobId, h])), [handoverProtocols]); // 1 protokol na zákazku (id h-<jobId>)
   // Offline kontrolu medzitým dostal zástupca (dovolenka) — dozvie sa, že je hotová.
   const inspectionDoneRef = useRef(null);
@@ -12348,7 +12359,7 @@ function DispatcherApp() {
       || (p.damageId && p.damageId === a.damageId && !(p.assignmentId && protocolLogIdx.asgTech.get(p.assignmentId) === a.technicianId) && tech && ((p.technicianIds || []).includes(tech.id) || (p.technicianName || "").split(/,\s*/).some((n) => techNames.includes(n.trim()))) && p.createdAt && baDayOf(p.createdAt) >= (a.date || ""))) // aj neskôr vypísaný protokol vybaví meškajúcu úlohu (879, servis N2)
       && inDay(p));
     if (own || !a.damageId || a.kind) return own || null;
-    const other = colleagueDoneProtocol(a, protocolLogIdx.byDmg.get(a.damageId), tech?.id, techNames, protocolLogIdx.asgTech, day);
+    const other = colleagueDoneProtocol(a, protocolLogIdx.byDmg.get(a.damageId), tech?.id, techNames, protocolLogIdx.asgTech, day, protocolLogIdx.dmg.get(a.damageId), protocolLogIdx.dmgTechs.get(a.damageId));
     return other ? { ...other, byOther: true } : null;
   }
   function damageInMyDepos(d) {
@@ -12402,7 +12413,13 @@ function DispatcherApp() {
     const sameDayOpen = (a, tid) => !a.kind && a.damageId === damageId && a.technicianId === tid && a.date === date && !hasServiceProtocol(a);
     // Dispečer len odoberá technika: ostávajúci s hotovým protokolom v ten deň nedostane novú prázdnu úlohu (1.1.22, S5).
     const removing = current.some((t) => !ids.includes(t) && !keep.includes(t) && technicians.some((x) => x.id === t && !x.archived));
-    const staysDone = (tid) => removing && current.includes(tid) && assignments.some((a) => !a.kind && a.damageId === damageId && a.technicianId === tid && a.date === date && hasServiceProtocol(a));
+    // Len odoberá (nikoho nepridáva): ostávajúci s vlastným hotovým protokolom od svojho posledného pridelenia nedostane novú úlohu ani na iný deň (R1).
+    const onlyRemoving = removing && ids.every((t) => current.includes(t));
+    const lastAsgAt = (tid) => assignments.filter((a) => !a.kind && a.damageId === damageId && a.technicianId === tid).map((a) => a.createdAt || "").sort().pop() || "";
+    const doneOwnSinceAsg = (tid) => (protocolLogIdx.byDmg.get(damageId) || []).some((p) => (!p.status || p.status === "Dokončené") && !!p.createdAt
+      && ((p.technicianIds || []).includes(tid) || protocolLogIdx.asgTech.get(p.assignmentId) === tid) && p.createdAt >= lastAsgAt(tid));
+    const staysDone = (tid) => removing && current.includes(tid) && (assignments.some((a) => !a.kind && a.damageId === damageId && a.technicianId === tid && a.date === date && hasServiceProtocol(a))
+      || (onlyRemoving && doneOwnSinceAsg(tid)));
     const hadSameDay = (tid) => staysDone(tid) || assignments.some((a) => sameDayOpen(a, tid));
     const newAssignments = ids.filter((tid) => !staysDone(tid) && !assignments.some((a) => sameDayOpen(a, tid) && !isReplaced(a))).map((technicianId) => ({
       id: uid(),
@@ -26416,7 +26433,7 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
           !driverSigLocked && !driverName.trim() && (driverSig || !isCorrection) && "meno prenajímateľa",
           !driverSig && !isCorrection && "podpis prenajímateľa",
           plateRequired && !plate.trim() && "ŠPZ vozidla",
-          !driverRefuelOk && "doplnenie nafty (L)",
+          !driverRefuelOk && (driverRefuel.includes("-") ? "nafta nemôže byť záporná" : "doplnenie nafty (L)"),
         ].filter(Boolean)}
         left={(existing || canDelete) && (
           <>
@@ -27066,7 +27083,7 @@ function CheckerInspectionModal({ assignment, checkerName, job, machine, handove
             ...(legacy ? ckMissing(checklist, "checkerStatus", "checkerNote") : checkerMissing(checklist, clean)),
             photosNeeded > 0 && (legacy ? `fotky (${photosNeeded})` : `zábery (${photosNeeded})`),
             !mthValid && (mthSuspicious ? "potvrdenie MTH" : "MTH"),
-            !refuelValid && "dotankovaná nafta (L)",
+            !refuelValid && (refuel.includes("-") ? "nafta nemôže byť záporná" : "dotankovaná nafta (L)"),
             !hoursValid && (String(workHours).trim() ? "hodiny (najviac 24, napr. 1,5)" : "hodiny"),
             !partsValid && "názov dielu",
             !clsValid && (clsValue === "D" ? "poznámka ku klasifikácii D" : clsLowered ? "poznámka k zníženiu klasifikácie" : "klasifikácia"),
@@ -37138,7 +37155,7 @@ function DamageResolutionModal({ damage, technicianById, protocolLogs, user, onC
   if (!d.resolved) {
     // Nové / Pridelené — len na čítanie. Reálne pridelenie sa dá robiť
     // len zo záložky Poškodenia/Externé, kde sú práva nastavené správne.
-    const waitsClose = !!doneProtocolOf(protocolLogs, d);
+    const waitsClose = ticketCloseReady([], protocolLogs, "", () => false)(d); // ako Na uzavretie (stav z protokolu, čiastočná revízia)
     const stavLabel = waitsClose ? "Čaká na uzavretie" : techIds.length ? "Pridelené" : "Nové";
     const warnNew = !techIds.length && !waitsClose;
     return (

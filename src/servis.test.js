@@ -2,7 +2,9 @@
 import { describe, it, expect } from "vitest";
 import { _testServis } from "./App.jsx";
 
-const { colleagueDoneProtocol: f } = _testServis;
+const { colleagueDoneProtocol } = _testServis;
+const tk = { id: "d1", type: "poskodenie", technicianIds: ["t1", "t2"] };
+const f = (a, ps, t, n, m, day, d = tk, tt) => colleagueDoneProtocol(a, ps, t, n, m, day, d, tt);
 const asgTech = new Map([["a1", "t1"], ["a2", "t2"]]);
 const a2 = { id: "a2", technicianId: "t2", damageId: "d1", date: "2026-12-08", createdAt: "2026-12-06T08:00:00Z" };
 const p = (o) => ({ id: "p", damageId: "d1", assignmentId: "a1", technicianIds: ["t1"], technicianName: "Tomáš", createdAt: "2026-12-08T10:00:00Z", status: "Dokončené", ...o });
@@ -32,6 +34,16 @@ describe("protokol kolegu vybaví úlohu (S4)", () => {
     expect(f(a2, [p()], "t2", [], asgTech, "2026-12-08")?.id).toBe("p");
     expect(f(a2, [p()], "t2", [], asgTech, "2026-12-09")).toBe(null);
     expect(f({ ...a2, kind: "kontrolaStroja" }, [p()], "t2", [], asgTech)).toBe(null);
+  });
+  it("step166 V1: zlúčená revízia ZZ+EZ nie, jednoduchá revízia áno", () => {
+    expect(f(a2, [p()], "t2", [], asgTech, undefined, { ...tk, type: "revizia", revizeType: "ZZ+EZ" })).toBe(null);
+    expect(f(a2, [p()], "t2", [], asgTech, undefined, { ...tk, type: "revizia", revizeType: "EZ" })?.id).toBe("p");
+  });
+  it("step166 V2: protokol technika bez vzťahu k tiketu nevybaví; vzťah aj cez úlohu k tiketu", () => {
+    expect(f(a2, [p({ assignmentId: "x", technicianIds: ["t9"] })], "t2", [], asgTech, undefined, { ...tk, technicianIds: ["t2"] })).toBe(null);
+    expect(f(a2, [p({ assignmentId: "x", technicianIds: ["t9"] })], "t2", [], asgTech, undefined, { ...tk, technicianIds: ["t2"] }, ["t2", "t9"])?.id).toBe("p");
+    expect(f(a2, [p()], "t2", [], asgTech, undefined, { id: "d1", technicianIds: [] })).toBe(null);
+    expect(f(a2, [p({ technicianIds: [] })], "t2", [], asgTech, undefined, { id: "d1", technicianIds: [] }, ["t1", "t2"])?.id).toBe("p"); // úloha protokolu a1 (t1) k tiketu
   });
 });
 
