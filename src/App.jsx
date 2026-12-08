@@ -42,12 +42,33 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.20";
+const APP_VERSION = "1.1.21";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.21", items: [
+    { roles: ["technik", "veduci_technik_ba"], text: "Dnes: pri úlohe dvoch technikov je v riadku „Spolu s: meno“ kolegu. Riadok má nadpis „Servis · stroj · firma“ a popis najviac na 2 riadky; po ťuknutí je „Vypísať protokol“ veľké červené tlačidlo a karta sa dá zbaliť (Zbaliť)." },
+    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Kontrola stroja: kým nie je checklist vyplnený, návrh triedy je len text (nie zvolená dlaždica). Na telefóne ostáva hore lišta s číslom stroja, napr. „S-130 · pred vývozom“ (aj v protokole šoféra)." },
+    { roles: ["sofer", "externy_sofer", "admin"], text: "Protokol na telefóne: horná lišta ukazuje stroj (napr. „S-141 · odovzdanie“) aj pri posúvaní. Externý šofér má História a Výkaz mojich prepráv vedľa seba." },
+    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Servisné tikety na telefóne: ťuk kamkoľvek na kartu (›) otvorí detail tiketu." },
+    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "admin"], text: "Plán servisu na telefóne sa otvorí na „Prehľad najbližších 5 dní“ (úloha s vypísaným protokolom má ✓ protokol, prípadne „čaká na diely“); skok na konkrétny deň otvorí Kalendár. Mesiac sa píše „dec. 2026“, šípky mesiaca a písmo v mriežke sú väčšie." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Dnes: v Na uzavretie a Bez termínu je dlhý popis tiketu skrátený ako v Nepridelených (celý v detaile)." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Dnes: Končia / po konci má nadpis „stroj · zákazník“. Graf Flotila na 14 dní je jedno tlačidlo do Kalendára a pod ním je rozpis dňa s najmenej voľnými strojmi." },
+    { roles: ["dispecer_pozicovne", "obchodnik", "admin"], text: "Zákazky na telefóne: pri „Moje“ ukazuje Filtre číslo 1 a v lište je čip „Len moje ✕“ — ťuk zobrazí všetky zákazky." },
+    { text: "Telefón: výber depa už pri ťuknutí nepriblíži stránku, karta po ťuknutí neostane podfarbená, zvonček skracuje dlhé správy na 3 riadky a ✓ je pri každej neprečítanej, posuvné pásy filtrov majú na konci jemné stmavnutie. Nová verzia platformy sa pri otvorení načíta sama, ak nič nerozpisujete." },
+    { roles: ["admin"], text: "maSKot je na telefóne v ponuke Viac (úchytka na okraji už neprekrýva karty)." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Karta servisného tiketu › Protokoly: text protokolu je na celú šírku, tlačidlá pod ním. Na telefóne sú „Vyradiť zo zákazky“ a „Zmazať“ v ponuke ⋯." },
+    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady na PC: Mesačná fakturácia aj Ukončené prenájmy sa zmestia na obrazovku vrátane stĺpca Stav. „Čaká na vyskladnenie“ je v stĺpci Stav, štítok „Čaká na naskladnenie“ je kratší." },
+    { text: "Filter v hlavičke stĺpca sa zavrie klávesom Esc alebo klikom mimo a dá sa ovládať klávesnicou." },
+    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "admin"], text: "História 7 dní: riadky vyzerajú ako karty so šípkou ›, pri externej zákazke je kód stroja, číslo protokolu sa nezalamuje, súčet dňa je „3 prepravy“ alebo „3,5 h“." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Servisné tikety: poznámka dispečera je sivá a má najviac 2 riadky, celá je v bublinke. Počty na záložkách sú nenápadné, výrazné je len číslo v menu. Dnes ukazuje zvolené depo („všetky depá“)." },
+    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Karta zákazky: kontrola „Nevykonaná — stroj odišiel bez kontroly“ je žlté upozornenie. Poznámka a e-mail sú na celú šírku. Pred vývozom sa zákazka ruší cez ⋯ › „Zrušiť zákazku“. „Ukončiť zákazku“ je už len v päte." },
+    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Zákazky: poznámka má jeden riadok (celá v bublinke), Obdobie je vždy v tvare D. M. RRRR." },
+    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Prepravy › Mail šoférom: depo bez šoféra je text „bez šoféra“, nie vypnuté tlačidlo." },
+    { roles: ["admin"], text: "Ľavé menu naznačí na spodnom okraji, že pokračuje. Stav platformy ukazuje čas nočných úloh v čase Bratislavy. Hromadný mail správne rozlišuje jedného a viac zamestnancov bez mailu." },
+  ] },
   { v: "1.1.20", items: [
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "admin"], text: "**SKLAD V ERP: PO VÝVOZE ODKLIKNITE VYSKLADNENIE, PO ZVOZE NASKLADNENIE.** Úlohy sú na Dnes v skupine „ERP: vyskladniť / naskladniť stroj“ (aj spätne pre všetky prenájmy nespracované v ERP), políčko je aj v Prepravách pri hotovej preprave. Odklikne dispečer depa zákazky a jeho zástupca; omyl vrátite tlačidlom Späť v hláške alebo na karte zákazky › Protokol › Sklad v ERP › Vrátiť späť." },
     { roles: ["veduci_pozicovne", "admin"], text: "Vedúci požičovne opraví hotovú kontrolu checkera (napr. litre nafty): karta zákazky › Kontroly › klik na kontrolu › Upraviť kontrolu. Ako vykonávateľ ostáva checker. Po lehote 5 pracovných dní od vrátenia sa dá upraviť tiež, platforma najprv upozorní (zmena sa môže prejaviť vo fakturácii). Kontrola pred vývozom sa po odchode stroja nemení." },
@@ -5891,7 +5912,7 @@ function TabSwitcher({ options, active, onSelect, children }) {
         {options.map((o) => (
           <button key={o.id} type="button" role="tab" aria-selected={o.id === active} className={`utab${o.id === active ? " active" : ""}`} onClick={() => onSelect(o.id)}>
             {o.label}
-            {o.count > 0 && <span className="seg-n" style={{ display: "inline-block", minWidth: 20, padding: "0 6px", borderRadius: 10, background: "var(--text)", color: "var(--panel)", fontSize: 13, fontWeight: 600, opacity: 1 }}>{o.count}</span>}
+            {o.count > 0 && <span className="seg-n" style={{ color: "var(--text-dim)", fontSize: 13, fontWeight: 600, opacity: 1 }}>{o.count}</span>}{/* 1.1.21 (M19): počet otvorených nenápadne — výrazné je len „Čaká na vás“ (menu) */}
           </button>
         ))}
       </div>
@@ -6305,7 +6326,7 @@ if (typeof window !== "undefined") window.addEventListener("popstate", () => {
 const _openDrafts = new Set();
 let _draftsListener = null;
 const hasOpenDraft = () => [..._openDrafts].some((f) => f());
-function Modal({ title, eyebrow, onClose, onBack, children, wide, xwide, headerExtra, elevated, form, side, footer, draftDiscard, draftNoun }) {
+function Modal({ title, eyebrow, onClose, onBack, children, wide, xwide, headerExtra, elevated, form, side, footer, draftDiscard, draftNoun, barTitle }) {
   // Esc zatvorí — jedno miesto, všetky okná postavené na Modal ho tým pádom
   // dostanú automaticky. Zámerne len na Escape (nie iné klávesy) a len
   // onClose (nie onBack) — Esc má vždy znamenať "zavrieť celé okno", nie
@@ -6518,6 +6539,7 @@ function Modal({ title, eyebrow, onClose, onBack, children, wide, xwide, headerE
                 nepekne lámal popri nich). */}
             <div className="modal-toolbar">
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                {barTitle && <span className="modal-bar-t" aria-hidden="true">{barTitle}</span>/* telefón: lišta ostáva hore aj pri posúvaní — ktorý stroj (audit K1) */}
                 {headerExtra}
                 {onBack && (
                   <button className="btn btn-ghost" onClick={onBack}>
@@ -7042,7 +7064,7 @@ function DispatcherApp() {
   const [printProtocolHtml, setPrintProtocolHtml] = useState(null); // náhľad/tlač vyplneného protokolu (openPrintableServiceProtocol) — inline v appke, nie nová karta
   const [lightboxUrl, setLightboxUrl] = useState(null); // náhľad fotky (snapshot, fotky pri odovzdaní/vrátení) — inline v appke, nie nová karta
   const [jobsQuickCategory, setJobsQuickCategory] = useState(null); // "overdue" | "endingSoon" | "noDriver" — nastavené pri prechode z Prehľadu
-  const [planMode, setPlanMode] = useState("gantt"); // "gantt" | "zoznam" — v Pláne servisu
+  const [planMode, setPlanMode] = useState(() => (window.matchMedia?.("(max-width: 720px)").matches ? "zoznam" : "gantt")); // "gantt" | "zoznam" — v Pláne servisu
   const [planTechnicianFilter, setPlanTechnicianFilter] = useState(""); // zdieľané medzi Kalendárom a Prehľadom v Pláne servisu
   const [planDepoFilter, setPlanDepoFilter] = useState(null);
   const [planShowArchived, setPlanShowArchived] = useState(false);
@@ -10104,7 +10126,7 @@ function DispatcherApp() {
       const v = vehicles.find((x) => x.id === link.vehicleId);
       if (v) setVehicleCardTarget(v);
     }
-    if (link.plannerDate) setPlannerTargetDate(link.plannerDate);
+    if (link.plannerDate) { setPlannerTargetDate(link.plannerDate); setPlanMode("gantt"); } // skok na konkrétny deň = Kalendár (na telefóne je predvolený Prehľad 5 dní)
     if (link.technicianFilter) setPlanTechnicianFilter(link.technicianFilter);
     if (link.transportId) setHighlightTransportId(link.transportId);
     // Súhrn servisu (id „weekly:srv:…“) → štatistiky servisu, inak požičovne.
@@ -14847,7 +14869,7 @@ function DispatcherApp() {
       <div className="app-body-row">
         <SideMenu modules={navModules} module={module} view={view} onGo={navGo} onPickDoc={navPickDoc} onOpenPhoneDirectory={salesOnly ? null : () => setShowPhoneDirectory(true)} />
         {hasMobileBar && (
-          <MobileTabBar modules={navModules} module={module} view={view} role={effectiveUser?.role} actions={salesOnly ? salesActions : quickActions} onGo={navGo} onPickDoc={navPickDoc} onOpenPhoneDirectory={salesOnly ? null : () => setShowPhoneDirectory(true)} />
+          <MobileTabBar onOpenMaskot={isAdminUser(currentUser) && !showPhoneDirectory ? () => document.querySelector(".maskot-fab:not(.open)")?.click() : undefined} modules={navModules} module={module} view={view} role={effectiveUser?.role} actions={salesOnly ? salesActions : quickActions} onGo={navGo} onPickDoc={navPickDoc} onOpenPhoneDirectory={salesOnly ? null : () => setShowPhoneDirectory(true)} />
         )}
       <main
         className={`app-main${
@@ -17012,9 +17034,9 @@ function DispatcherApp() {
             setShowAddJob({ existing: liveJob });
             setJobDetail(null);
           }}
-          onComplete={() => {
+          onComplete={(o) => {
             pushCard("job", liveJob);
-            setCompleteJobTarget(liveJob);
+            setCompleteJobTarget(o?.cancel ? { ...liveJob, _draft: { notRealized: true } } : liveJob); // M24: Zrušiť zákazku = nerealizovaná, predvolené
             setJobDetail(null);
           }}
           onFixMachine={canUncompleteJobs && can(effectiveUser, "job_edit") ? (mode) => setFixMachineTarget({ job: liveJob, mode }) : null}
@@ -18185,8 +18207,11 @@ function NotificationBell({ notifications: allNotifications, unreadCount, curren
                 const clickable = isUnread || !!n.link;
                 const canDone = !!onMarkDone && (notifDoneable(n) || isDone); // už vybavené sa dá aj vrátiť
                 const restoreIds = !isDone && onRestoreReservation && n.restore?.trashIds?.length ? n.restore.trashIds : null; // rezervácia zmazaná po 48 h (step157)
-                const doneRow = (isDone || canDone || restoreIds) && (
+                // Päta mimo klikateľného riadku (nie tlačidlo v tlačidle): čas, ✓ prečítané pri každej neprečítanej (audit K3), vybavené.
+                const doneRow = (
                   <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "0 14px 8px", fontSize: 13, background: isUnread ? "var(--accent-light)" : "transparent" }}>
+                    <span style={{ color: "var(--text-dim)" }}>{fmtWhen(n.createdAt)}</span>
+                    {isUnread && <button type="button" className="btn btn-ghost bell-check" aria-label="Označiť ako prečítané" title="Označiť ako prečítané" onClick={() => onMarkRead(n.id)}>✓</button>}
                     {isDone && <span className="bell-done" style={{ color: "var(--ok, #1a7f37)", fontWeight: 600 }}>✓ Vybavil(a) {n.doneBy.name || "kolega"}{n.doneAt ? ` · ${fmtWhen(n.doneAt)}` : ""}</span>}
                     {restoreIds && (
                       <button type="button" className="btn btn-outline" style={{ fontSize: 13, padding: "2px 12px", minHeight: 32, fontWeight: 600 }} aria-label={`Vrátiť rezerváciu: ${n.message || ""}`}
@@ -18211,6 +18236,7 @@ function NotificationBell({ notifications: allNotifications, unreadCount, curren
                     onKeyDown={clickable ? (e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } } : undefined}
                     onClick={() => {
                       if (isUnread) onMarkRead(n.id);
+                      if (!n.link) setExpanded((prev) => { const next = new Set(prev); if (next.has(n.id)) next.delete(n.id); else next.add(n.id); return next; }); // dlhá správa bez odkazu: ťuk ukáže celú
                       if (n.link) {
                         if (!side) returnRef.current = { top: sideRef.current?.scrollTop || 0, at: Date.now(), seen: false };
                         onNavigate?.(n.link, n);
@@ -18219,7 +18245,7 @@ function NotificationBell({ notifications: allNotifications, unreadCount, curren
                     }}
                     className={isUnread ? "bell-unread" : undefined}
                     style={{
-                      padding: doneRow ? "10px 14px 4px" : "10px 14px",
+                      padding: "10px 14px 4px",
                       background: isUnread ? "var(--accent-light)" : "transparent",
                       cursor: clickable ? "pointer" : "default",
                     }}
@@ -18229,8 +18255,7 @@ function NotificationBell({ notifications: allNotifications, unreadCount, curren
                       <span style={{ fontSize: 14, fontWeight: 700 }}>{n.title}</span>
                       {n.link && <span style={{ marginLeft: "auto", fontSize: 13, color: "var(--accent-dark)" }}>zobraziť →</span>}
                     </div>
-                    <div style={{ fontSize: 14, color: "var(--text)", marginBottom: 3, overflowWrap: "anywhere" }}>{nbDates(spacedDates(n.message))}</div>
-                    <div style={{ fontSize: 13, color: "var(--text-dim)" }}>{fmtWhen(n.createdAt)}</div>
+                    <div className={expanded.has(n.id) ? undefined : "clamp3"} style={{ fontSize: 14, color: "var(--text)", marginBottom: 3, overflowWrap: "anywhere" }}>{nbDates(spacedDates(n.message))}</div>
                   </div>
                   {doneRow}
                   </div>
@@ -18253,7 +18278,7 @@ function NotificationBell({ notifications: allNotifications, unreadCount, curren
                         <span style={{ fontSize: 14, fontWeight: 700 }}>{g.items[0].title}{"\u00a0"}({g.items.length})</span>
                         <span style={{ marginLeft: "auto", fontSize: 13, color: "var(--accent-dark)", whiteSpace: "nowrap", flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 2 }}>{isOpen ? "skryť" : "rozbaliť"} <NavIcon id={isOpen ? "sipka-hore" : "sipka-dole"} size={14} /></span>
                       </span>
-                      <span style={{ display: "block", fontSize: 14, color: "var(--text)", marginBottom: 3, overflowWrap: "anywhere" }}>{nbDates(spacedDates(g.items[0].message))}{g.items.length > 1 ? " …" : ""}</span>
+                      <span className="clamp3" style={{ fontSize: 14, color: "var(--text)", marginBottom: 3, overflowWrap: "anywhere" }}>{nbDates(spacedDates(g.items[0].message))}{g.items.length > 1 ? " …" : ""}</span>
                       </button>
                       <div style={{ fontSize: 13, color: "var(--text-dim)", display: "flex", gap: 8 }}>
                         <span>{fmtWhen(g.items[0].createdAt)}</span>
@@ -19214,6 +19239,16 @@ function SideMenu({ modules, module, view, onGo, onPickDoc, onOpenPhoneDirectory
     if (shell) Array.from(shell.children).forEach((c) => { if (!c.contains(wrapRef.current)) ro.observe(c); });
     return () => { window.removeEventListener("resize", measure); mo.disconnect(); ro.disconnect(); };
   }, []);
+  // 1.1.21 (M22): menu dlhšie ako okno — spodný okraj sa stmieva, kým je pod ním ďalšia položka (Audit log, Stav platformy…)
+  const scrollRef = useRef(null);
+  const [moreBelow, setMoreBelow] = useState(false);
+  const checkMore = () => { const el = scrollRef.current; if (el) setMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 4); };
+  useEffect(() => {
+    const el = scrollRef.current; if (!el) return;
+    const ro = new ResizeObserver(checkMore);
+    ro.observe(el); if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  }, []);
   // aj pri prechode klávesnicou (Tab) — focus/blur
   const showTip = (e) => {
     if (!collapsed) return;
@@ -19227,7 +19262,7 @@ function SideMenu({ modules, module, view, onGo, onPickDoc, onOpenPhoneDirectory
     <div className={`side-menu-wrap${collapsed ? " collapsed" : ""}`} ref={wrapRef}>
       {/* Zbalené menu: popisok ikony hneď pri prejdení myšou (natívny title má oneskorenie). */}
       <nav className="side-menu" style={{ top }} onClick={() => setTip(null)} onMouseLeave={() => setTip(null)} onBlurCapture={() => setTip(null)} onMouseOver={showTip} onFocusCapture={showTip}>
-        <div className="side-menu-scroll" onScroll={() => setTip(null)}>
+        <div ref={scrollRef} className={`side-menu-scroll${moreBelow ? " more-below" : ""}`} onScroll={() => { setTip(null); checkMore(); }}>
           <NavList modules={modules} module={module} view={view} collapsed={collapsed} rowClass="nav-it" onGo={onGo} onPickDoc={onPickDoc} onExpand={() => setC(false)} />
         </div>
         <div className="side-menu-foot">
@@ -19260,7 +19295,7 @@ const MOBILE_BAR_SLOTS = {
 function mobileBarHasPhone(role) {
   return (MOBILE_BAR_SLOTS[role] || []).includes("telefon");
 }
-function MobileTabBar({ modules, module, view, role, actions, onGo, onPickDoc, onOpenPhoneDirectory }) {
+function MobileTabBar({ modules, module, view, role, actions, onGo, onPickDoc, onOpenPhoneDirectory, onOpenMaskot }) {
   const [sheet, setSheet] = useState(null); // null | "plus" | "viac"
   // Bod 1: zatvorenie tou istou cestou (240 ms ease-drawer) a stiahnutie prstom za úchyt — rýchly ťah alebo 25 % výšky zavrie.
   const [shown, leaving] = useLeaving(sheet, 240);
@@ -19372,6 +19407,7 @@ function MobileTabBar({ modules, module, view, role, actions, onGo, onPickDoc, o
                   <button className="mnav-row" onClick={() => { setSheet(null); setTimeout(() => { document.querySelector(".mnav-viac")?.focus({ preventScroll: true }); onOpenPhoneDirectory(); }, 0); }}><NavIcon id="telefon" />Telefónny zoznam</button>
                 )}
                 <button className="mnav-row" onClick={() => { setSheet(null); sendFeedbackMail(); }}><NavIcon id="mail" />Poslať pripomienku</button>
+                {onOpenMaskot && <button className="mnav-row" onClick={() => { setSheet(null); setTimeout(onOpenMaskot, 0); }}><ChatBubbleIcon size={20} />maSKot — AI asistent</button>/* telefón: úchytka na okraji prekrývala karty (audit K8) */}
               </>
             )}
           </div>
@@ -21092,6 +21128,7 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
         <DepoSelMob value={depoFilter} onChange={setDepoFilter} options={depoOptions} />
         <SearchInput placeholder="Hľadať stroj, zákazníka…" value={search} onChange={setSearch} style={{ minWidth: 260 }} />
         <div className="jobs-filt chip-scroll mbar-row2">
+        {hasMineToggle && mineOnly && <button type="button" className="fchip on fchip-mob" onClick={() => setMineOnly(false)} aria-label="Zrušiť filter Len moje, zobraziť všetky zákazky">Len moje <span aria-hidden="true">✕</span></button>}
         <div className="fchips" role="group" aria-label="Stav zákazky">
           {filterButtons.map((f) => (
             <button key={f.id} type="button" className={`fchip${activeFilters.has(f.id) ? " on" : ""}`} aria-pressed={activeFilters.has(f.id)} onClick={() => toggleFilter(f.id)}>
@@ -21117,7 +21154,7 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
       )}
         </div>
         <div className="jobs-tright" style={{ display: "flex", gap: 10, marginLeft: "auto" }}>
-          <MobileFilters count={hasMineToggle && !mineOnly ? 1 : 0}>
+          <MobileFilters count={hasMineToggle && mineOnly ? 1 : 0}>{/* „Moje“ zužuje zoznam — Filtre · 1 (audit M14) */}
             {hasMineToggle && (
               <div className="seg m-only-flex" role="group" aria-label={isMyselfDisp ? "Zákazky mojich dep (mobil)" : "Zákazky obchodníka (mobil)"}>
                 <button type="button" className={mineOnly ? "on" : ""} aria-pressed={mineOnly} onClick={() => setMineOnly(true)}>Moje</button>
@@ -21157,12 +21194,12 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
                     <td className="td-plain">
                       {j.customer || "—"}
                       <div className="cell-sub">{j.selfPickup ? `Vyzdvihnutie v depe ${j.fromDepo || ""}` : j.toLocation || "—"}</div>
-                      {j.notes && <div className="cell-sub job-note" style={{ overflowWrap: "anywhere" }}>Pozn.: {j.notes}</div>}
+                      {j.notes && <div className="cell-sub job-note" title={j.notes}>Pozn.: {j.notes}</div>}{/* 1.1.21 (M21): 1 riadok, celá v bublinke */}
                     </td>
-                    <td data-label="Obdobie" className="tnum" style={{ whiteSpace: "nowrap" }}>
-                      {j.startDate && j.endDate ? fmtRange(j.startDate, j.endDate) : `${fmtDate(j.startDate)} – bez určeného konca`}
+                    <td data-label="Obdobie" className="tnum">{/* 1.1.21 (K5): jeden formát D. M. RRRR, zalomí sa len za „–“ */}
+                      {nbDates(j.startDate && j.endDate ? `${fmtDate(j.startDate)} – ${fmtDate(j.endDate)}` : `${fmtDate(j.startDate)} – bez určeného konca`)}
                     </td>
-                    <td data-label="Šofér" title={!j.supplierPickup && !j.selfPickup ? driverById[j.driverId]?.name : undefined}>{/* na mobile orezané „…“ — celé meno v bublinke (1.1.0, DB-12) */}{j.supplierPickup ? "Dodávateľ" : j.selfPickup ? "Vlastná doprava" : driverById[j.driverId]?.name || <span style={{ color: "var(--text-dim)" }}>— neurčený —</span>}</td>
+                    <td data-label="Šofér" title={!j.supplierPickup && !j.selfPickup ? driverById[j.driverId]?.name : undefined}>{/* na mobile orezané „…“ — celé meno v bublinke (1.1.0, DB-12) */}{j.supplierPickup ? "Dodávateľ" : j.selfPickup ? "Vlastná doprava" : driverById[j.driverId]?.name || <span style={{ color: "var(--text-dim)", whiteSpace: "nowrap" }}>— neurčený —</span>}</td>
                     <td data-label="Stav">
                       <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
                         <JobStatusPill status={st === "active" && !j.notRealized && !j.supplierPickup && !hpDoneByJob?.[j.id] ? "awaitingOut" : st} />
@@ -21781,7 +21818,8 @@ function TransportsOverview({ onStockMark, canStock, dnes, damages, jobs, driver
       if (j.endDate && j.status === "completed" && !j.notRealized && !j.supplierReturn) { // zvoz dodávateľom nie je naša preprava
         const returnDone = hpForJob?.returnDone;
         // Rovnako ako vývoz: zvoz starší ako 14 dní bez protokolu sa už neukazuje.
-        if (!returnDone && (j.pickupDate || j.endDate) >= addDaysISO(today, !j.selfReturn && !j.returnDriverId ? -30 : -14)) {
+        // 1.1.21 (agent požičovňa): hotový zvoz ostáva dispečerovi v Prepravách do dňa zvozu ako hotový vývoz — políčko Naskladnené v ERP; šofér ho má v Hotové dnes zvlášť
+        if ((!returnDone && (j.pickupDate || j.endDate) >= addDaysISO(today, !j.selfReturn && !j.returnDriverId ? -30 : -14)) || (returnDone && !isMyselfSofer && !isLockedExternalSofer && String(hpForJob?.returnDate || j.pickupDate || j.endDate || "").slice(0, 10) >= today)) {
           list.push({
             id: j.id + "-zvoz",
             jobId: j.id,
@@ -22229,7 +22267,9 @@ function TransportsOverview({ onStockMark, canStock, dnes, damages, jobs, driver
                       const missing = items.filter((t) => t.driverId && !getTransportSendIds(t.driverId, d).includes(t.id)).length;
                       const sent = drvIds.length > 0 && drvIds.some((dId) => getTransportSendIds(dId, d).length) ;
                       const label = `${DEPO_SHORT_LABELS[depo] || depo} · ${!sent ? `Odoslať (${plural(drvIds.length, "šofér", "šoféri", "šoférov")})` : missing ? `Odoslať znova (zmeny: ${missing})` : "✓ Odoslané"}`;
-                      return <button key={depo} type="button" className="btn btn-ghost qs-send-btn" title={`Depo ${depo}: ${items.length} prepráv`} style={{ color: sent && !missing ? "var(--ok)" : "var(--text)" }} disabled={!drvIds.length} onClick={() => send(d, depo, items)}><MailIcon size={14} /> {label}</button>;
+                      // 1.1.21 (M17): depo bez prideleného šoféra ako text, nie vypnuté tlačidlo, ktoré vyzerá aktívne
+                      if (!drvIds.length) return <span key={depo} title={`Depo ${depo}: ${items.length} prepráv`} style={{ fontSize: 13, color: "var(--text-dim)", padding: "0 8px" }}>{DEPO_SHORT_LABELS[depo] || depo} · bez šoféra</span>;
+                      return <button key={depo} type="button" className="btn btn-ghost qs-send-btn" title={`Depo ${depo}: ${items.length} prepráv`} style={{ color: sent && !missing ? "var(--ok)" : "var(--text)" }} onClick={() => send(d, depo, items)}><MailIcon size={14} /> {label}</button>;
                     })}
                   </div>
                 ))}
@@ -22328,8 +22368,8 @@ async function massMailEmployees(employees, user) {
   const to = [...new Set(all.filter((e) => validMail(e.email)).map((e) => e.email.trim().toLowerCase()))];
   if (!to.length) { showNotice("Žiadny zamestnanec nemá vyplnený mail — doplňte ho na kartách zamestnancov."); return; }
   if (missing.length && !(await askConfirm({ title: `${plural(missing.length, "zamestnanec nemá", "zamestnanci nemajú", "zamestnancov nemá")} vyplnený mail`,
-    message: `${missing.map((e) => `${e.name || "—"} (${roleLabel(e.role)})`).join(", ")}.\n\nTíto mail nedostanú. Doplňte ho na karte zamestnanca, alebo pokračujte bez nich (${plural(to.length, "príjemca", "príjemcovia", "príjemcov")}).`,
-    confirmLabel: "Pokračovať bez nich" }))) return;
+    message: `${missing.map((e) => `${e.name || "—"} (${roleLabel(e.role)})`).join(", ")}.\n\n${missing.length === 1 ? "Tento zamestnanec mail nedostane" : "Títo zamestnanci mail nedostanú"}. Doplňte ho na karte zamestnanca, alebo pokračujte bez ${missing.length === 1 ? "neho" : "nich"} (${plural(to.length, "príjemca", "príjemcovia", "príjemcov")}).`,
+    confirmLabel: missing.length === 1 ? "Pokračovať bez neho" : "Pokračovať bez nich" }))) return;
   try { await navigator.clipboard.writeText(to.join("; ")); } catch { /* schránka nedostupná — adresy sú v „Komu“ */ }
   composeMail({ to, subject: MASS_MAIL_SUBJECT });
   showNotice(`Mail je pripravený v Outlooku: ${plural(to.length, "príjemca", "príjemcovia", "príjemcov")} v poli Komu (adresy sú aj v schránke). Telo napíšte a odošlite v Outlooku.`);
@@ -24351,7 +24391,7 @@ function CompleteJobModal({ job, machine, drivers, today, handoverDone, pendingE
   const canSave = endDate && returnDepo.trim() && !dateError;
 
   return (
-    <Modal eyebrow="Ukončiť zákazku" title={jobMachineName(machine, job)} onClose={onClose} form>
+    <Modal eyebrow={notRealized && !handoverDone ? "Zrušiť zákazku" : "Ukončiť zákazku"} title={jobMachineName(machine, job)} onClose={onClose} form>
       <div className="fsum">
         <div><span>Zákazník</span>{job.customer || job.toLocation}</div>
         <div><span>Začiatok</span><span className="tnum">{fmtDate(job.startDate)}</span></div>
@@ -25476,7 +25516,7 @@ function PaperProtocolModal({ job, machine, phase, existing, drivers = [], onClo
     const p = ret ? "return" : "handover";
     onSave({ ...(existing ? {} : { id }), [`${p}Done`]: true, [`${p}Date`]: date, [`${p}DriverName`]: (ret ? to : by).trim(), [`${p}CustomerName`]: (ret ? by : to).trim(),
       [`${p}PaperPhoto`]: paper, ...(plate.trim() ? { [`${p}Plate`]: plate.toUpperCase().replace(/\s+/g, " ").trim() } : {}), [`${p}Photos`]: sorted.map((x) => x.url), [`${p}PhotoShots`]: sorted.map((x) => x.shot || null),
-      ...(ret ? { returnDoneAt: new Date(serverNowMs()).toISOString() } : {}) });
+      ...(ret ? { returnDoneAt: new Date(serverNowMs()).toISOString() } : existing?.handoverDone ? {} : { handoverDoneAt: new Date(serverNowMs()).toISOString() }) });
   };
   return (
     <Modal eyebrow={`${ed ? "Oprava papierového protokolu" : "Papierový protokol"} — ${ret ? "vrátenie" : "odovzdanie"}`} title={`${machine?.code || "Stroj"} · ${job.customer || "—"}`} onClose={onClose} form>
@@ -25739,6 +25779,7 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
       patch.handoverDriverSignature = driverSig;
       if (!driverSigLocked && (driverSig || !isCorrection)) patch.handoverDriverName = driverName.trim();
       patch.handoverDone = true;
+      if (!existing?.handoverDone) patch.handoverDoneAt = new Date(serverNowMs()).toISOString(); // čas vývozu — História 7 dní radí podľa času (agent šofér 7. 12.)
       patch.handoverDate = existing?.handoverDate || todayISO();
     }
     if (isCorrection) {
@@ -26052,7 +26093,7 @@ function HandoverProtocolModal({ job, machine, existing, myEmployee, vehicleSpz 
 
   return (
     <>
-    <Modal headerExtra={issueBtn} eyebrow="Protokol o odovzdaní a prevzatí stroja" title={jobExtName(machine, job) ? jobMachineName(machine, job) : machine?.code || "Stroj"} onClose={onClose} draftDiscard={!draftable ? undefined : !draftTouched ? null : () => { savingRef.current = true; clearTimeout(draftTimer.current); draftTimer.current = null; return dropHpDraft(draftKey); }} draftNoun="protokol" wide form>
+    <Modal headerExtra={issueBtn} eyebrow="Protokol o odovzdaní a prevzatí stroja" title={jobExtName(machine, job) ? jobMachineName(machine, job) : machine?.code || "Stroj"} barTitle={`${machine?.code || "Stroj"} · ${isReturnPhase ? "vrátenie" : "odovzdanie"}`} onClose={onClose} draftDiscard={!draftable ? undefined : !draftTouched ? null : () => { savingRef.current = true; clearTimeout(draftTimer.current); draftTimer.current = null; return dropHpDraft(draftKey); }} draftNoun="protokol" wide form>
       {transportIssueBlock}
       {reassignedMidway && (
         <div ref={reassignedRef} role="alert" className="fnote fnote-y" style={{ marginBottom: 14 }}>
@@ -26417,6 +26458,7 @@ function CheckerInspectionModal({ assignment, checkerName, job, machine, handove
   const checklistComplete = legacy ? HANDOVER_CHECKLIST_ITEMS.every((_, i) => ckDone(checklist[i], "checkerStatus", "checkerNote")) : checklist.every(checkItemDone) && cleanDone(clean);
   const suggested = legacy ? null : suggestCheckClass(checklist, clean);
   const clsValue = cls || suggested;
+  const clsShown = cls || (checklistComplete ? suggested : null); // návrh pred vyplnením checklistu len textom, nie ako zvolená dlaždica (audit M3)
   // D a zníženie navrhnutej C na A/B len s poznámkou (k60 A7, aj DB).
   // Úprava hotovej kontroly (napr. 1.0.867): čo chýbalo už pri uložení, nevyžaduje — len nové chyby (ako DB, k60).
   const wasDone = !!assignment.resolved && !assignment.skipped;
@@ -26604,6 +26646,7 @@ function CheckerInspectionModal({ assignment, checkerName, job, machine, handove
     <Modal
       eyebrow={selfTransport ? (phase === "vratenie" ? "Osobné vrátenie v depe" : "Osobný odber v depe") : phase === "vratenie" ? "Kontrola stroja po vrátení" : "Kontrola stroja pred vývozom"}
       title={jobExtName(machine, job) ? jobMachineName(machine, job) : machine?.code || "Stroj"}
+      barTitle={`${machine?.code || "Stroj"} · ${selfTransport ? (phase === "vratenie" ? "osobné vrátenie" : "osobný odber") : phase === "vratenie" ? "po vrátení" : "pred vývozom"}`}
       onClose={onClose}
       draftDiscard={!draftable ? undefined : !draftTouched ? null : () => { draftStopRef.current = true; clearTimeout(draftTimer.current); draftTimer.current = null; return dropHpDraft(draftKey); }}
       draftNoun="kontrola"
@@ -26831,7 +26874,7 @@ function CheckerInspectionModal({ assignment, checkerName, job, machine, handove
             <>
               <div className="chk-cls" role="radiogroup" aria-label="Klasifikácia stavu" data-miss={!clsValid || undefined}>
                 {Object.entries(CHECK_CLASSES).map(([k, l]) => (
-                  <button key={k} type="button" role="radio" aria-checked={clsValue === k} className={`chk-cl chk-cl-${k}${clsValue === k ? " on" : ""}`} onClick={() => setCls(k === suggested ? null : k)}>
+                  <button key={k} type="button" role="radio" aria-checked={clsShown === k} className={`chk-cl chk-cl-${k}${clsShown === k ? " on" : ""}`} onClick={() => setCls(k === suggested && checklistComplete ? null : k)}>
                     <b>{k}</b><span>{l}{k === suggested && <small>návrh platformy</small>}{(k === "C" || k === "D") && <small>založí servisný tiket{k === "D" ? " · len s poznámkou" : ""}</small>}</span>
                   </button>
                 ))}
@@ -27221,7 +27264,7 @@ function JobDetailModal({ onStockMark, onCancelPaperProtocol, onFixMachine, priv
   const checklistVyvozReady = (inspectionVyvoz?.checklist || []).some((it) => it.checkerStatus);
   const checklistVratenieReady = (inspectionVratenie?.checklist || []).some((it) => it.checkerStatus);
   function inspectionField(inspection, checker, departed) {
-    if (!inspection && departed) return "Nevykonaná — stroj odišiel bez kontroly checkera"; // nikto ju už nezariadi (k63 požičovňa D1)
+    if (!inspection && departed) return "⚠ Nevykonaná — stroj odišiel bez kontroly checkera"; // nikto ju už nezariadi (k63 požičovňa D1); 1.1.21 (M16): žlté upozornenie
     if (!inspection) return checker ? `Zatiaľ nevytvorená (checker ${checker.name})` : "Kontrola zatiaľ nie je — depo bez checkera, kontrolu zariadi servis";
     const techName = technicianById?.[inspection.technicianId]?.name || "—";
     const overdue = !inspection.resolved && inspection.date < todayISO();
@@ -27297,6 +27340,8 @@ function JobDetailModal({ onStockMark, onCancelPaperProtocol, onFixMachine, priv
           <KebabMenu up label="⋯" actions={[
             onEmailDriver && { label: "Email šoférovi", onClick: onEmailDriver },
             machine && onOpenMachineCard && { label: "Karta stroja", onClick: () => onOpenMachineCard(machine) },
+            // 1.1.21 (M24): pred vývozom zákazka nekončí, ale ruší sa (nerealizovaná) — v ⋯, nie ako „Ukončiť“ v päte
+            beforeDeparture && can(user, "job_complete") && { label: "Zrušiť zákazku", onClick: () => onComplete({ cancel: true }), danger: true },
           ]} />
           <div className="side-foot-btns one-row" style={{ marginLeft: "auto", display: "flex", gap: 10, flexWrap: "wrap" }}>
             {/* Pred dňom vývozu je hlavná akcia Upraviť, Ukončiť len obrysové (879 bod 10); od dňa vývozu ako doteraz. */}
@@ -27307,8 +27352,8 @@ function JobDetailModal({ onStockMark, onCancelPaperProtocol, onFixMachine, priv
                 ↺ Zrušiť ukončenie
               </button>
             )}
-            {job.status !== "completed" && can(user, "job_complete") && (
-              <button className={handoverMissing || beforeDeparture ? "btn btn-ghost" : "btn btn-accent"} onClick={onComplete}>Ukončiť zákazku</button>
+            {job.status !== "completed" && can(user, "job_complete") && !beforeDeparture && (
+              <button className={handoverMissing ? "btn btn-ghost" : "btn btn-accent"} onClick={() => onComplete()}>Ukončiť zákazku</button>
             )}
           </div>
         </>
@@ -27349,7 +27394,7 @@ function JobDetailModal({ onStockMark, onCancelPaperProtocol, onFixMachine, priv
             {/* Dva stĺpce: všetko k vývozu pod kontrolou pred vývozom, všetko k zvozu pod kontrolou po vrátení. */}
             <div className="resp-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14, alignItems: "start" }}>
               <div>
-                <CardField label="Kontrola stroja pred vývozom" value={job.supplierPickup && !inspectionVyvoz ? "Netreba — vývoz zabezpečuje dodávateľ" : inspectionField(inspectionVyvoz, checkerVyvoz, !!handoverProtocol?.handoverDone)} warn={inspectionVyvoz && !inspectionVyvoz.resolved && inspectionVyvoz.date < todayISO()} />
+                <CardField label="Kontrola stroja pred vývozom" value={job.supplierPickup && !inspectionVyvoz ? "Netreba — vývoz zabezpečuje dodávateľ" : inspectionField(inspectionVyvoz, checkerVyvoz, !!handoverProtocol?.handoverDone)} warn={inspectionVyvoz ? !inspectionVyvoz.resolved && inspectionVyvoz.date < todayISO() : !job.supplierPickup && !!handoverProtocol?.handoverDone} />
               </div>
               <div>
                 <CardField label="Kontrola stroja po vrátení" value={job.supplierReturn && !inspectionVratenie ? "Netreba — zvoz zabezpečuje dodávateľ" : inspectionField(inspectionVratenie, checkerZvoz)} warn={inspectionVratenie && !inspectionVratenie.resolved && inspectionVratenie.date < todayISO()} />
@@ -27544,7 +27589,7 @@ function JobDetailModal({ onStockMark, onCancelPaperProtocol, onFixMachine, priv
           handoverMissing && { tone: "warn", text: <>Protokol o odovzdaní chýba — vyriešte ho v žltom bloku vyššie skôr, než zákazku ukončíte</> },
           !handoverMissing && ["active", "overdue"].includes(effectiveStatus(job, todayISO())) && job.endDate && job.endDate <= tomorrow && (can(user, "job_complete") || mine) &&
             { text: job.endDate < today ? <>Prenájom skončil {fmtDate(job.endDate)} (po termíne)</> : <>Prenájom končí {relDay(job.endDate, today)}</>, // k78 dizajn D8
-              actions: [can(user, "job_complete") ? { label: "Ukončiť zákazku", onClick: onComplete } : job.customerPhone && { label: "Zavolať zákazníkovi", href: `tel:${job.customerPhone}` }] },
+              actions: [!can(user, "job_complete") && job.customerPhone && { label: "Zavolať zákazníkovi", href: `tel:${job.customerPhone}` }] }, // 1.1.21 (K4): „Ukončiť zákazku“ je v päte — tu nie druhýkrát
           // Revízia / úradná skúška vyprší pred koncom prenájmu (14 dní vopred) — rovnaké pravidlo ako upozornenie v DB (step97).
           ...(machine && !machine.archived && tracksRevisions(machine.objekt) && job.status !== "completed" && !job.notRealized && (!isRealISODate(job.endDate) || job.endDate >= today) // bez konca = stroj u zákazníka aj v deň vypršania (k66 S3)
             ? [["revizia", "trackRevisions", "Revízia ZZ"], ["reviziaEZ", "trackRevisionsEZ", "Revízia EZ"], ["uradnaSkuska", "trackUradnaSkuska", "Úradná skúška"]]
@@ -27648,10 +27693,10 @@ function JobDetailModal({ onStockMark, onCancelPaperProtocol, onFixMachine, priv
             {job.customerContactName && <><dt>Kontaktná osoba</dt><dd>{job.customerContactName}</dd></>}
             {phone && <><dt>Telefón zákazníka</dt><dd className="tnum"><a href={`tel:${phone.v}`} style={phone.firm ? { color: "var(--text-dim)" } : undefined}>{phone.v}</a>{phone.firm && firmTag}</dd></>}
             {jobExtraContacts(job).map((c, i) => <React.Fragment key={"xc" + i}><dt>{c.label}</dt><dd>{c.meno}{c.meno && c.telefon ? " · " : ""}{c.telefon && <a href={telHref(c.telefon) || undefined} className="tnum">{c.telefon}</a>}</dd></React.Fragment>)}
-            {email && <><dt>Email zákazníka</dt><dd><a href={`mailto:${email.v}`} style={email.firm ? { color: "var(--text-dim)" } : undefined}>{email.v}</a>{email.firm && firmTag}</dd></>}
+            {email && <><dt className="dl-wide">Email zákazníka</dt><dd className="dl-wide"><a href={`mailto:${email.v}`} style={email.firm ? { color: "var(--text-dim)" } : undefined}>{email.v}</a>{email.firm && firmTag}</dd></>}
             {job.cisloZmluvy && <><dt>Číslo zmluvy</dt><dd>{job.cisloZmluvy}</dd></>}
             {job.erpProtocolNumber && <><dt>Rezervácia/Protokol č.</dt><dd>{job.erpProtocolNumber}</dd></>}
-            {missing.length > 0 && <><dt>Doplniť</dt><dd>{can(user, "job_edit") ? <button type="button" onClick={onEdit} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--text)", textDecoration: "underline", cursor: "pointer", textAlign: "left" }}>{missing.join(", ")}</button> : <span style={{ color: "var(--text-dim)" }}>{missing.join(", ")}</span>}</dd></>}
+            {missing.length > 0 && <><dt>Doplniť</dt><dd>{can(user, "job_edit") ? <button type="button" className="fill-link" onClick={onEdit} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--text)", textDecoration: "underline", cursor: "pointer", textAlign: "left" }}>{missing.join(", ")}</button> : <span style={{ color: "var(--text-dim)" }}>{missing.join(", ")}</span>}</dd></>}
           </>;
         })()}
         {/* Šofér vývozu je v súhrne hore — tu len zvoz/dispečer, ak sa nedajú meniť (v1.0.805). */}
@@ -27659,7 +27704,7 @@ function JobDetailModal({ onStockMark, onCancelPaperProtocol, onFixMachine, priv
         {(job.driverId === ONEOFF_DRIVER_ID && job.carrierNote) && <><dt>Vezie (vývoz)</dt><dd>{job.carrierNote}</dd></>}
         {(zvozEditable && job.returnDriverId === ONEOFF_DRIVER_ID && job.returnCarrierNote) && <><dt>Vezie (zvoz)</dt><dd>{job.returnCarrierNote}</dd></>}
         {dispatchers && !dispEditable && <><dt>Dispečer zákazky</dt><dd>{dispD ? `${dispD.name}${dispSubNote}` : "— podľa depa —"}</dd></>}
-        {job.notes && <><dt>Poznámka</dt><dd>{job.notes}</dd></>}
+        {job.notes && <><dt className="dl-wide">Poznámka</dt><dd className="dl-wide" style={{ whiteSpace: "pre-line", overflowWrap: "break-word" }}>{job.notes}</dd></>}
         {(job.supplierPickup || job.supplierReturn) && <><dt>Protokol od dodávateľa</dt><dd>
           {/* chýbajúci = len sivá poznámka, nič neblokuje (Rado 20. 11.); nahrá sa v záložke Protokol */}
           {supDocsMissing.length ? <span style={{ color: "var(--text-dim)" }}>{`Nenahraný${supDocsMissing.length === 1 && (job.supplierPickup && job.supplierReturn) ? ` (${supDocsMissing[0]})` : ""}`}</span>
@@ -31669,7 +31714,7 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
         </div>
         <div className="cal-month" style={{ display: "flex", alignItems: "center", gap: 4, whiteSpace: "nowrap", margin: "0 auto" }}>
           <button type="button" aria-label="Predošlý mesiac" style={navBtn} onClick={() => setMonthOffset((o) => o - 1)}>‹</button>
-          <span style={{ fontSize: 16, fontWeight: 700, minWidth: 120, textAlign: "center", textTransform: "capitalize" }}><span className="cal-m-full">{displayedMonthLabel}</span><span className="cal-m-short">{String(displayedMonthLabel).slice(0, 3)} {String(displayedMonthLabel).slice(-2)}</span></span>
+          <span style={{ fontSize: 16, fontWeight: 700, minWidth: 120, textAlign: "center", textTransform: "capitalize" }}><span className="cal-m-full">{displayedMonthLabel}</span><span className="cal-m-short" style={{ textTransform: "none" }}>{shortMonthLabel(displayedMonthLabel)}</span></span>
           <button type="button" aria-label="Ďalší mesiac" style={navBtn} onClick={() => setMonthOffset((o) => o + 1)}>›</button>
           {(monthOffset !== 0 || displayedMonthLabel !== monthLabel) && (
             <button type="button" className="btn btn-outline" style={{ minHeight: 40, borderColor: "var(--field-line)", marginLeft: 4 }} onClick={goToToday}>Dnes</button>
@@ -32748,33 +32793,46 @@ function ServiceEventDetailModal({ d, damages, portalRequests, onMerge, technici
         panel={<>
       {(protocolLogs || []).filter((p) => p.damageId === d.id).sort(byKeys("-createdAt")).map((p) => (
         <div key={p.id} style={{ marginBottom: 14 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 4 }}>
-            <div style={{ fontSize: 12, color: "var(--text-dim)" }}>
-              Vypísaný protokol — {p.technicianName || "—"} ({nbDates(fmtDate(p.createdAt))}){p.status ? ` · stav: ${p.status}` : ""}
-              {protocolInvoicedLabel(p, d) && <> <span className="badge badge-ok">{protocolInvoicedLabel(p, d)}</span></>}
-              {p.seenAt && <> · vzaté na vedomie: {p.seenBy || "—"}, {fmtDate(baDayOf(p.seenAt))}</>}
-            </div>
-            {onUnassignProtocol && can(user, isExterna ? "external_status" : "damage_status") && (
-              <button className="btn btn-ghost" style={{ fontSize: 11, padding: "3px 8px", color: "var(--danger)", flexShrink: 0 }} onClick={() => onUnassignProtocol(p)}>
-                Vyradiť zo zákazky
-              </button>
-            )}
-            {onAckProtocol && canDeleteProtocol && p.status && p.status !== "Dokončené" && !p.seenAt && (
-              <button className="btn btn-outline" style={{ fontSize: 11, padding: "3px 8px", flexShrink: 0 }} onClick={() => onAckProtocol(p)}>Vzaté na vedomie</button>
-            )}
-            {onDeleteProtocol && canDeleteProtocol && (
-              <button className="btn btn-ghost" style={{ fontSize: 11, padding: "3px 8px", color: "var(--danger)", flexShrink: 0 }} onClick={() => onDeleteProtocol(p)}
-                title={p.erpProcessed || p.invoiced || String(p.invoiceNumber || "").trim() ? "Spracovaný fakturantom — najprv zrušiť spracovanie" : "Zmazať protokol do Koša"}>
-                Zmazať
-              </button>
-            )}
+          <div style={{ fontSize: 12, color: "var(--text-dim)", marginBottom: 6, overflowWrap: "anywhere" }}>
+            Vypísaný protokol — {p.technicianName || "—"} ({nbDates(fmtDate(p.createdAt))}){p.status ? ` · stav: ${p.status}` : ""}
+            {protocolInvoicedLabel(p, d) && <> <span className="badge badge-ok">{protocolInvoicedLabel(p, d)}</span></>}
+            {p.seenAt && <> · vzaté na vedomie: {p.seenBy || "—"}, {fmtDate(baDayOf(p.seenAt))}</>}
           </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button className="btn btn-ghost" onClick={() => openPrintableServiceProtocol(p, [], can(user, "protocol_edit_locked"), isAdminUser(user))}>Zobraziť protokol</button>
-            {p.imageUrl && (
-              <button className="btn btn-ghost" onClick={() => openPhotoLightbox(p.imageUrl)}>Pôvodný snapshot</button>
-            )}
-          </div>
+          {(() => {
+            // 1.1.21 (R1): text na celú šírku, akcie pod ním; „Vyradiť“ a „Zmazať“ (červené) na PC oddelené, na telefóne v ⋯
+            const canUnassign = onUnassignProtocol && can(user, isExterna ? "external_status" : "damage_status");
+            const canDel = onDeleteProtocol && canDeleteProtocol;
+            const delTitle = p.erpProcessed || p.invoiced || String(p.invoiceNumber || "").trim() ? "Spracovaný fakturantom — najprv zrušiť spracovanie" : "Zmazať protokol do Koša";
+            return (
+              <div className="row-acts">
+                <button className="btn btn-ghost" onClick={() => openPrintableServiceProtocol(p, [], can(user, "protocol_edit_locked"), isAdminUser(user))}>Zobraziť protokol</button>
+                {p.imageUrl && (
+                  <button className="btn btn-ghost" onClick={() => openPhotoLightbox(p.imageUrl)}>Pôvodný snapshot</button>
+                )}
+                {onAckProtocol && canDeleteProtocol && p.status && p.status !== "Dokončené" && !p.seenAt && (
+                  <button className="btn btn-outline" onClick={() => onAckProtocol(p)}>Vzaté na vedomie</button>
+                )}
+                {(canUnassign || canDel) && (
+                  <span className="ra-btns ra-pc" style={{ marginLeft: "auto", gap: 12 }}>
+                    {canUnassign && (
+                      <button className="btn btn-ghost" style={{ fontSize: 12, color: "var(--danger)" }} onClick={() => onUnassignProtocol(p)}>Vyradiť zo zákazky</button>
+                    )}
+                    {canDel && (
+                      <button className="btn btn-ghost" style={{ fontSize: 12, color: "var(--danger)" }} onClick={() => onDeleteProtocol(p)} title={delTitle}>Zmazať</button>
+                    )}
+                  </span>
+                )}
+                {(canUnassign || canDel) && (
+                  <span className="ra-mob" style={{ marginLeft: "auto" }}>
+                    <KebabMenu name="Ďalšie akcie protokolu" btnStyle={{ fontSize: 18, padding: "0 12px", minHeight: 44, minWidth: 44, lineHeight: 1 }} label="⋯" actions={[
+                      canUnassign && { label: "Vyradiť zo zákazky", onClick: () => onUnassignProtocol(p), danger: true },
+                      canDel && { label: "Zmazať", onClick: () => onDeleteProtocol(p), danger: true },
+                    ]} />
+                  </span>
+                )}
+              </div>
+            );
+          })()}
         </div>
       ))}
       {!isSimple && onAssignProtocol && can(user, isExterna ? "external_status" : "damage_status") && (
@@ -32892,7 +32950,7 @@ function ServiceEventDetailModal({ d, damages, portalRequests, onMerge, technici
         {d.popis && <><dt>{isSimple ? "Poznámka" : d.type === "predaj" ? "Čo pripraviť" : "Popis poruchy / zákazky"}</dt><dd style={{ whiteSpace: "pre-wrap" }}>{d.popis}</dd></>}
         <DamageWaitingParts d={d} spareParts={spareParts} protocolLogs={protocolLogs} onOpen={onOpenSpareParts} />
         {missing.some((m) => m.onClick) && <><dt>Doplniť</dt><dd>{missing.map((m, i) => <React.Fragment key={m.label}>{i > 0 && ", "}{m.onClick
-          ? <button type="button" onClick={m.onClick} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--text)", textDecoration: "underline", cursor: "pointer", textAlign: "left" }}>{m.label}</button>
+          ? <button type="button" className="fill-link" onClick={m.onClick} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--text)", textDecoration: "underline", cursor: "pointer", textAlign: "left" }}>{m.label}</button>
           : <span style={{ color: "var(--text-dim)" }}>{m.label}</span>}</React.Fragment>)}</dd></>}
       </dl>
         );
@@ -33218,8 +33276,11 @@ function ServiceEventCard({ faults, d, doneProtocol, technicianById, machineById
     <div
       ref={cardRef}
       id={"dmg-row-" + d.id}
-      className="panel"
+      className={`panel${onOpenDetail ? " dmg-tap" : ""}`}
+      // Telefón: ťuk kamkoľvek na kartu otvorí detail ako ťuk na kód stroja (audit M4); tlačidlá a výber v karte ostávajú samostatné.
+      onClick={onOpenDetail ? (e) => { if (!e.target.closest("button, a, input, label, select, textarea, summary, [role=button]") && window.matchMedia("(max-width: 720px)").matches) onOpenDetail(d); } : undefined}
       style={{
+        position: "relative",
         padding: "14px 18px",
         borderRadius: 12,
         opacity: isDone ? 0.7 : 1,
@@ -33228,6 +33289,7 @@ function ServiceEventCard({ faults, d, doneProtocol, technicianById, machineById
         transition: "box-shadow .3s, outline .3s",
       }}
     >
+      {onOpenDetail && <span className="dmg-go" aria-hidden="true">›</span>}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
         <div style={{ display: "flex", gap: 10, alignItems: "flex-start", flex: "1 1 320px", minWidth: 0 }}>
           {selectable && (
@@ -33301,9 +33363,9 @@ function ServiceEventCard({ faults, d, doneProtocol, technicianById, machineById
             {/^Čaká na zvoz: /.test(locationLabel || "") && <>{" "}<span className="spill" style={{ marginLeft: 6, color: "var(--warn-ink, #8a5a00)", background: "var(--warn-bg, #fff4d6)" }} title="Zákazka skončila, ale vrátenie stroja nie je v platforme zapísané — dokončite zvoz na zákazke (alebo nahrajte papierový protokol).">⚠ zvoz nezapísaný</span></>}
           </div>
           {!isSimple && d.poznamkaDispecera && (
-            <div style={{ fontSize: 12, color: "var(--accent)", marginTop: 4, display: "flex", gap: 4 }}>
+            <div style={{ fontSize: 12, color: "var(--text-dim)", marginTop: 4, display: "flex", gap: 4 }} title={`Poznámka dispečera: ${d.poznamkaDispecera}`}>{/* 1.1.21 (M15): sivá, max. 2 riadky, celá v bublinke */}
               <NavIcon id="podpis" size={14} />
-              <span style={{ whiteSpace: "pre-wrap" }}>{d.poznamkaDispecera}</span>
+              <span className="today-clamp2" style={{ whiteSpace: "pre-line", overflowWrap: "anywhere", minWidth: 0 }}>{d.poznamkaDispecera}</span>
             </div>
           )}
           {(d.opravaDatum || d.vykonanaDatum) && (
@@ -36039,7 +36101,7 @@ function ErpMonthlyView({ handoverProtocols, jobById, machineById, onMonthly, on
               <SortTh ls={ls} k="zmluva" style={{ width: 1, whiteSpace: "nowrap" }}>Č. zmluvy</SortTh>
               <SortTh ls={ls} k="protokol" style={{ width: 1, whiteSpace: "nowrap" }}>Č. protokolu</SortTh>
               <SortTh ls={ls} k="obdobie">Obdobie na fakturáciu</SortTh>
-              <SortTh ls={ls} k="dni">Počet dní</SortTh>
+              <SortTh ls={ls} k="dni" style={{ whiteSpace: "nowrap" }}>Počet dní</SortTh>
               <th>Stav</th>
               <th><span className="sr-only">Akcie</span></th>
             </tr>
@@ -36052,17 +36114,16 @@ function ErpMonthlyView({ handoverProtocols, jobById, machineById, onMonthly, on
                 <tr key={h.id}>
                   <td className="td-plain">
                     <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                      {!e && onMonthly && stockWait(r) && <span className="spill spill-wait" title="Dispečer depa ešte neodklikol vyskladnenie stroja v ERP" style={{ flexShrink: 0 }}>Čaká na vyskladnenie</span>}
                       {!e && onMonthly && !stockWait(r) && <input type="checkbox" checked={sel.has(h.id)} onChange={() => toggleSel(h.id)} aria-label={`Označiť na fakturáciu: ${job?.customer || "—"}, stroj ${machine?.code || "—"}`} style={{ marginTop: 3, flexShrink: 0 }} />}
                       <div>
                         {machine?.objekt === "Externý stroj" && job?.machineDisplayName
                           ? <><strong>{job.machineDisplayName}</strong><div className="cell-sub tnum">{machine.code}</div></>
-                          : <><strong className="tnum">{machine?.code || "—"}</strong><div className="cell-sub">{(machine?.type || "—").replace(/(\d) m\b/g, "$1 m")}</div></>}
+                          : <><strong className="tnum" style={{ whiteSpace: "nowrap" }}>{machine?.code || "—"}</strong><div className="cell-sub">{(machine?.type || "—").replace(/(\d) m\b/g, "$1 m")}</div></>}
                       </div>
                     </div>
                   </td>
                   <td data-label="Zákazník"><div>{job?.customer || "—"}{(job?.supplierPickup || job?.supplierReturn) && <ErpSupplierInfo job={job} />}</div></td>
-                  <td data-label="Číslo zmluvy" className="tnum">{job?.cisloZmluvy || <span style={{ color: "var(--text-dim)" }}>—</span>}</td>
+                  <td data-label="Číslo zmluvy" className="tnum" style={{ whiteSpace: "nowrap" }}>{job?.cisloZmluvy || <span style={{ color: "var(--text-dim)" }}>—</span>}</td>
                   <td data-label="Číslo protokolu" className="tnum" style={{ whiteSpace: "nowrap" }}>{h.protocolNumber || <span style={{ color: "var(--text-dim)" }}>—</span>}</td>
                   <td data-label="Obdobie" className="tnum"><div>{/* obdobie a poznámky pod ním ako jeden celok — v karte vedľa popisu, nie v úzkom stĺpci (1.1.0, D-15) */}
                     {nbDates(`${fmtDate(p.from)} – ${fmtDate(p.to)}`)}
@@ -36079,13 +36140,14 @@ function ErpMonthlyView({ handoverProtocols, jobById, machineById, onMonthly, on
                   </div></td>
                   <td data-label="Počet dní" className="tnum">{e?.skip ? <span style={{ color: "var(--text-dim)" }}>—</span> : plural(p.days, "deň", "dni", "dní")}</td>
                   <td data-label="Stav">{/* „Na fakturáciu“ sa neoreže tlačidlami na 1360 (návody 878) — min. šírka cez obsah, td ju v tabuľke ignoruje */}
-                    {!e ? <span className="spill spill-wait" style={{ minWidth: "max-content" }}>Na fakturáciu</span>
+                    {!e && onMonthly && stockWait(r) ? <span className="spill spill-wait" title="Dispečer depa ešte neodklikol vyskladnenie stroja v ERP" style={{ whiteSpace: "normal", borderRadius: 8 }}>Čaká na vyskladnenie</span>
+                      : !e ? <span className="spill spill-wait" style={{ minWidth: "max-content" }}>Na fakturáciu</span>
                       : e.skip ? <span className="spill" style={{ whiteSpace: "normal" }}>Nefakturuje sa tento mesiac — prenesie sa ďalej</span>
                       : <span className="spill spill-done" style={{ whiteSpace: "normal" }}>Vyfakturované za {mName} · {e.invoice}</span>}
                   </td>
                   <td className="td-actions" style={{ textAlign: "right" }}>
                     {/* tlačidlá v 2 riadkoch — v jednom by na 1360 prekryli stĺpec Stav (návody 878) */}
-                    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 6, minWidth: 280 }}>
+                    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 6, whiteSpace: "nowrap" }}>{/* 1.1.21 (R2): bez pevnej min. šírky — tabuľka na 1360 nepretečie panel */}
                     {job && !(h._job && !handoverProtocols.some((x) => x.jobId === job.id)) && <button className="btn btn-ghost" onClick={() => onOpenProtocol(job)}>Náhľad</button>}{" "}
                     {!e ? (<>
                       <button className="btn btn-ghost" onClick={async () => (await askConfirm({ title: "Skutočne vynechať tento mesiac z fakturácie?", message: `${job?.customer || "Prenájom"}${machine?.code ? ` · ${machine.code}` : ""}: za ${mName} sa nebude fakturovať, obdobie sa prenesie do ďalšieho mesiaca. Vrátiť sa to dá cez Zrušiť.`, confirmLabel: "Vynechať mesiac", cancelLabel: "Ponechať" })) && onMonthly(month, [{ id: h.id, rec: { skip: true } }], `Za ${mName} sa nefakturuje — obdobie sa prenesie do ďalšieho mesiaca.`)}>Nefakturovať tento mesiac</button>{" "}
@@ -36159,7 +36221,7 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
   }, [returned, jobById, machineById, showHistory, search, assignments]);
   const readyRows = rows.filter((r) => r.st === "ok");
   // Filter stavu v stĺpci (1.1.19, fakturantka 7. 12.) — len nespracované; pripravené na spracovanie / čaká na kontrolu po vrátení.
-  const ST_LABEL = { ok: "Pripravené na spracovanie", kontrola: "Vrátený — čaká na kontrolu", sklad: "Vrátený — čaká na naskladnenie v ERP" };
+  const ST_LABEL = { ok: "Pripravené na spracovanie", kontrola: "Vrátený — čaká na kontrolu", sklad: "Čaká na naskladnenie" }; // 1.1.21 (R3): krátko, inak zúži stĺpec Zákazník
   const [stFilter, setStFilter] = useState(() => new Set(Object.values(ST_LABEL)));
   // Výber prenájmov do hromadnej faktúry a filter Histórie podľa dátumu spracovania (1.1.20, fakturantka 7. 12.).
   const [sel, setSel] = useState(() => new Set());
@@ -36228,7 +36290,7 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
                   onChange={(e) => setSel(e.target.checked ? new Set(readyVisible.map((r) => r.h.id)) : new Set())} /></th>
               )}
               <SortTh ls={ls} k="stroj">Stroj</SortTh>
-              <SortTh ls={ls} k="zakaznik">Zákazník</SortTh>
+              <SortTh ls={ls} k="zakaznik" style={{ minWidth: 180 }}>Zákazník</SortTh>
               <SortTh ls={ls} k="zmluva" style={{ width: 1, whiteSpace: "nowrap" }}>Č. zmluvy</SortTh>
               <SortTh ls={ls} k="protokol" style={{ width: 1, whiteSpace: "nowrap" }}>Č. protokolu</SortTh>
               <SortTh ls={ls} k="obdobie">Obdobie</SortTh>
@@ -36252,7 +36314,7 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
                 <td className="td-plain">
                   {machine?.objekt === "Externý stroj" && job?.machineDisplayName
                     ? <><strong>{job.machineDisplayName}</strong><div className="cell-sub tnum">{machine.code}</div></>
-                    : <><strong className="tnum">{machine?.code || "—"}</strong><div className="cell-sub">{(machine?.type || "—").replace(/(\d) m\b/g, "$1\u00a0m")}</div></>}
+                    : <><strong className="tnum" style={{ whiteSpace: "nowrap" }}>{machine?.code || "—"}</strong><div className="cell-sub">{(machine?.type || "—").replace(/(\d) m\b/g, "$1\u00a0m")}</div></>}
                 </td>
                 <td data-label="Zákazník">
                   {job?.customer || "—"}
@@ -36292,16 +36354,16 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
                   </>;
                 })()}
                 {showHistory && <td data-label="Faktúra" className="tnum">{h.erpOrderNumber || "—"}{h.erpProcessedAt && <div className="cell-sub">{fmtDate(baDayOf(h.erpProcessedAt))}</div>}</td>}
-                <td className="td-actions" style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                  {job && !(h._job && !handoverProtocols.some((x) => x.jobId === job.id)) && <button className="btn btn-ghost" style={{ background: "var(--panel-2)" }} onClick={() => onOpenProtocol(job)}>Náhľad</button>}{" "}
+                <td className="td-actions" style={{ textAlign: "right" }}><div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 6 }}>{/* 1.1.21 (R3): štítok stavu sa zalomí pod Náhľad, tabuľka nepretečie panel */}
+                  {job && !(h._job && !handoverProtocols.some((x) => x.jobId === job.id)) && <button className="btn btn-ghost" style={{ background: "var(--panel-2)" }} onClick={() => onOpenProtocol(job)}>Náhľad</button>}
                   {!onMark ? null : showHistory ? (
                     <button className="btn btn-outline" onClick={async () => (await askConfirm({ title: "Vrátiť medzi nespracované?", message: "Záznam sa vráti medzi nespracované. Číslo faktúry ostane predvyplnené a dá sa prepísať.", confirmLabel: "Vrátiť" })) && onRevert(h.id)}>Vrátiť</button>
                   ) : (
                     st !== "ok"
-                      ? <span className="spill spill-wait" title={st === "sklad" ? "Dispečer depa ešte neodklikol naskladnenie stroja v ERP (Dnes › ERP: vyskladniť / naskladniť stroj)" : "Spracovať sa dá až po protokole o vrátení a kontrole stroja po vrátení (nafta, motohodiny)"}>{st === "vratenie" ? "Čaká na vrátenie a kontrolu" : st === "sklad" ? ST_LABEL.sklad : "Vrátený — čaká na kontrolu"}</span>
+                      ? <span className="spill spill-wait" style={{ whiteSpace: "normal", borderRadius: 8 }} title={st === "sklad" ? "Dispečer depa ešte neodklikol naskladnenie stroja v ERP (Dnes › ERP: vyskladniť / naskladniť stroj)" : "Spracovať sa dá až po protokole o vrátení a kontrole stroja po vrátení (nafta, motohodiny)"}>{st === "vratenie" ? "Čaká na vrátenie a kontrolu" : st === "sklad" ? ST_LABEL.sklad : "Vrátený — čaká na kontrolu"}</span>
                       : <button className="btn btn-outline" onClick={() => setMarkPrompt({ ids: [h.id], initial: h.erpOrderNumber || "" })}>Spracované</button>
                   )}
-                </td>
+                </div></td>
               </tr>
             ))}
           </tbody>
@@ -37020,6 +37082,7 @@ function TechniciansOverview({ technicians, assignments, machines, damages, week
     const label = check ? `Kontrola · ${machine?.code || "—"} · ${a.phase === "vratenie" ? "po vrátení" : "pred vývozom"}${a.resolved ? " ✓" : ""}`
       : a.kind === "udalost" ? (a.poznamka || a.stroj || "Udalosť") : a.kind ? QUICK_KIND_LABELS[a.kind] || a.kind : (machine?.code || a.stroj || "— stroj neurčený —");
     const clickable = !a.kind || check;
+    const done = !a.kind && !!hasServiceProtocol?.(a); // hotová úloha ✓ a stlmená ako v Kalendári (audit M6)
     // Klik: kontrola → checklist; moja úloha bez protokolu → rovno protokol; inak detail.
     const open = () => {
       if (check) return onInspection(a);
@@ -37037,8 +37100,10 @@ function TechniciansOverview({ technicians, assignments, machines, damages, week
           borderLeft: `2px solid ${a.kind ? "var(--warn)" : linkedDamage ? damageColor(linkedDamage) : "var(--border)"}`,
           cursor: clickable ? "pointer" : "default",
         }}
+        title={done ? "Protokol je vypísaný" : undefined}
       >
-        <span style={{ fontWeight: 600, color: clickable ? "var(--accent)" : "inherit" }}>{label}</span>
+        <span style={{ fontWeight: 600, color: clickable ? "var(--accent)" : "inherit" }}>{label}</span>{done && (() => { const st = (damages || []).find((d) => d.id === a.damageId)?.stav; const wait = st === "caka_diely" || st === "dalsi_zasah" || st === "zavazna_porucha"; // úloha je vykonaná, tiket ešte nemusí byť (agent technik 7. 12.)
+          return <span style={{ color: wait ? "var(--warn)" : "var(--ok)", fontWeight: 600 }}> · ✓ protokol{wait ? ` · ${st === "caka_diely" ? "čaká na diely" : st === "dalsi_zasah" ? "ďalší zásah" : "závažná porucha"}` : ""}</span>; })()}
         {!a.kind && (
           <span style={{ color: "var(--text-dim)" }}>{assignmentLocation(a, machineById) ? " · " + assignmentLocation(a, machineById) : ""}{a.firma ? " · " + a.firma : ""}</span>
         )}
@@ -37454,7 +37519,7 @@ function TechnicianPlanner({ onEventHours, hasServiceProtocol, onAssignDamage, e
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto" }}>
           <button type="button" aria-label="Predošlý mesiac" style={{ minWidth: 40, minHeight: 40, borderRadius: 8, border: "1px solid var(--field-line)", background: "var(--panel)", color: "var(--text)", fontSize: 18, cursor: "pointer" }} onClick={() => goMonth(-1)}>‹</button>
-          <span style={{ fontSize: 16, fontWeight: 700, minWidth: 140, textAlign: "center", textTransform: "capitalize" }}><span className="cal-m-full">{displayedMonthLabel}</span><span className="cal-m-short">{String(displayedMonthLabel).slice(0, 3)} {String(displayedMonthLabel).slice(-2)}</span></span>
+          <span style={{ fontSize: 16, fontWeight: 700, minWidth: 140, textAlign: "center", textTransform: "capitalize" }}><span className="cal-m-full">{displayedMonthLabel}</span><span className="cal-m-short" style={{ textTransform: "none" }}>{shortMonthLabel(displayedMonthLabel)}</span></span>
           <button type="button" aria-label="Ďalší mesiac" style={{ minWidth: 40, minHeight: 40, borderRadius: 8, border: "1px solid var(--field-line)", background: "var(--panel)", color: "var(--text)", fontSize: 18, cursor: "pointer" }} onClick={() => goMonth(1)}>›</button>
           {(monthOffset !== 0 || displayedMonthLabel !== monthLabel) && (
             <button type="button" className="btn btn-outline" style={{ minHeight: 40, borderColor: "var(--field-line)" }} onClick={goToToday}>Dnes</button>
@@ -37505,7 +37570,7 @@ function TechnicianPlanner({ onEventHours, hasServiceProtocol, onAssignDamage, e
                     title={withHoliday(iso, iso)}
                     style={{
                       textAlign: "center",
-                      fontSize: 11,
+                      fontSize: 12,
                       color: isToday ? "var(--accent-dark)" : isWeekend ? "var(--warn)" : "var(--text-dim)", // dnes cez víkend: tmavšia červená kvôli kontrastu na žltom
                       fontWeight: isToday ? 700 : 400,
                       whiteSpace: "nowrap",
@@ -37514,7 +37579,7 @@ function TechnicianPlanner({ onEventHours, hasServiceProtocol, onAssignDamage, e
                       background: isWeekend ? "var(--warn-bg)" : "var(--panel)",
                     }}
                   >
-                    <div style={{ fontSize: 9, textTransform: "uppercase", letterSpacing: ".03em" }}>{DOW_NAMES[dow]}</div>
+                    <div style={{ fontSize: 12, textTransform: "uppercase", letterSpacing: ".03em" }}>{DOW_NAMES[dow]}</div>
                     <div>{d}.{mo}.</div>
                   </div>
                 );
@@ -37526,7 +37591,7 @@ function TechnicianPlanner({ onEventHours, hasServiceProtocol, onAssignDamage, e
               {(i === 0 || planDepoGroup(t) !== planDepoGroup(visibleTechnicians[i - 1])) && (
                 // Oddeľovač depa — štýl ako oddeľovač kategórie v Gantte požičovne (CalendarGrid).
                 <div className="plan-depo-divider" style={{ height: 24, marginBottom: 3, background: "var(--accent-soft, rgba(227,6,19,.10))", borderRadius: 4, borderBottom: "1px solid var(--border)", boxSizing: "border-box" }}>
-                  <div style={{ position: "sticky", left: 0, width: "fit-content", height: "100%", display: "flex", alignItems: "center", padding: "0 10px", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".06em", color: "var(--accent-dark)", borderLeft: "3px solid var(--accent)", whiteSpace: "nowrap", willChange: "transform" }}>
+                  <div style={{ position: "sticky", left: 0, width: "fit-content", height: "100%", display: "flex", alignItems: "center", padding: "0 10px", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".06em", color: "var(--accent-dark)", borderLeft: "3px solid var(--accent)", whiteSpace: "nowrap", willChange: "transform" }}>
                     {planDepoGroup(t)}
                   </div>
                 </div>
@@ -37563,7 +37628,7 @@ function TechnicianPlanner({ onEventHours, hasServiceProtocol, onAssignDamage, e
                     {t.name}
                   </div>
                   {t.depo && (
-                    <div style={{ fontSize: 10, color: "var(--text-dim)", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    <div style={{ fontSize: 12, color: "var(--text-dim)", overflow: "hidden", textOverflow: "ellipsis" }}>
                       {t.depo}
                     </div>
                   )}
@@ -37641,7 +37706,7 @@ function TechnicianPlanner({ onEventHours, hasServiceProtocol, onAssignDamage, e
                             return (
                               <div key={a.id} className="gantt-cell" onClick={quickMode ? handleClick : () => setChecksDay({ technician: t, date: iso, ids: a.__checks.map((x) => x.id) })}
                                 title={`Kontroly stroja (${done}/${a.__checks.length} hotové): ${a.__checks.map((x) => machineById[x.machineId]?.code || "—").join(", ")}`}
-                                style={{ height: 22, borderRadius: 4, background: "#6d28d9", color: "#fff", fontSize: 9, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", cursor: "pointer", padding: "0 4px",
+                                style={{ height: 22, borderRadius: 4, background: "#6d28d9", color: "#fff", fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", cursor: "pointer", padding: "0 4px",
                                   opacity: done === a.__checks.length ? 0.9 : 1, outline: late ? "2px solid var(--danger)" : undefined }}>
                                 <NavIcon id="hladat" size={10} /> {a.__checks.length} · {done}✓
                               </div>
@@ -37683,7 +37748,7 @@ function TechnicianPlanner({ onEventHours, hasServiceProtocol, onAssignDamage, e
                                 borderRadius: 4,
                                 background: bg,
                                 color: "#fff",
-                                fontSize: 10,
+                                fontSize: 12,
                                 fontWeight: 600,
                                 opacity: serviceDone ? 0.5 : (isCheckerInspection && a.resolved) || ezAllDone ? 0.9 : 1,
                                 outline: ezLate || awayWarn ? "2px solid var(--danger)" : undefined,
@@ -37708,7 +37773,7 @@ function TechnicianPlanner({ onEventHours, hasServiceProtocol, onAssignDamage, e
                         <div
                           onClick={handleClick}
                           title={clickTitle}
-                          style={{ height: 12, borderRadius: 3, border: "1px dashed var(--gantt-cell-border)", color: "var(--text-dim)", fontSize: 10, lineHeight: "10px", textAlign: "center", cursor: "pointer" }}
+                          style={{ height: 12, borderRadius: 3, border: "1px dashed var(--gantt-cell-border)", color: "var(--text-dim)", fontSize: 12, lineHeight: "10px", textAlign: "center", cursor: "pointer" }}
                         >
                           +
                         </div>
@@ -40234,19 +40299,41 @@ function ReportTransportIssueModal({ job, machine, onClose, onConfirm }) {
 function ColumnFilterButton({ label, options, selected, onChange, alignRight }) {
   const [open, setOpen] = useState(false);
   const allSelected = options.every((o) => selected.has(o));
+  const wrapRef = useRef(null), btnRef = useRef(null), dropRef = useRef(null), kbOpen = useRef(false);
+  // 1.1.21 (R4): ako KebabMenu — Esc (len filter, nie celé okno), klik mimo a Tab von zavrú; z klávesnice fokus na prvú voľbu.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e) => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); setOpen(false); btnRef.current?.focus(); }
+    };
+    const onFocus = (e) => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", onDown, true);
+    document.addEventListener("touchstart", onDown, true);
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("focusin", onFocus);
+    if (kbOpen.current) dropRef.current?.querySelector("input, button")?.focus();
+    return () => { document.removeEventListener("mousedown", onDown, true); document.removeEventListener("touchstart", onDown, true); document.removeEventListener("keydown", onKey, true); document.removeEventListener("focusin", onFocus); };
+  }, [open]);
   return (
-    <span style={{ position: "relative", display: "inline-block", marginLeft: 4 }}>
+    <span ref={wrapRef} style={{ position: "relative", display: "inline-block", marginLeft: 2, verticalAlign: "middle" }}>
       <button
+        ref={btnRef}
         className="btn btn-ghost"
-        style={{ padding: "1px 5px", fontSize: 11, opacity: allSelected ? 0.7 : 1 }}
-        onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
+        style={{ padding: 0, minWidth: 32, minHeight: 32, display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 11, opacity: allSelected ? 0.7 : 1 }}
+        onClick={(e) => { e.stopPropagation(); kbOpen.current = e.detail === 0; setOpen((v) => !v); }}
         title={`Filter: ${label}`}
         aria-label={`Filter: ${label}`}
+        aria-haspopup="true"
+        aria-expanded={open}
       >
         <NavIcon id="sipka-dole" size={12} />
       </button>
       {open && (
         <div
+          ref={dropRef}
+          role="group"
+          aria-label={`Filter: ${label}`}
           style={{
             position: "absolute", top: "100%", ...(alignRight ? { right: 0 } : { left: 0 }), marginTop: 2, zIndex: 30, // posledný stĺpec: doľava, inak sa oreže (1.1.20)
             background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 8,
@@ -40418,19 +40505,21 @@ function rejectedReason(table, item, msg, job, assignments, myId) {
 }
 // Karta úlohy na „Dnes“ — všetky akcie obrysové; plné červené tlačidlo má len veľká karta (TodayHero) navrchu.
 function TodayCard({ id, tag, tagColor, tagBg, title, sub, problem, actions, children }) {
+  const [main, ...rest] = (actions || []).filter(Boolean);
+  // text v strede ako pri button (k78 dizajn D4)
+  const act = (a, cls) => (a.href
+    ? <a key={a.label} className={`btn ${cls}`} href={a.href} aria-label={a.ariaLabel} {...(a.href.startsWith("tel:") ? {} : { target: "_blank", rel: "noreferrer" })} style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>{a.label === "Zavolať" && <PhoneIcon size={16} />}{a.label}</a>
+    : <button key={a.label} type="button" className={`btn ${cls}`} onClick={a.onClick}>{a.label}</button>);
   return (
     <div id={id} className={`panel${problem ? " today-problem" : ""}`} style={{ padding: 12, marginBottom: 10 }}>
       <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 5, background: tagBg, color: tagColor }}>{problem ? "⚠ " : ""}{tag}</span>
       <div className={problem ? "today-problem-title" : undefined} style={{ fontWeight: 700, fontSize: 15, margin: "6px 0 2px" }}>{nbDates(title)}</div>
       {sub && <div style={{ fontSize: 12.5, color: "var(--text-dim)" }}>{nbDates(sub)}</div>}
       {children}
-      {actions?.length > 0 && (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
-          {actions.filter(Boolean).map((a, i) => (
-            a.href
-              ? <a key={i} className="btn btn-ghost" href={a.href} aria-label={a.ariaLabel} {...(a.href.startsWith("tel:") ? {} : { target: "_blank", rel: "noreferrer" })} style={{ textDecoration: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>{a.label === "Zavolať" && <PhoneIcon size={16} />}{a.label}</a> /* text v strede ako pri button (k78 dizajn D4) */
-              : <button key={i} className="btn btn-ghost" onClick={a.onClick}>{a.label}</button>
-          ))}
+      {main && ( /* hlavná akcia červená na celú šírku, ostatné pod ňou v 2 stĺpcoch — ako na karte Ďalšia (audit M8) */
+        <div className="today-card-acts">
+          {act(main, "btn-accent today-card-main")}
+          {rest.length > 0 && <div className="today-card-more">{rest.map((a) => act(a, "btn-ghost"))}</div>}
         </div>
       )}
     </div>
@@ -40520,9 +40609,18 @@ function PrednavozTag({ t }) {
 }
 function TodayCompactRow({ id, title, sub, sub2, tag, problem, defaultOpen, children }) {
   const [open, setOpen] = useState(!!defaultOpen);
-  if (open) return children;
+  // Po rozbalení / zbalení fokus na kartu / riadok (inak padol na začiatok stránky — audit M11); pri prvom vykreslení nie.
+  const focusRef = useRef(null), toggled = useRef(false), label = useRef(typeof title === "string" ? title : "Úloha");
+  useEffect(() => { if (toggled.current) { toggled.current = false; focusRef.current?.focus({ preventScroll: true }); } }, [open]);
+  const toggle = (v) => { toggled.current = true; setOpen(v); };
+  if (open) return (
+    <div ref={focusRef} tabIndex={-1} role="group" aria-label={`${label.current} — rozbalené`} className="today-row-open">
+      {children}
+      <button type="button" className="sp-link today-row-zbalit" aria-expanded="true" onClick={() => toggle(false)}>Zbaliť <span aria-hidden="true">⌃</span></button>
+    </div>
+  );
   return (
-    <button type="button" id={id} className={`today-row${problem ? " today-problem" : ""}`} onClick={() => setOpen(true)}>
+    <button ref={focusRef} type="button" id={id} aria-expanded="false" className={`today-row${problem ? " today-problem" : ""}`} onClick={(e) => { label.current = e.currentTarget.querySelector("strong")?.textContent || label.current; toggle(true); }}>
       {problem && <span style={{ color: "var(--danger)", display: "inline-flex" }}><NavIcon id="problem" size={20} /></span>}
       <span style={{ flex: 1, minWidth: 0 }}><strong className={problem ? "today-problem-title" : undefined}>{nbDates(title)}</strong>{tag && <span style={{ display: "block", margin: "3px 0 1px" }}>{tag}</span>}{sub && <span className="today-row-sub">{nbDates(sub)}</span>}{sub2 && <span className="today-row-sub">{sub2}</span>}</span>
       <span aria-hidden="true" style={{ fontSize: 22, color: "var(--text-dim)" }}>›</span>
@@ -40591,7 +40689,7 @@ function workHistoryItems({ isDriver, myId, myName, today, jobs, handoverProtoco
       [["vyvoz", j.driverId, h.handoverDone, h.handoverDoneAt || h.handoverDate], ["zvoz", j.returnDriverId, h.returnDone, h.returnDoneAt || h.returnDate]].forEach(([k, drv, done, at]) => {
         const day = done && drv === myId && inWin(at); if (!day) return;
         out.push({ key: k + j.id, day, at: String(at), tag: k === "vyvoz" ? "VÝVOZ" : "ZVOZ", title: [h.machineId ? mcode(h.machineId) : mcode(j.machineId), mtype(h.machineId || j.machineId)].filter(Boolean).join(" · "),
-          sub: [j.customer, h.protocolNumber && `protokol č. ${h.protocolNumber}`].filter(Boolean).join(" · "), open: { kind: "hp", job: j, hp: h } });
+          sub: j.customer || "", pn: h.protocolNumber || "", open: { kind: "hp", job: j, hp: h } });
       });
     });
   } else {
@@ -40609,7 +40707,7 @@ function workHistoryItems({ isDriver, myId, myName, today, jobs, handoverProtoco
     (protocolLogs || []).filter((p) => !p.deletedAt && ((p.technicianIds || []).includes(myId) || (!!myName && String(p.technicianName || "").split(/,\s*/).includes(myName)))).forEach((p) => {
       const day = inWin(p.createdAt); if (!day) return;
       const d = dmg.get(p.damageId), mid = p.machineId || d?.machineId;
-      out.push({ key: p.id, day, at: String(p.createdAt), hours: Number(p.totalHours) || 0, tag: "SERVIS", title: `${mid ? mcode(mid) : d?.stroj || "Servis"}${p.totalHours ? ` · ${fmtMth(p.totalHours)} h` : ""}`,
+      out.push({ key: p.id, day, at: String(p.createdAt), hours: Number(p.totalHours) || 0, tag: "SERVIS", title: `${mid ? mcode(mid) : [d?.code, d?.model].filter(Boolean).join(" · ") || d?.stroj || "Servis"}${p.totalHours ? ` · ${fmtMth(p.totalHours)} h` : ""}`,
         sub: [d?.zakaznik || d?.customer || p.firma, p.status].filter(Boolean).join(" · "), open: { kind: "sp", p } });
     });
   }
@@ -40625,11 +40723,12 @@ function WorkHistoryModal({ items, isDriver, today, onOpen, onClose }) {
       {days.map((d) => { const its = items.filter((x) => x.day === d), h = its.reduce((n, x) => n + (x.hours || 0), 0);
         return (
           <div key={d} style={{ marginBottom: 12 }}>
-            <div className="today-sec" style={{ display: "flex", justifyContent: "space-between" }}><span>{dayLabel(d)}</span><span>{isDriver ? its.length : h ? `${fmtMth(h)} h` : its.length}</span></div>
+            <div className="today-sec" style={{ display: "flex", justifyContent: "space-between" }}><span>{dayLabel(d)}</span><span style={{ textTransform: "none", letterSpacing: "normal" }}>{isDriver ? plural(its.length, "preprava", "prepravy", "prepráv") : h ? `${fmtMth(h)} h` : plural(its.length, "záznam", "záznamy", "záznamov")}</span></div>
             {its.map((x) => (
-              <button key={x.key} type="button" className="card" onClick={() => onOpen(x.open)} style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: "0 10px", alignItems: "center", width: "100%", textAlign: "left", padding: "9px 10px", marginBottom: 6, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 10, cursor: "pointer", color: "var(--text)" }}>
-                <span className="tnum" style={{ fontWeight: 700, color: "var(--ok-text, var(--ok))", minWidth: 40 }}>{tm(x.at)}</span>
-                <span><strong style={{ display: "block" }}><span className="badge" style={{ marginRight: 6 }}>{x.tag}</span>{" "}{x.title}</strong><span className="cell-sub">{x.sub}</span></span>
+              <button key={x.key} type="button" className="card" onClick={() => onOpen(x.open)} style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr) auto", gap: "0 10px", alignItems: "center", width: "100%", minHeight: 44, textAlign: "left", padding: "9px 10px", marginBottom: 6, background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 10, cursor: "pointer", color: "var(--text)" }}>
+                <span className="tnum" style={{ fontWeight: 700, color: "var(--ok)", minWidth: 40 }}>{tm(x.at)}</span>
+                <span style={{ minWidth: 0 }}><strong style={{ display: "block" }}><span className="badge" style={{ marginRight: 6 }}>{x.tag}</span>{" "}{x.title}</strong><span className="cell-sub">{x.sub}{x.pn && <>{x.sub ? " · " : ""}<span style={{ whiteSpace: "nowrap" }}>protokol č. {x.pn}</span></>}</span></span>
+                <span aria-hidden="true" style={{ fontSize: 20, color: "var(--text-dim)", lineHeight: 1 }}>›</span>
               </button>
             ))}
           </div>);
@@ -40667,7 +40766,7 @@ function TodayView({ onHistory, onEventHours, saleTickets, blockedItems, hpDraft
       actions: [{ label: "Odovzdať", onClick: () => onPartHandover(p) }, p.method === "delivery" && p.deliveryAddress && { label: "Navigovať", href: mapsUrl(p.deliveryAddress) }] };
   });
   const asCard = (it) => <TodayCard key={it.key} id={it.domId} tag={it.tag} tagColor={it.tagColor} tagBg={it.tagBg} title={it.title} sub={it.sub} problem={it.problem} actions={it.actions} />;
-  const asRow = (it) => <TodayCompactRow key={it.key} id={it.domId} title={it.rowTitle || it.title} sub={it.rowSub ?? it.sub} problem={it.problem}>{asCard(it)}</TodayCompactRow>;
+  const asRow = (it) => <TodayCompactRow key={it.key} id={it.domId} title={it.rowTitle || it.title} sub={it.rowSub ?? it.sub} sub2={it.rowSub2} problem={it.problem}>{asCard(it)}</TodayCompactRow>;
   const partCards = partItems.map(asCard);
   // Zrušenie (dôvod, kto, kedy) zo servera — lokálny stav má ešte kópiu z fronty bez cancelledAt (k62 terén S1).
   const [rejLive, setRejLive] = useState({});
@@ -40798,10 +40897,17 @@ function TodayView({ onHistory, onEventHours, saleTickets, blockedItems, hpDraft
     const whereBadge = where && <span className={`badge${where === "u zákazníka" ? " badge-info" : where === "čaká na zvoz" ? " badge-warn" : ""}`} style={{ marginLeft: 8, verticalAlign: "middle", whiteSpace: "nowrap" }}>{where}</span>;
     const ct = ticketContact(d, a, m); // komu zavolať (878)
     const ctLine = contactLine(ct && ct.firma && what.includes(ct.firma) ? { ...ct, firma: "" } : ct); // firma raz (v nadpise)
+    // Kolega na tej istej úlohe (tiket, deň) — obaja môžu vypísať protokol (audit M2).
+    const mates = a.damageId ? [...new Set((allAssignments || assignments || []).filter((x) => !x.kind && x.damageId === a.damageId && x.date === a.date && x.technicianId && x.technicianId !== myId && !x.cancelledAt).map((x) => x.technicianId))]
+      .map((id) => (employees || []).find((e) => e.id === id)?.name).filter(Boolean) : [];
+    const matesLine = mates.length ? `Spolu s: ${mates.join(", ")}` : "";
+    const firma = a.firma || d?.customer || "";
     return { key: a.id, tag: late ? `SERVIS · ${fmtDate(a.date)}` : "SERVIS", ...(late ? TODAY_TAG.late : TODAY_TAG.srv), problem: late,
-      title: what, sub: <>{m ? <>{`${m.code}${m.type ? ` (${m.type})` : ""}`}{whereBadge}{place ? ` · ${place}` : ""}</> : [a.stroj, place].filter(Boolean).join(" · ")}{ctLine && <span className="ct-line">{ctLine}</span>}</>,
-      head: m ? <>{m.code}{whereBadge}</> : a.stroj || "Servis", headSmall: m?.type, heroSub: <>{[what, place].filter(Boolean).join(" · ")}{ctLine && <span className="ct-line">{ctLine}</span>}</>,
-      rowTitle: <><span>{`Servis · ${m?.code || a.stroj || "—"}`}</span>{whereBadge}</>, rowSub: [d?.popis || a.poznamka || a.firma || d?.customer, place, ct && [ct.firma && !String(d?.popis || a.poznamka || a.firma || d?.customer || "").includes(ct.firma) && ct.firma, ct.meno, ct.telefon && nbPhone(ct.telefon)].filter(Boolean).join(" · "), late ? `od ${fmtDate(a.date)}` : ""].filter(Boolean).join(" · "),
+      title: what, sub: <>{m ? <>{`${m.code}${m.type ? ` (${m.type})` : ""}`}{whereBadge}{place ? ` · ${place}` : ""}</> : [a.stroj, place].filter(Boolean).join(" · ")}{ctLine && <span className="ct-line">{ctLine}</span>}{matesLine && <span className="ct-line">{matesLine}</span>}</>,
+      head: m ? <>{m.code}{whereBadge}</> : a.stroj || "Servis", headSmall: m?.type, heroSub: <>{[what, place].filter(Boolean).join(" · ")}{ctLine && <span className="ct-line">{ctLine}</span>}{matesLine && <span className="ct-line">{matesLine}</span>}</>,
+      // Riadok: nadpis „stroj · firma“, pod ním popis skrátený ako v Nepridelených (max. 2 riadky, audit M7).
+      rowTitle: <><span>{`Servis · ${m?.code || a.stroj || "—"}${firma ? ` · ${firma}` : ""}`}</span>{whereBadge}</>, rowSub2: matesLine,
+      rowSub: [oneLinePopis(d?.popis || a.poznamka || "", 140), place, ct && [ct.firma && ct.firma !== firma && ct.firma, ct.meno, ct.telefon && nbPhone(ct.telefon)].filter(Boolean).join(" · "), late ? `od ${fmtDate(a.date)}` : ""].filter(Boolean).join(" · "),
       actions: [
         { label: "Vypísať protokol", onClick: () => onProtocol(a) },
         place && { label: "Navigovať", href: mapsUrl(place) },
@@ -41382,7 +41488,7 @@ function todayOfficeModel({ onStockMark, user, myEmployee, today, tomorrow, jobs
     mismatch.forEach((n) => rows.push({ key: n.id, tag: "NESÚLAD DEPA", tone: "red", title: n.message, actions: [{ label: "Vyriešiť", onClick: () => { onReadNotification(n.id); onGo(n.link); } }, { label: "Hotovo", onClick: () => onReadNotification(n.id) }] }));
     portal.forEach((r) => { const j = jobById[r.jobId]; rows.push({ key: r.id, tag: "PORTÁL", tone: "warn", title: `${j.customer || "—"} — ${r.type === "extension" ? `zmena vrátenia na ${fmtDate(r.requestedEndDate)}` : "žiadosť"}`, sub: `${mcode(j.machineId)} · ${r.createdAt ? fmtDate(baDayOf(r.createdAt)) : ""}`, actions: [{ label: "Otvoriť", onClick: () => onOpenJob(j) }] }); });
     ending.forEach((j) => rows.push({ key: j.id + "-end", tag: j.endDate < today ? "PO KONCI" : j.endDate === today ? "KONČÍ DNES" : j.endDate === tomorrow ? "KONČÍ ZAJTRA" : `KONČÍ ${vDay(j.endDate).toUpperCase()}`, tone: j.endDate < today ? "warn" : "info", alert: j.endDate < today && !j.selfReturn && !j.supplierReturn && !j.returnDriverId, // po konci a stroj nemá kto zviezť
-      title: `${j.customer || "—"} · ${mcode(j.machineId)}`, sub: <>koniec {nbDates(fmtDate(j.endDate))}{j.obchodnik ? ` · ${j.obchodnik}` : ""}{j.supplierReturn ? " · zvoz zabezpečuje dodávateľ" : ""}{j.endDate < today && !j.selfReturn && !j.supplierReturn && (j.returnDriverId
+      title: `${mcode(j.machineId)} · ${j.customer || "—"}`, sub: <>koniec {nbDates(fmtDate(j.endDate))}{j.obchodnik ? ` · ${j.obchodnik}` : ""}{j.supplierReturn ? " · zvoz zabezpečuje dodávateľ" : ""}{j.endDate < today && !j.selfReturn && !j.supplierReturn && (j.returnDriverId
         ? <> · zvoz: {driverById[j.returnDriverId]?.name || "—"} · {nbDates(fmtDate(j.pickupDate || j.endDate))}</> /* stav zvozu ako pri obchodníkovom „KONČÍ“ (návrh k34) */
         : <> · <span style={{ color: "var(--danger-text)", fontWeight: 600 }}>zvoz bez šoféra</span></>)}</>,
       actions: [can(user, "job_complete") && { label: "Ukončiť zákazku", onClick: () => onCompleteJob(j) }, { label: "Otvoriť", onClick: () => onOpenJob(j) }] }));
@@ -41524,11 +41630,11 @@ function todayOfficeModel({ onStockMark, user, myEmployee, today, tomorrow, jobs
         sub: [d.handoverDate ? `odovzdanie kupujúcemu ${fmtDate(d.handoverDate)}` : "", d.salesRepName ? `obchodník ${d.salesRepName}` : ""].filter(Boolean).join(" · "),
         actions: [can(user, "damage_assign") && { label: "Prideliť", onClick: () => onAssignDamage(d) }, { label: "Detail", onClick: () => onOpenDamage(d) }] }); });
     toClose.forEach((d) => { const p = doneProtocolOf(protocolLogs, d);
-      rows.push({ key: d.id, grp: "close", tag: ticketKindTag(d), kind: ticketKind(d), tone: "info", title: `${extNoSerialLabel(d) || d.code || "bez stroja"} — ${oneLinePopis(d.popis || "—")}`,
+      rows.push({ key: d.id, grp: "close", tag: ticketKindTag(d), kind: ticketKind(d), tone: "info", title: `${extNoSerialLabel(d) || d.code || "bez stroja"} — ${oneLinePopis(d.popis || "—", 140)}`, // skrátené ako v Nepridelených (audit M7)
         sub: [`protokol ${fmtDate(baDayOf(p.createdAt))}${p.technicianName ? ` · ${p.technicianName}` : ""}`, d.customer || d.location].filter(Boolean).join(" · "),
         actions: [can(user, TICKET_CLOSE_PERM[d.type] || "damage_status") && onCompleteDamage && { label: "Uzavrieť", onClick: () => onCompleteDamage(d) }, { label: "Detail", onClick: () => onOpenDamage(d) }] }); });
     noTermOpen.forEach((d) => { const last = (assignments || []).filter((a) => !a.kind && a.damageId === d.id).sort(byKeys("-date"))[0];
-      rows.push({ key: d.id, grp: "noterm", tag: ticketKindTag(d), kind: ticketKind(d), tone: "warn", title: `${extNoSerialLabel(d) || d.code || "bez stroja"} — ${oneLinePopis(d.popis || "—")}`,
+      rows.push({ key: d.id, grp: "noterm", tag: ticketKindTag(d), kind: ticketKind(d), tone: "warn", title: `${extNoSerialLabel(d) || d.code || "bez stroja"} — ${oneLinePopis(d.popis || "—", 140)}`,
         sub: [damageLabel(d), last?.date ? `posledná úloha ${fmtDate(last.date)}` : "bez úlohy", d.customer || d.location].filter(Boolean).join(" · "),
         actions: [can(user, d.type === "externa" ? "external_assign" : "damage_assign") && { label: "Naplánovať", onClick: () => onAssignDamage(d) }, { label: "Detail", onClick: () => onOpenDamage(d) }] }); });
     // Najnovší protokol otvoreného tiketu nie je „Dokončené“ (Čaká na diely, Nedokončené, Závažná porucha) a servis ho ešte nevzal
@@ -41594,7 +41700,7 @@ function todayOfficeModel({ onStockMark, user, myEmployee, today, tomorrow, jobs
       { n: running.length, label: "Moje bežiace zákazky", tone: "ok", always: true, onClick: () => onGo({ module: "poziciovna", view: "jobs" }) },
     );
     portal.forEach((r) => { const j = jobById[r.jobId]; rows.push({ key: r.id, tag: "PORTÁL", tone: "red", title: `${j.customer || "—"} — ${r.type === "problem" ? "nahlásený problém" : `zmena vrátenia na ${fmtDate(r.requestedEndDate)}`}`, sub: r.type === "problem" ? "rieši servis · info pre vás" : "schvaľuje dispečer · info pre vás", actions: [{ label: "Otvoriť zákazku", onClick: () => onOpenJob(j) }, j.customerPhone && { label: "Zavolať", href: `tel:${j.customerPhone}` }] }); });
-    ending.forEach((j) => rows.push({ key: j.id, tag: j.endDate === today ? "KONČÍ DNES" : `KONČÍ ${fmtDate(j.endDate)}`, tone: "warn", title: `${j.customer || "—"} · ${mcode(j.machineId)}`, sub: j.selfReturn ? "osobné vrátenie v depe" : j.supplierReturn ? "zvoz zabezpečuje dodávateľ" : j.returnDriverId ? "" : "zvoz zatiaľ bez šoféra",
+    ending.forEach((j) => rows.push({ key: j.id, tag: j.endDate === today ? "KONČÍ DNES" : `KONČÍ ${fmtDate(j.endDate)}`, tone: "warn", title: `${mcode(j.machineId)} · ${j.customer || "—"}`, sub: j.selfReturn ? "osobné vrátenie v depe" : j.supplierReturn ? "zvoz zabezpečuje dodávateľ" : j.returnDriverId ? "" : "zvoz zatiaľ bez šoféra",
       actions: [j.customerPhone && { label: "Zavolať", href: `tel:${j.customerPhone}` }, { label: "Otvoriť", onClick: () => onOpenJob(j) }] }));
     resv.forEach((r) => rows.push({ key: r.id, tag: "REZERVÁCIA", tone: "info", title: `${r.customer || "—"} · ${isModelPiece(r) ? r.model : mcode(r.machineId)} od ${fmtDate(r.expectedStart)}`, sub: isModelPiece(r) ? "čaká na pridelenie stroja" : r.status === "pending" ? "čaká na schválenie dispečerom" : "schválená, čaká na zákazku", actions: [{ label: "Otvoriť", onClick: () => onOpenReservation(r) }] }));
   }
@@ -41642,6 +41748,7 @@ function FleetOutlook({ jobs, reservations, damages, handoverProtocols, machineB
   const tight = data.reduce((a, b) => (b.free < a.free ? b : a), data[0]);
   const wd = (d) => new Date(d + "T00:00:00").toLocaleDateString("sk-SK", { weekday: "short" });
   const seg = (n, color) => (n ? <span style={{ display: "block", height: `${(n / total) * 100}%`, background: color }} /> : null);
+  const fleetDayText = (x) => `voľné ${x.free} z ${x.total} · vonku ${x.out}${x.wait ? ` · čaká na vývoz ${x.wait}` : ""} · porucha ${x.broken}${x.prep ? ` · v príprave ${x.prep}` : ""} · rezervácie ${x.res}`;
   return (
     <section className="panel" aria-label="Flotila na 14 dní" style={{ padding: "14px 16px", marginBottom: 16 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
@@ -41656,24 +41763,28 @@ function FleetOutlook({ jobs, reservations, damages, handoverProtocols, machineB
         <span><i style={{ background: "var(--c4)" }} aria-hidden="true" />Rezervácie</span>
         <span><i style={{ background: "var(--c-idle)" }} aria-hidden="true" />Voľné</span>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(14, minmax(0, 1fr))", gap: 6, alignItems: "end", height: 150 }}>
+      {/* Celý graf je jedno tlačidlo do Kalendára (14 drobných tlačidiel viedlo na to isté); rozpis dňa je v texte pod grafom, nielen v bublinke myši (audit M13). */}
+      <button type="button" className="fleet-chart" onClick={() => onGo({ module: "poziciovna", view: "calendar" })}
+        aria-label={`Otvoriť Kalendár. Najmenej voľných ${fmtDate(tight.d)}: ${tight.free} z ${total}`}
+        style={{ display: "block", width: "100%", border: 0, padding: 0, background: "transparent", font: "inherit", color: "inherit", textAlign: "inherit", cursor: "pointer" }}>
+      <span aria-hidden="true" style={{ display: "grid", gridTemplateColumns: "repeat(14, minmax(0, 1fr))", gap: 6, alignItems: "end", height: 150 }}>
         {data.map((x) => (
-          <button key={x.d} onClick={() => onGo({ module: "poziciovna", view: "calendar" })} title={`${fmtDate(x.d)}: vonku ${x.out}${x.wait ? `, čaká na vývoz ${x.wait}` : ""}, porucha ${x.broken}${x.prep ? `, v príprave ${x.prep}` : ""}, rezervácie ${x.res}, voľné ${x.free}`}
-            aria-label={`${fmtDate(x.d)}: voľné ${x.free} z ${x.total}`}
-            style={{ border: 0, padding: 0, background: "transparent", height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", cursor: "pointer", minWidth: 0 }}>
+          <span key={x.d} title={`${fmtDate(x.d)}: ${fleetDayText(x)}`}
+            style={{ height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", minWidth: 0 }}>
             <span className="tnum" style={{ fontSize: 12, fontWeight: 700, marginBottom: 3, color: x.free <= Math.max(1, Math.round(total * 0.1)) ? "var(--danger)" : "var(--text)" }}>{x.free}</span>
             <span style={{ display: "flex", flexDirection: "column", height: "calc(100% - 20px)", borderRadius: "4px 4px 0 0", overflow: "hidden" }}>
               {seg(x.free, "var(--c-idle)")}{seg(x.res, "var(--c4)")}{seg(x.prep, "var(--c-prep)")}{seg(x.broken, "var(--c-bad)")}{seg(x.wait, "var(--s-out)")}{seg(x.out, "var(--c1)")}
             </span>
-          </button>
+          </span>
         ))}
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(14, minmax(0, 1fr))", gap: 6, marginTop: 4 }}>
+      </span>
+      <span aria-hidden="true" style={{ display: "grid", gridTemplateColumns: "repeat(14, minmax(0, 1fr))", gap: 6, marginTop: 4 }}>
         {data.map((x, i) => { const we = [0, 6].includes(new Date(x.d + "T00:00:00").getDay()); return (
           <span key={x.d} style={{ fontSize: 11, textAlign: "center", color: we ? "var(--text-dim)" : "var(--text)", fontWeight: i === 0 ? 700 : 400, lineHeight: 1.2 }}>{wd(x.d)}<br />{Number(x.d.slice(8))}.</span>
         ); })}
-      </div>
-      <div style={{ fontSize: 13, color: "var(--text-dim)", marginTop: 8 }}>Najmenej voľných: <b style={{ color: "var(--text)" }}>{fmtDate(tight.d)}</b> — {plural(tight.free, "stroj", "stroje", "strojov")}. Klik na stĺpec otvorí Kalendár.</div>
+      </span>
+      </button>
+      <div style={{ fontSize: 13, color: "var(--text-dim)", marginTop: 8 }}>Najmenej voľných: <b style={{ color: "var(--text)" }}>{fmtDate(tight.d)}</b> — {fleetDayText(tight)}. Ťuk na graf otvorí Kalendár.</div>
     </section>
   );
 }
@@ -41699,7 +41810,7 @@ function TodayOffice(props) {
           <div style={{ flex: 1 }} />
           {admin && onAskDaily && <button className="btn btn-ghost" onClick={onAskDaily}><NavIcon id="bublina" size={16} /> Čo vyriešiť dnes?</button>}
         </div>
-        <div className="dnes-sub" style={{ fontSize: 13, color: "var(--text-dim)" }}>{weekday.charAt(0).toUpperCase() + weekday.slice(1)} {fmtDate(today)}{myEmployee?.depo && !fakPoz ? ` · depo ${myEmployee.depo}` : ""}{mineNote}</div>
+        <div className="dnes-sub" style={{ fontSize: 13, color: "var(--text-dim)" }}>{weekday.charAt(0).toUpperCase() + weekday.slice(1)} {fmtDate(today)}{srvDepoSeg ? ` · ${srvDepo ? `depo ${srvDepo}` : "všetky depá"}` /* 1.1.21 (M18): aktívny filter, nie depo zamestnanca */ : myEmployee?.depo && !fakPoz ? ` · depo ${myEmployee.depo}` : ""}{mineNote}</div>
       </div>
       <InstallBand />
       {!fakPoz && whoPanel /* fakturant rieši všetky depá — pás depa nepotrebuje (ako podnadpis) */}
@@ -43226,7 +43337,21 @@ function auditChange(e, prevData, nameOf) {
   return out.length > 3 ? `${out.slice(0, 3).join(" · ")} · +${out.length - 3}` : out.join(" · ");
 }
 const AUDIT_OPEN_TYPE = { damages: "damage", jobs: "job", machines: "machine" };
-export const _testAdmin = { auditChange, trashSubline, accountRoleDiffers }; // admin.test.js
+// Stav platformy: čas nočnej úlohy pg_cron (zápis v UTC) ľudsky v čase Bratislavy (1.1.21, K7); iný zápis ostane technický.
+function cronHuman(expr, ref = new Date()) {
+  const f = String(expr || "").trim().split(/\s+/);
+  if (f.length !== 5 || f[2] !== "*" || f[3] !== "*" || !["*", "1-5"].includes(f[4])) return expr;
+  const [mi, ho, , , dw] = f, days = dw === "*" ? "denne" : "v pracovné dni";
+  if (mi === "*" && ho === "*") return dw === "*" ? "každú minútu" : expr;
+  if (!/^\d+$/.test(mi)) return expr;
+  if (ho === "*") return `${dw === "*" ? "každú hodinu" : "v pracovné dni každú hodinu"} (${Number(mi)}. minúta)`;
+  if (!/^\d+(,\d+)*$/.test(ho)) return expr;
+  const at = ho.split(",").map((h) => new Date(Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate(), +h, +mi)));
+  const loc = (d, o) => d.toLocaleString("sk-SK", { timeZone: "Europe/Bratislava", ...o });
+  if (dw !== "*" && at.some((d) => loc(d, { day: "numeric" }).replace(/\D/g, "") !== String(d.getUTCDate()))) return expr; // deň v týždni by sa posunul cez polnoc
+  return `${days} o ${at.map((d) => loc(d, { hour: "numeric", minute: "2-digit" })).join(" a ")}`;
+}
+export const _testAdmin = { auditChange, trashSubline, accountRoleDiffers, cronHuman }; // admin.test.js
 // Úvodný sprievodca — prechádza skutočné obrazovky platformy (prepne modul/záložku) a vysvetlí ich kartičkou dole.
 // Krok s obrazovkou sa ukáže len tomu, kto ju v menu má; roles: null = všetkým.
 const FIELD_ROLES = ["sofer", "externy_sofer", "technik", "veduci_technik_ba"];
@@ -43338,11 +43463,11 @@ function PlatformStatusView({ profiles = [], employees = [], onGo, onOpenUser })
       <TodayTiles tiles={tiles} />
       {box("Nočné úlohy (databáza)", st.cron ? (
         <div style={{ overflowX: "auto" }}><table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr><th style={head}>Úloha</th><th style={head}>Kedy (UTC)</th><th style={head}>Posledný beh</th><th style={head}>Výsledok</th></tr></thead>
+          <thead><tr><th style={head}>Úloha</th><th style={head}>Kedy</th><th style={head}>Posledný beh</th><th style={head}>Výsledok</th></tr></thead>
           <tbody>{st.cron.map((c) => (
             <tr key={c.name}>
               <td style={td}>{c.name}{!c.active && <span className="spill spill-wait" style={{ marginLeft: 6 }}>vypnutá</span>}</td>
-              <td style={td}>{c.schedule}</td>
+              <td style={td} title={`${c.schedule} (UTC)`}>{cronHuman(c.schedule)}</td>
               <td style={td}>{when(c.start)}</td>
               <td style={{ ...td, color: c.status === "succeeded" ? "var(--ok)" : c.status ? "var(--danger)" : "var(--text-dim)" }}>{c.status === "succeeded" ? "OK" : c.status ? `${c.status}${c.message ? ` — ${c.message}` : ""}` : "ešte nebežala"}</td>
             </tr>
@@ -43802,6 +43927,8 @@ function GlobalStyle() {
          .dark trieda na body (nastavovaná v JS podľa darkMode) drží pozadie
          pod appkou správne aj pri "gumovom" overscrolle. */
       html, body { margin: 0; }
+      html { -webkit-tap-highlight-color: transparent; } /* bez sivého záblesku pri ťuknutí — odozvu dáva :active (audit M10) */
+      :is(.today-row, .today-li.click, .dmg-tap):active { background: var(--panel-2); }
       .today-grp { padding: 0; overflow: hidden; margin-bottom: 10px; }
       .today-grp-h { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
       .today-grp-t { flex: 1; display: flex; align-items: center; gap: 10px; padding: 11px 14px; background: none; border: 0; font: inherit; color: var(--text); text-align: left; cursor: pointer; min-height: 48px; }
@@ -43817,18 +43944,18 @@ function GlobalStyle() {
       .today-sec.warn { color: var(--warn); } /* po termíne (revízie, ÚS) — jantárová ako štítky */
       .panel.today-tile { display: flex; flex-direction: column; gap: 2px; text-align: left; font: inherit; color: var(--text); padding: 14px 18px; border-radius: var(--r-lg); box-shadow: none; }
       button.today-tile { cursor: pointer; border-color: var(--line-strong); }
-      button.today-tile:hover { border-color: var(--text-dim); }
+      @media (hover: hover) and (pointer: fine) { button.today-tile:hover { border-color: var(--text-dim); } }
       div.today-tile { border-color: transparent; } /* k36: neklikateľná dlaždica bez rámu — nevyzerá ako tlačidlo */
       button.panel.today-tile { position: relative; padding-right: 40px; } /* .panel.today-tile má vyššiu špecificitu — inak by text siahal pod › */
       .today-tile-go { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 28px; line-height: 1; color: var(--text-dim); }
-      button.today-tile:hover .today-tile-go { color: var(--text); }
+      @media (hover: hover) and (pointer: fine) { button.today-tile:hover .today-tile-go { color: var(--text); } }
       .today-tile-n { font-size: 28px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
       .today-tile-n.problem { color: var(--danger-text); }
       .today-tile-n.warn { color: var(--warn); }
       .today-links { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
       .today-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--panel); color: var(--text); font: inherit; font-size: 14px; white-space: nowrap; text-align: left; }
       button.today-link { cursor: pointer; }
-      button.today-link:hover { border-color: var(--text-dim); }
+      @media (hover: hover) and (pointer: fine) { button.today-link:hover { border-color: var(--text-dim); } }
       .today-link b { font-size: 16px; }
       .today-link b.problem { color: var(--danger-text); }
       .today-link b.warn { color: var(--warn); }
@@ -43838,7 +43965,7 @@ function GlobalStyle() {
       .today-tile.zero .today-tile-n, .today-tile.zero .today-tile-go { color: var(--text-dim); }
       .today-tile.zero { background: transparent; }
       .panel.stat-click { width: 100%; text-align: left; font: inherit; color: var(--text); cursor: pointer; }
-      .panel.stat-click:hover { border-color: var(--text-dim); }
+      @media (hover: hover) and (pointer: fine) { .panel.stat-click:hover { border-color: var(--text-dim); } }
       .panel.stat-click.on { border-color: var(--accent-fill); box-shadow: 0 0 0 1px var(--accent-fill); background: var(--accent-light); }
       @media (max-width: 640px) {
         .today-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
@@ -43855,6 +43982,9 @@ function GlobalStyle() {
       }
       .today-problem { background: var(--danger-bg) !important; }
       .today-problem-title { color: var(--danger-text); }
+      @media (pointer: coarse) { .fill-link { display: inline-flex; align-items: center; min-height: 44px; vertical-align: middle; } } /* 1.1.21 (M23): „Doplniť …“ odkazy na dotyk 44 px */
+      .job-note { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } /* 1.1.21 (M21): Zákazky — poznámka 1 riadok, celá v bublinke */
+      .clamp3 { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } /* zvonček: dlhá správa max. 3 riadky (audit K3) */
       .today-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* dlhé hlásenie z portálu — celé na karte zákazky */
       .today-load { display: block; width: 120px; max-width: 100%; height: 6px; margin-top: 5px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
       .today-load > span { display: block; height: 100%; background: var(--info); }
@@ -43902,9 +44032,16 @@ function GlobalStyle() {
       .rev-wide .rev-cards > .panel > div { row-gap: 8px !important; }
       @media (hover: hover) and (min-width: 1000px) { .rev-wide .rev-cards > .panel .btn { min-height: 36px !important; } }
       @media (min-width: 1000px) { .rev-wide .rev-cards { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); align-items: start; } }
-      .today-li.click:hover { background: var(--panel-2); }
+      @media (hover: hover) and (pointer: fine) { .today-li.click:hover { background: var(--panel-2); } }
       .today-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 16px; margin-bottom: 8px; box-sizing: border-box; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg); font: inherit; font-size: 15px; color: var(--text); text-align: left; cursor: pointer; }
-      .today-row-sub { display: block; font-size: 14px; color: var(--text-dim); }
+      .today-row-sub { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; color: var(--text-dim); } /* max. 2 riadky, celé na karte po ťuknutí (audit M7) */
+      .today-row-open:focus { outline: none; }
+      .today-row-open:focus-visible > :first-child { outline: 2px solid var(--text); outline-offset: 2px; }
+      .today-row-zbalit { display: flex; width: fit-content; align-items: center; gap: 6px; margin: -4px 0 10px auto; }
+      .today-card-acts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+      .today-card-main { width: 100%; min-height: 48px; }
+      .today-card-more { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .today-card-more > :only-child { grid-column: 1 / -1; }
       .spill.prednavoz-tag { background: var(--info-bg); color: var(--info); white-space: normal; }
       @media (max-width: 560px) { .xcontact { grid-template-columns: 1fr auto !important; } .xcontact > input:nth-child(1) { grid-row: 1; grid-column: 1; } .xcontact > button { grid-row: 1; grid-column: 2; } .xcontact > input:nth-child(2), .xcontact > input:nth-child(3) { grid-column: 1 / -1; } }
       .sync-strip { background: var(--s-wait-bg); color: var(--s-wait); font-size: 14px; font-weight: 600; padding: 8px 24px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -43993,11 +44130,12 @@ function GlobalStyle() {
       .side-menu-wrap .side-menu { width: 212px; }
       .side-menu-wrap.collapsed .side-menu { width: 56px; }
       .side-menu-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 8px; }
+      .side-menu-scroll.more-below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent); } /* 1.1.21 (M22): náznak, že menu pokračuje */
       .side-menu-foot { flex-shrink: 0; padding: 6px 8px 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 1px; }
       .nav-sec { font-family: 'Barlow Condensed', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); margin: 14px 10px 4px; }
       .nav-sec-line { height: 1px; background: var(--border); margin: 8px 4px; }
       .nav-it { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: none; background: transparent; border-radius: var(--r-md); font: inherit; font-size: var(--fs-base); color: var(--text); cursor: pointer; text-align: left; position: relative; }
-      .nav-it:hover { background: var(--panel-2); }
+      @media (hover: hover) and (pointer: fine) { .nav-it:hover { background: var(--panel-2); } }
       .nav-it.active { background: var(--accent-light); color: var(--accent-dark); font-weight: 700; }
       .nav-it.nav-sub { padding-left: 38px; font-size: var(--fs-sm); }
       .nav-it.nav-dim { color: var(--text-dim); font-size: 12px; }
@@ -44175,8 +44313,16 @@ function GlobalStyle() {
         padding: 8px 10px; font-size: 13px; font-family: 'Barlow', sans-serif; cursor: pointer;
         border-radius: 5px; text-decoration: none;
       }
-      .kebab-item:hover { background: var(--panel-2); }
+      @media (hover: hover) and (pointer: fine) { .kebab-item:hover { background: var(--panel-2); } }
       .kebab-drop { box-shadow: 0 10px 28px rgba(0,0,0,.18); }
+      /* 1.1.21 (R1): riadok „text + akcie“ — text na celú šírku, akcie pod ním so zalamovaním; na telefóne vedľajšie akcie v ⋯ */
+      .row-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+      .row-acts > .ra-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      .row-acts .ra-mob { display: none; }
+      @media (max-width: 720px), (max-width: 1000px) and (pointer: coarse) and (hover: none) {
+        .row-acts .ra-pc { display: none; }
+        .row-acts .ra-mob { display: inline-block; }
+      }
 
       .mobile-nav-overlay { position: fixed; inset: 0; z-index: 300; display: flex; }
       .mobile-nav-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.4); }
@@ -44280,11 +44426,11 @@ function GlobalStyle() {
       /* Depo filter chipy — na desktope plný názov, na mobile skratka (BA/NR/ZV/ZA/PO/EXT), nech je to jednotné so ganttom. */
       .depo-chip-short { display: none; }
       .btn-accent { background: var(--accent-fill); color: #fff; }
-      .btn-accent:hover { background: var(--accent-fill-hover); }
+      @media (hover: hover) and (pointer: fine) { .btn-accent:hover { background: var(--accent-fill-hover); } }
       /* v1.0.805: neaktívne hlavné tlačidlo čitateľné (aj v tmavom režime) — sivé, nie bledočervené. */
       .btn-accent:disabled { background: var(--s-neutral-bg); color: var(--text-dim); border-color: var(--field-line); cursor: not-allowed; } /* k36: rám, nech nesplynie so sivou pätičkou */
       .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
-      .btn-ghost:hover { border-color: var(--text-dim); background: var(--panel-2); }
+      @media (hover: hover) and (pointer: fine) { .btn-ghost:hover { border-color: var(--text-dim); background: var(--panel-2); } }
       /* .badge = typ alebo poznámka (Vývoz, dovolenka…), 12 px vetou; farby = rovnaké tóny ako .spill-* (jeden stav = jedna farba). */
       .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-sm); font-family: 'Barlow', sans-serif; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .02em; background: var(--s-neutral-bg); color: var(--s-neutral); }
       .badge-ok { background: var(--s-done-bg); color: var(--s-done); }
@@ -44304,7 +44450,7 @@ function GlobalStyle() {
         background: transparent; border: none; color: var(--text-dim); font-size: 22px; line-height: 1; cursor: pointer;
         transition: background .15s ease, color .15s ease; flex-shrink: 0;
       }
-      .modal-close-x:hover { background: var(--panel-2); color: var(--text); }
+      @media (hover: hover) and (pointer: fine) { .modal-close-x:hover { background: var(--panel-2); color: var(--text); } }
       /* Toast s potvrdením odoslania — vpravo dole ako hlášky (hlavička ostáva voľná), sám zmizne po pár
          sekundách. z-index 250: nad kartami (160/170), pod dropdown/notif. (200+). */
       .app-toast {
@@ -44325,6 +44471,16 @@ function GlobalStyle() {
       /* Karty s "eyebrow" titulkom (identita — zákazka, rezervácia, stroj,
          zákazník, auto) — horný toolbar riadok oddelený čiarou, mierne
          záporný margin nech siaha až po okraj panelu ako pri iných kartách. */
+      .modal-bar-t { display: none; }
+      .dmg-go, .fchip-mob { display: none; }
+      @media (max-width: 720px) {
+        .dmg-tap { cursor: pointer; padding-right: 34px !important; }
+        .app-shell .fchip-mob { display: inline-flex !important; align-items: center; gap: 6px; }
+        /* Posuvné pásy: jemné stmavnutie pravého okraja (odrezané slovo nepôsobí ako chyba); medzera na konci — posledná položka sa dá dotiahnuť mimo stmavnutia (audit K10). */
+        .app-shell :is(.chip-scroll, .mbar > .mbar-row2, .stat-chips-m, .utabs, .today-links) { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+        .app-shell :is(.chip-scroll, .mbar > .mbar-row2, .stat-chips-m, .utabs, .today-links)::after { content: ""; flex: 0 0 20px; }
+        .dmg-go { display: block; position: absolute; right: 12px; top: 12px; font-size: 24px; line-height: 1; color: var(--text-dim); }
+      }
       .modal-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin: -20px -20px 14px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
       .modal-title-block { margin-bottom: 16px; }
       .modal-eyebrow { font-family: 'Barlow Condensed', sans-serif; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text-dim); margin-bottom: 2px; }
@@ -44427,7 +44583,7 @@ function GlobalStyle() {
         .dnes-hero:has(.dnes-report) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
         .dnes-hero:has(.dnes-report) > .dnes-hero-row { display: contents !important; } /* prebije inline flex riadku */
         .dnes-hero:has(.dnes-report) > .dnes-sub { flex: 1 1 100%; }
-        .dnes-hero .dnes-report { order: 1; flex: 1 1 100%; margin-top: 8px; }
+        .dnes-hero:has(.dnes-report) .btn { order: 1; flex: 1 1 0; min-width: 0; margin-top: 8px; align-self: stretch; } /* História a Výkaz vedľa seba, rovnako veľké (audit K2) */
       }
       .btn:active:not(:disabled) { transform: scale(.97); }
       .row-saved > td, div.row-saved { animation: row-saved 1.6s ease-out; }
@@ -44469,7 +44625,7 @@ function GlobalStyle() {
       /* Segmentovaný prepínač (stav/depo/doprava) — aktívne čierne, ostatné biele. */
       .stat-info { display: inline-block; vertical-align: middle; margin-left: 4px; }
       .stat-info-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -8px 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-dim); cursor: pointer; }
-      .stat-info-btn:hover, .stat-info-btn[aria-expanded="true"] { color: var(--text); background: var(--panel-2); }
+      .stat-info-btn[aria-expanded="true"] { color: var(--text); background: var(--panel-2); } @media (hover: hover) and (pointer: fine) { .stat-info-btn:hover { color: var(--text); background: var(--panel-2); } }
       .stat-info-pop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 12px; right: 12px; max-width: 560px; padding: 12px 14px; background: var(--panel); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.18); font-size: 13px; font-weight: 400; line-height: 1.5; cursor: auto; white-space: normal; }
       .chart-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; margin-bottom: 10px; }
       .chart-legend span, .stack-legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -44539,7 +44695,7 @@ function GlobalStyle() {
       }
       .seg-n { margin-left: 6px; font-variant-numeric: tabular-nums; opacity: .75; }
       .fchip { min-height: 36px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--r-pill); background: var(--panel); font: inherit; font-size: 14px; color: var(--text); cursor: pointer; display: inline-flex; align-items: center; }
-      .fchip:hover { border-color: var(--text); }
+      @media (hover: hover) and (pointer: fine) { .fchip:hover { border-color: var(--text); } }
       .fchip.on { background: var(--text); color: var(--panel); border-color: var(--text); }
       .fchip.problem { background: var(--danger-bg); color: var(--danger-text); border-color: transparent; font-weight: 600; }
       .fchip.overdue { background: var(--s-wait-bg); color: var(--s-wait); border-color: transparent; font-weight: 600; }
@@ -44557,7 +44713,7 @@ function GlobalStyle() {
       .spill-problem { background: var(--danger-bg); color: var(--danger-text); }
       :is(.row-problem, .today-problem) .spill-problem { background: var(--panel); } /* na ružovom riadku biely štítok (ako na Dnes) */
       .btn-outline { background: var(--panel); border: 1px solid var(--control-line); color: var(--text); }
-      .btn-outline:hover { background: var(--panel-2); border-color: var(--text); }
+      @media (hover: hover) and (pointer: fine) { .btn-outline:hover { background: var(--panel-2); border-color: var(--text); } }
       .btn-link { border: 0; background: none; padding: 0; min-height: 32px; font: inherit; color: var(--text); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; text-align: left; }
       .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
       .cell-sub { font-size: 13px; color: var(--text-dim); margin-top: 2px; }
@@ -44567,7 +44723,7 @@ function GlobalStyle() {
       .jobs-table th { font-family: 'Barlow Condensed', sans-serif; font-size: 14px; font-weight: 600; letter-spacing: .05em; background: var(--panel); padding: 12px; }
       /* Triedenie kliknutím na hlavičku (1.0.873) — tlačidlo vyzerá ako text hlavičky. */
       .th-sort { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; text-align: inherit; cursor: pointer; }
-      .th-sort:hover { color: var(--accent); }
+      @media (hover: hover) and (pointer: fine) { .th-sort:hover { color: var(--accent); } }
       .sort-sel { display: none; flex: none; height: 40px; font-size: 14px; padding: 0 8px; border-radius: 8px; color: var(--text); border: 1px solid var(--control-line); background: var(--panel); max-width: 100%; }
       .sort-sel.ss-always { display: inline-block; }
       @media (max-width: 1100px) { .sort-sel.ss-900 { display: inline-block; } }
@@ -44575,6 +44731,11 @@ function GlobalStyle() {
       .jobs-table td { font-size: 15px; padding: 12px; vertical-align: middle; }
       .jobs-table th:first-child, .jobs-table td:first-child { padding-left: 20px; }
       .jobs-table th:last-child, .jobs-table td:last-child { padding-right: 20px; }
+      @media (min-width: 1281px) { /* 1.1.21 (R2): 8 stĺpcov Mesačnej fakturácie sa na 1360 zmestí do panelu (pod 1280 sú karty) */
+        .jobs-table.erp-month th, .jobs-table.erp-month td { padding-left: 10px; padding-right: 10px; }
+        .jobs-table.erp-month th:first-child, .jobs-table.erp-month td:first-child { padding-left: 20px; }
+        .jobs-table.erp-month th:last-child, .jobs-table.erp-month td:last-child { padding-right: 20px; }
+      }
       @media (min-width: 900px) { .sp-table th, .sp-table td { padding-left: 8px; padding-right: 8px; } } /* Náhradné diely: 11 stĺpcov na 1360 px */
       /* Náhradné diely (k36): tri tabuľky s rovnakými šírkami stĺpcov pod sebou, hlavičky v jednom riadku; ⧉ len pri prechode myšou. */
       @media (min-width: 1200px) {
@@ -44666,7 +44827,7 @@ function GlobalStyle() {
       /* Plán servisu › Prehľad 5 dní na mobile: dni technika pod sebou namiesto vodorovného posúvania (k66 dizajn D3). */
       @media (max-width: 600px) { .plan5-grid { grid-template-columns: minmax(0, 1fr) !important; } .plan5-day { min-width: 0 !important; border-right: 0 !important; } .plan5-day + .plan5-day { border-top: 1px solid var(--border); } }
       @media (max-width: 400px) { .dmg-acts { gap: 6px !important; } .dmg-acts > .btn { padding-left: 10px; padding-right: 10px; } } /* 360 px: Prideliť + Vypísať protokol + ⋯ v jednom riadku */
-      .jobs-table tr.row-click:not(.row-problem, .row-warn):hover td { background: var(--panel-2); }
+      @media (hover: hover) and (pointer: fine) { .jobs-table tr.row-click:not(.row-problem, .row-warn):hover td { background: var(--panel-2); } }
       .jc-report-m { display: none; }
       .tr-filt2 { display: contents; }
       .side-dl-edit { background: var(--panel-2); border-radius: 12px; padding: 0 14px; }
@@ -44684,7 +44845,7 @@ function GlobalStyle() {
       .qs-tile.red .qs-tile-s { color: var(--danger-text); font-weight: 700; }
       .tr-date { border: 0; background: none; padding: 4px 6px; margin-left: -6px; min-height: 36px; border-radius: var(--r-md); font: inherit; font-weight: 600; color: var(--text); cursor: pointer; }
       .tr-date span { color: var(--text-dim); }
-      .tr-date:hover { background: var(--panel-2); }
+      @media (hover: hover) and (pointer: fine) { .tr-date:hover { background: var(--panel-2); } }
       .tr-row select.tr-assign { min-height: 44px; border: 2px solid var(--danger); font-weight: 700; color: var(--text); }
       /* Formuláre (v1.0.794): popisky 14 px, polia 44 px (mobil 48 px), spodná lišta FormFoot, rámiky, kroky, checklist. */
       .fld { margin-bottom: 14px; min-width: 0; }
@@ -44697,9 +44858,9 @@ function GlobalStyle() {
       .ff-btns { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; align-items: center; }
       .job-form-foot .miss-pill { flex: 0 1 auto; }
       .btn-black { background: var(--text); color: var(--panel); border-color: var(--text); }
-      .btn-black:hover { opacity: .88; }
+      @media (hover: hover) and (pointer: fine) { .btn-black:hover { opacity: .88; } }
       .btn-danger-outline { background: var(--panel); border: 1px solid var(--danger); color: var(--danger-text); }
-      .btn-outline:disabled, .btn-danger-outline:disabled, .btn-black:disabled { opacity: .45; cursor: not-allowed; }
+      .btn-outline:disabled, .btn-danger-outline:disabled, .btn-black:disabled, .btn-ghost:disabled { opacity: .45; cursor: not-allowed; } /* 1.1.21 (M17): aj btn-ghost */
       .fnote { border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.4; margin-bottom: 14px; }
       .fnote-i { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
       .fnote-y { background: var(--s-wait-bg); color: var(--s-wait); }
@@ -44765,7 +44926,7 @@ function GlobalStyle() {
       .flist { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
       .flist > button { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 14px; border: 0; border-top: 1px solid var(--border); background: var(--panel); font: inherit; font-size: 15px; color: var(--text); text-align: left; cursor: pointer; }
       .flist > button:first-child { border-top: 0; }
-      .flist > button:hover, .flist > button.on { background: var(--panel-2); }
+      .flist > button.on { background: var(--panel-2); } @media (hover: hover) and (pointer: fine) { .flist > button:hover { background: var(--panel-2); } }
       .flist small { color: var(--text-dim); font-size: 14px; }
       /* Riadky zoznamu v okne (v1.0.795): deň technika, výdaj dielov, telefónny zoznam, merania EZ… */
       .frow { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; min-height: 56px; }
@@ -45020,11 +45181,11 @@ function GlobalStyle() {
       .utabs { display: flex; gap: 22px; border-bottom: 1px solid var(--border); margin-top: 6px; overflow-x: auto; }
       @media (max-width: 720px) { .utabs { gap: 14px; } .utab { font-size: 14px !important; } } /* „Časová os“ sa zmestí na mobile */
       .utab { flex-shrink: 0; padding: 10px 0; border: none; border-bottom: 2px solid transparent; background: transparent; font: inherit; font-size: 15px; color: var(--text-dim); cursor: pointer; white-space: nowrap; }
-      .utab:hover { color: var(--text); }
+      @media (hover: hover) and (pointer: fine) { .utab:hover { color: var(--text); } }
       .utab.active { border-bottom-color: var(--accent); color: var(--text); font-weight: 700; }
       .side-dl { margin: 0; display: grid; grid-template-columns: 170px minmax(0, 1fr); }
       /* Širšia karta sprava (879): údaje v dvoch stĺpcoch, aby karta nebola prázdna (dvojica popis–hodnota ostáva spolu). */
-      @media (min-width: 1334px) { .modal-side-panel .side-dl:not(.side-dl-edit):not(.side-dl-list):not(.merge-col .side-dl) { grid-template-columns: 150px minmax(0, 1fr) 150px minmax(0, 1fr); column-gap: 24px; } .modal-side-panel .side-dl:not(.side-dl-edit):not(.side-dl-list) select { min-width: 0; } } /* karta ≥ 800 px */
+      @media (min-width: 1334px) { .modal-side-panel .side-dl:not(.side-dl-edit):not(.side-dl-list):not(.merge-col .side-dl) { grid-template-columns: 150px minmax(0, 1fr) 150px minmax(0, 1fr); column-gap: 24px; } .modal-side-panel .side-dl dt.dl-wide { grid-column: 1; } .modal-side-panel .side-dl dd.dl-wide { grid-column: 2 / -1; } /* 1.1.21 (M20): dlhé polia (poznámka, e-mail) na celú šírku karty */ .modal-side-panel .side-dl:not(.side-dl-edit):not(.side-dl-list) select { min-width: 0; } } /* karta ≥ 800 px */
       .side-dl dt { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--border); color: var(--text-dim); font-size: 14px; }
       .side-dl dd { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 15px; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
       .side-dl dd:has(select) { padding: 7px 0; }
@@ -45079,7 +45240,7 @@ function GlobalStyle() {
       /* Tabuľka vo vlastnom rolovacom/orezanom kontajneri: sticky top sa ráta od kontajnera, nie od hlavičky stránky — inak hlavička vlezie do riadkov. */
       [style*="overflow"] th { top: 0; }
       td { padding: 9px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
-      tr:hover td { background: var(--accent-light); }
+      @media (hover: hover) and (pointer: fine) { tr:hover td { background: var(--panel-2); } }
 
       /* ══════════════════════════════════════════════════════
          MOBILE — telefóny a malé tablety
@@ -45231,7 +45392,7 @@ function GlobalStyle() {
         .sp-nav .sp-steps { flex-direction: column; gap: 4px; }
         .sp-nav .sp-steps button { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 14px; border-radius: 12px; font-size: 16px; font-weight: 600; text-align: left; }
         .sp-nav .sp-steps button.on { background: var(--accent-light); color: var(--accent-dark); }
-        .sp-nav .sp-steps button:hover:not(.on) { background: var(--panel-2); }
+        @media (hover: hover) and (pointer: fine) { .sp-nav .sp-steps button:hover:not(.on) { background: var(--panel-2); } }
         .sp-saved { margin-top: auto; padding: 0 14px; }
         .sp-strip-nav, .sp-saved-top { display: none; }
         .sp-main { max-width: 820px; }
@@ -45505,6 +45666,10 @@ function GlobalStyle() {
            riadok telefónu a × sa dala schovať za hodiny/batériu, nedalo sa
            na ňu kliknúť. Safe-area medzera nad ňou tak ostáva zachovaná. */
         .modal-toolbar { margin: -12px -12px 14px !important; }
+        .modal-toolbar:has(.modal-bar-t) { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6; background: var(--panel); }
+        .modal-panel:has(> .modal-toolbar .modal-bar-t) { align-self: flex-start; } /* okno vysoké ako obsah — inak lepkavá lišta odíde s výškou obrazovky */
+        .modal-toolbar:has(.modal-bar-t) > div { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap !important; }
+        .modal-bar-t { display: block; flex: 1 1 auto; min-width: 0; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; font-size: 15px; }
         .modal-header :is(h2, h3) { font-size: 20px !important; }
         /* Formuláre (v1.0.794) na mobile: polia 48 px, lišta ukotvená dole na celú šírku. */
         .modal-panel:not(.modal-side-panel) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not([type=range]), select) { min-height: 48px; font-size: 16px; }
@@ -45667,6 +45832,7 @@ function GlobalStyle() {
       .maskot-fab { position: fixed; right: 0; top: 66%; transform: translateY(-50%); z-index: 261; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 9px 3px; border: 0; border-radius: 7px 0 0 7px; background: var(--accent-fill); color: #fff; font: 600 12px Barlow, sans-serif; cursor: pointer; box-shadow: -2px 2px 8px rgba(0,0,0,.16); }
       .maskot-fab span { writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: .04em; }
       .maskot-fab.open { right: min(400px, calc(100vw - 24px)); }
+      @media (max-width: 720px) { .maskot-fab { display: none !important; } } /* telefón: maSKot je v ponuke Viac (audit K8) */
       body.has-open-modal .maskot-panel { display: none !important; } /* otvorené okno (karta) má prednosť; panel sa vráti po jeho zatvorení */
       @media (max-width: 768px), (max-width: 1000px) and (max-height: 500px) { .maskot-fab.open { display: none !important; } } /* na mobile otvorený panel zatvára × (úzka úchytka je na dotyk malá) */
       .maskot-fab:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
@@ -45706,10 +45872,10 @@ function GlobalStyle() {
       .mf-inline { display: contents; }
       @media (max-width: 720px) {
         .app-shell .seg[aria-label="Depo"]:has(+ .depo-sel-mob) { display: none !important; }
-        .app-shell .depo-sel-mob { display: block !important; width: auto; min-width: 92px; max-width: 132px; height: 44px; flex: 0 0 auto; font-weight: 700; font-size: 15px !important; padding: 0 24px 0 12px !important; border-radius: 10px; color: var(--bg) !important; background-color: var(--text) !important; border-color: var(--text) !important; -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--bg) 50%), linear-gradient(135deg, var(--bg) 50%, transparent 50%) !important; background-position: calc(100% - 15px) 52%, calc(100% - 10px) 52% !important; background-size: 5px 5px !important; background-repeat: no-repeat !important; }
+        .app-shell .depo-sel-mob { display: block !important; width: auto; min-width: 92px; max-width: 132px; height: 44px; flex: 0 0 auto; font-weight: 700; font-size: 16px !important; padding: 0 24px 0 12px !important; border-radius: 10px; color: var(--bg) !important; background-color: var(--text) !important; border-color: var(--text) !important; -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--bg) 50%), linear-gradient(135deg, var(--bg) 50%, transparent 50%) !important; background-position: calc(100% - 15px) 52%, calc(100% - 10px) 52% !important; background-size: 5px 5px !important; background-repeat: no-repeat !important; }
         .app-shell .mf-inline { display: none; }
         .app-shell .mf-btn { display: inline-flex !important; align-items: center; gap: 6px; height: 44px; padding: 0 12px; border: 1px solid var(--field-line); border-radius: 10px; background: var(--panel); color: var(--text); font: inherit; font-weight: 600; font-size: 15px; flex: 0 0 auto; white-space: nowrap; }
-        .mf-n { background: var(--accent); color: #fff; border-radius: 10px; padding: 0 6px; font-size: 12px; line-height: 18px; }
+        .mf-n { background: var(--accent-fill); color: #fff; border-radius: 10px; padding: 0 6px; font-size: 12px; line-height: 18px; }
         .mf-body { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
         .mf-body > *, .mf-body select, .mf-body .seg { width: 100% !important; max-width: none !important; margin: 0 !important; }
         .mf-body .seg { display: flex !important; }
@@ -45788,11 +45954,13 @@ function GlobalStyle() {
         .app-shell .cal-bar { flex-wrap: nowrap !important; gap: 4px !important; align-items: center !important; }
         .app-shell .cal-bar:has(.list-search-mobile-open) { flex-wrap: wrap !important; }
         .app-shell .cal-bar .seg[aria-label="Depo"], .app-shell .cal-bar > div > .gantt-zoom, .app-shell .cal-bar .cal-legend-btn { display: none !important; }
-        .app-shell .cal-bar .cal-depo-sel { display: block !important; order: 1; flex: 0 1 auto; width: auto; width: 100px; min-width: 0; height: 44px; font-weight: 700; font-size: 15px !important; padding: 0 22px 0 10px !important; text-overflow: ellipsis; -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--bg) 50%), linear-gradient(135deg, var(--bg) 50%, transparent 50%) !important; background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52% !important; background-size: 5px 5px !important; background-repeat: no-repeat !important; background-color: var(--text) !important; color: var(--bg) !important; border-color: var(--text) !important; border-radius: 10px; }
+        .app-shell .cal-bar .cal-depo-sel { display: block !important; order: 1; flex: 0 1 auto; width: auto; width: 100px; min-width: 0; height: 44px; font-weight: 700; font-size: 16px !important; padding: 0 22px 0 10px !important; text-overflow: ellipsis; -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--bg) 50%), linear-gradient(135deg, var(--bg) 50%, transparent 50%) !important; background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52% !important; background-size: 5px 5px !important; background-repeat: no-repeat !important; background-color: var(--text) !important; color: var(--bg) !important; border-color: var(--text) !important; border-radius: 10px; }
         .app-shell .cal-bar > .cal-month { order: 2; flex: 1 1 auto; justify-content: space-between; margin: 0 !important; min-width: 0; gap: 2px !important; }
         .app-shell .cal-bar > .cal-month > span { min-width: 0 !important; flex: 1 1 auto; }
-        .app-shell .cal-bar > .cal-month > button { min-height: 44px !important; min-width: 36px !important; width: 36px; padding: 0 !important; flex: 0 0 auto; }
-        .app-shell .cal-bar > .cal-month > span { overflow: hidden; text-overflow: ellipsis; font-size: 15px !important; }
+        .app-shell .cal-bar > .cal-month > button { min-height: 44px !important; min-width: 44px !important; width: 44px; padding: 0 !important; flex: 0 0 auto; }
+        .app-shell .cal-bar > .cal-month > span { overflow: hidden; font-size: 15px !important; }
+        /* „dec. 2026“ (audit M5): pri šípkach 44 px na úzkom telefóne radšej na 2 riadky než odrezané */
+        .app-shell :is(.cal-bar > .cal-month, .plan-bar > div:last-child) > span { white-space: normal !important; line-height: 1.1; overflow-wrap: normal; }
         .app-shell .cal-bar > .cal-month > .btn { display: none; } /* „Dnes“ je na mobile v ⚙ (Prejsť na dnešok) — riadok ostane jeden */
         .app-shell .cal-bar :is(.list-search-mobile-trigger, .header-icon-btn) { width: 40px !important; min-width: 40px !important; height: 44px; flex: 0 0 auto; }
         .app-shell .cal-bar .list-search-box { order: 3; }
@@ -45803,10 +45971,11 @@ function GlobalStyle() {
         .app-shell .plan-bar { flex-wrap: nowrap !important; gap: 4px !important; }
         .app-shell .plan-bar > div:first-child { display: contents !important; }
         .app-shell .plan-bar .seg[aria-label="Depo"] { display: none !important; }
-        .app-shell .plan-bar .cal-depo-sel { display: block !important; order: 1; width: 92px !important; flex: 0 0 auto !important; height: 44px; font-weight: 700; font-size: 15px !important; padding: 0 22px 0 10px !important; border-radius: 10px; color: var(--bg) !important; background-color: var(--text) !important; border-color: var(--text) !important; -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--bg) 50%), linear-gradient(135deg, var(--bg) 50%, transparent 50%) !important; background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52% !important; background-size: 5px 5px !important; background-repeat: no-repeat !important; }
+        .app-shell .plan-bar .cal-depo-sel { display: block !important; order: 1; width: 92px !important; flex: 0 0 auto !important; height: 44px; font-weight: 700; font-size: 16px !important; padding: 0 22px 0 10px !important; border-radius: 10px; color: var(--bg) !important; background-color: var(--text) !important; border-color: var(--text) !important; -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--bg) 50%), linear-gradient(135deg, var(--bg) 50%, transparent 50%) !important; background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52% !important; background-size: 5px 5px !important; background-repeat: no-repeat !important; }
         .app-shell .plan-bar > div:last-child { order: 2; flex: 1 1 auto; min-width: 0; margin: 0 !important; gap: 2px !important; justify-content: space-between; }
         .app-shell .plan-bar > div:last-child > span { min-width: 0 !important; flex: 1 1 auto; font-size: 15px !important; }
-        .app-shell .plan-bar > div:last-child > button[aria-label$="mesiac"] { width: 36px; min-width: 36px !important; padding: 0 !important; }
+        @media (max-width: 400px) { .app-shell :is(.cal-bar > .cal-month, .plan-bar > div:last-child) > span { font-size: 14px !important; } .app-shell .plan-bar { gap: 2px !important; } .app-shell .plan-bar .cal-depo-sel { width: 84px !important; } }
+        .app-shell .plan-bar > div:last-child > button[aria-label$="mesiac"] { width: 44px; min-width: 44px !important; padding: 0 !important; }
         .app-shell .plan-bar > div:last-child > .btn { display: none; }
         .app-shell .plan-bar .mf-btn { order: 3; }
         .app-shell .plan-bar > div:first-child > div:has(> .btn[aria-label="Rýchle udalosti"]), .app-shell .plan-bar .btn[aria-label="Rýchle udalosti"] { order: 4; }
@@ -45931,6 +46100,11 @@ function useRiseThenReveal(isLoading, riseMs) {
 // 1.1.20 (Rado 7. 12.: b): ľudia pás ignorovali (checker na 1.1.6, technici na 1.1.0) — platforma sa obnoví sama, ale len v bezpečnej
 // chvíli: žiadne otvorené okno / formulár / servisný protokol, nič rozpísané v poli, nič neodoslané. Pri návrate do platformy hneď,
 // na PC s kartou stále navrchu po 10 min nečinnosti. Najviac raz za 30 min na tú istú verziu (stará kópia z cache by inak obnovovala dookola).
+// Mobilná lišta Kalendára / Plánu servisu: „dec. 2026“ (nie „Dec 26“ — vyzeralo ako 26. december, audit M5).
+function shortMonthLabel(label) {
+  const [m = "", y = ""] = String(label).split(" ");
+  return `${m.length > 3 ? `${m.slice(0, 3)}.` : m} ${y}`;
+}
 function versionPageBusy(busyRef) {
   const a = document.activeElement;
   if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true;
@@ -45941,6 +46115,26 @@ function versionPageBusy(busyRef) {
 function useNewVersionCheck(busyRef) {
   const [newVersionAvailable, setNewVersionAvailable] = useState(false);
   const pendingVersionRef = useRef(null);
+  const swUpdatedRef = useRef(false);
+  // Nový service worker sa ujal (sw.js pošle „mateco_sw_updated“ pri aktivácii): pri čerstvom otvorení platformy hneď znova načítať,
+  // uprostred práce (okno, písanie, neodoslané) len žltý pás ako pri novej verzii (1.1.21, Rado). Raz na verziu cache — nikdy dookola.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onSw = (e) => {
+      if (e.data?.type !== "mateco_sw_updated") return;
+      const key = `mateco_sw_reload_${e.data.cache || ""}`;
+      try { if (sessionStorage.getItem(key)) return; } catch { /* súkromné okno */ }
+      if (document.visibilityState === "visible" && !versionPageBusy(busyRef)) {
+        try { sessionStorage.setItem(key, "1"); } catch { return; }
+        window.location.reload();
+        return;
+      }
+      swUpdatedRef.current = true;
+      setNewVersionAvailable(true);
+    };
+    navigator.serviceWorker.addEventListener("message", onSw);
+    return () => navigator.serviceWorker.removeEventListener("message", onSw);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let lastActivity = Date.now();
     const onAct = () => { lastActivity = Date.now(); };
@@ -45993,7 +46187,7 @@ function useNewVersionCheck(busyRef) {
     return () => { document.removeEventListener("visibilitychange", onVisible); clearInterval(iv); ["pointerdown", "keydown", "wheel", "touchstart"].forEach((t) => window.removeEventListener(t, onAct, { capture: true })); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   function applyNewVersion() {
-    if (!pendingVersionRef.current) return;
+    if (!pendingVersionRef.current) { if (swUpdatedRef.current) window.location.reload(); return; }
     const url = new URL(window.location.href);
     url.searchParams.set("_v", pendingVersionRef.current);
     window.location.replace(url.toString());

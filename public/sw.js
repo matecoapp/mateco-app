@@ -15,7 +15,7 @@
 // CACHE_VERSION sa bumpuje ručne spolu s APP_VERSION v App.jsx (pri každom
 // vydaní appky) — inak by appka po vydaní novej verzie zostala niekomu
 // natrvalo zaseknutá na starej cache aj keď má signál.
-const CACHE_VERSION = "mateco-appshell-v5";
+const CACHE_VERSION = "mateco-appshell-v6";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -54,12 +54,18 @@ async function pruneOldAssets(cache, html) {
 }
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    Promise.all([
-      clients.claim(),
+    caches.keys().then(async (names) => {
+      const old = names.filter((n) => n !== CACHE_VERSION);
+      await clients.claim();
       // Stará appshell cache z predošlej verzie sa zahodí — nech sa nehromadí
       // a nech nová appka vždy vie, že jediná platná cache je CACHE_VERSION.
-      caches.keys().then((names) => Promise.all(names.filter((n) => n !== CACHE_VERSION).map((n) => caches.delete(n)))),
-    ])
+      await Promise.all(old.map((n) => caches.delete(n)));
+      // Nový service worker namiesto staršieho (bola stará cache): otvoreným oknám platformy to oznámi.
+      // Platforma sa obnoví sama len ak človek nič nerobí (žiadne okno, písanie, neodoslané) — inak žltý pás (1.1.21, Rado).
+      if (!old.length) return;
+      const wins = await clients.matchAll({ type: "window" });
+      wins.forEach((c) => { if (c.url.startsWith(self.registration.scope) && !c.url.includes("portal=")) c.postMessage({ type: "mateco_sw_updated", cache: CACHE_VERSION }); });
+    })
   );
 });
 

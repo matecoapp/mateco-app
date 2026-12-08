@@ -67,3 +67,21 @@ describe("kôš a roly", () => {
     expect(accountRoleDiffers({ role: "sofer" }, undefined)).toBe(false);
   });
 });
+
+describe("Stav platformy — čas nočných úloh (1.1.21, K7)", () => {
+  const { cronHuman } = _testAdmin;
+  const zima = new Date("2026-12-07T12:00:00Z"), leto = new Date("2026-07-07T12:00:00Z");
+  it("UTC → čas v Bratislave, aj letný", () => {
+    expect(cronHuman("0 3 * * *", zima)).toBe("denne o 4:00");
+    expect(cronHuman("0 3 * * *", leto)).toBe("denne o 5:00");
+    expect(cronHuman("30 4 * * 1-5", zima)).toBe("v pracovné dni o 5:30");
+    expect(cronHuman("0 4,5 * * 1-5", zima)).toBe("v pracovné dni o 5:00 a 6:00");
+  });
+  it("hodinové, minútové a neznáme zápisy", () => {
+    expect(cronHuman("* * * * *", zima)).toBe("každú minútu");
+    expect(cronHuman("7 * * * *", zima)).toBe("každú hodinu (7. minúta)");
+    expect(cronHuman("*/5 * * * *", zima)).toBe("*/5 * * * *");
+    expect(cronHuman("0 23 * * 1-5", zima)).toBe("0 23 * * 1-5"); // v Bratislave už ďalší deň
+    expect(cronHuman("0 3 1 * *", zima)).toBe("0 3 1 * *");
+  });
+});
