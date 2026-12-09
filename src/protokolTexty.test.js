@@ -70,3 +70,14 @@ describe("bod 7 náplne (1.1.22)", () => {
     expect(T.HANDOVER_CHECKLIST_ITEMS[6]).toBe("Stav náplní (olej, elektrolyt, nafta)");
   });
 });
+
+describe("nafta od checkera v protokole o vrátení (1.1.24)", () => {
+  it("veta len pri kladnom počte litrov", () => {
+    expect(T.checkerRefuelLine(115, "2026-12-09")).toBe("Doplnené po vrátení v depe (kontrola checkera 9. 12. 2026): dotankovaná nafta 115 L");
+    expect(T.checkerRefuelLine(12.5, "2026-12-09T08:00:00Z")).toBe("Doplnené po vrátení v depe (kontrola checkera 9. 12. 2026): dotankovaná nafta 12,5 L");
+    expect(T.checkerRefuelLine(0, "2026-12-09")).toBe("");
+    expect(T.checkerRefuelLine(null, "2026-12-09")).toBe("");
+    expect(T.checkerRefuelLine(5, null)).toBe("Doplnené po vrátení v depe (kontrola checkera): dotankovaná nafta 5 L");
+    expect(T.checkerRefuelLine(5, "2026-12-09", true)).toMatch(/^Added after return at the depot \(checker inspection 9 Dec 2026\): diesel refuelled 5 L$/);
+  });
+});

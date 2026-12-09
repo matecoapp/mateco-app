@@ -70,6 +70,7 @@ export const SHOT_LABEL_EN = {
   "Ľavá strana": "Left side", "Pravá strana": "Right side", "Predná strana": "Front", "Zadná strana": "Rear",
   "Kôš / kabína s ovládaním": "Platform / cab with controls", "Motohodiny": "Hour meter", "Nosná časť (nožnice / ramená)": "Lifting structure (scissors / booms)",
   "Valce a piesty": "Cylinders and pistons", "Zdvihnutý stav": "Raised position", "Fotka poškodenia": "Damage photo",
+  "Celok": "Overall view", "Detail / štítok": "Detail / rating plate", // príslušenstvo (1.1.24)
 };
 
 // Hlavička, polia a pätka protokolu: slovenský text → anglický.
@@ -126,4 +127,16 @@ export function washMark(statusKey, i, item, en) {
   const s = item?.returnStatus;
   if (statusKey !== "returnStatus" || i !== 1 || (s !== "problem" && s !== "ok")) return null;
   return `${en ? "Washing" : "Umytie"}: ${s === "problem" ? (en ? "yes" : "áno") : en ? "no" : "nie"}`;
+}
+
+// Nafta dotankovaná checkerom pri kontrole po vrátení (1.1.24, Rado 8 + c) — veta v protokole o vrátení nad podpismi.
+// 0 L alebo bez údaja = žiadna veta. date: ISO dátum kontroly.
+export function checkerRefuelLine(liters, date, en) {
+  const n = Number(liters);
+  if (liters == null || liters === "" || !(n > 0)) return "";
+  const [y, m, d] = String(date || "").slice(0, 10).split("-");
+  const day = !(y && m && d) ? "" : en ? fmtDateEn(date) : `${Number(d)}. ${Number(m)}. ${y}`;
+  return en
+    ? `Added after return at the depot (checker inspection${day ? ` ${day}` : ""}): diesel refuelled ${n} L`
+    : `Doplnené po vrátení v depe (kontrola checkera${day ? ` ${day}` : ""}): dotankovaná nafta ${String(n).replace(".", ",")} L`;
 }

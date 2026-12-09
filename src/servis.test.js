@@ -71,3 +71,17 @@ describe("príprava na predaj na uzavretie", () => {
     expect(ticketNavCounts(user, [ext], [ext], cr, {}).uzavretie).toBe(1);
   });
 });
+
+describe("techsByDepo — okno Prideliť podľa depa (1.1.24)", () => {
+  const { techsByDepo } = _testServis;
+  it("depo tiketu navrch, ostatné abecedne, bez depa na konci, v depe podľa mena", () => {
+    const t = [{ name: "Zuzana", depo: "Zvolen" }, { name: "Adam", depo: "Žilina" }, { name: "Peter", depo: "Bratislava" }, { name: "Ivan", depo: "Zvolen" }, { name: "Bez", depo: "" }, { name: "Andrej", depo: "Bratislava" }];
+    const g = techsByDepo(t, "Zvolen");
+    expect(g.map(([d]) => d)).toEqual(["Zvolen", "Bratislava", "Žilina", "Bez depa"]);
+    expect(g[0][1].map((x) => x.name)).toEqual(["Ivan", "Zuzana"]);
+    expect(g[1][1].map((x) => x.name)).toEqual(["Andrej", "Peter"]);
+  });
+  it("bez depa tiketu len abecedne", () => {
+    expect(techsByDepo([{ name: "A", depo: "Nitra" }, { name: "B", depo: "Bratislava" }], null).map(([d]) => d)).toEqual(["Bratislava", "Nitra"]);
+  });
+});

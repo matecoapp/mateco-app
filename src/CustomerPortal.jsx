@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 // Texty protokolu (SK zhodné s App.jsx, EN preklad) — spoločný modul s platformou.
 import {
   HANDOVER_CHECKLIST_ITEMS, HANDOVER_CHECKLIST_ITEMS_EN, checklistItems, SHOT_LABEL_EN, MONTHS_EN, HANDOVER_LEGAL_RULES, HANDOVER_LEGAL_RULES_EN,
-  HANDOVER_VOP_NOTE, HANDOVER_VOP_NOTE_EN, HANDOVER_TRANSLATION_NOTE_EN, PRIVACY_URL, PRIVACY_URL_EN, protokolT, paperProtocolLine, washMark, RETURN_WASH_NOTE_SK,
+  HANDOVER_VOP_NOTE, HANDOVER_VOP_NOTE_EN, HANDOVER_TRANSLATION_NOTE_EN, PRIVACY_URL, PRIVACY_URL_EN, protokolT, paperProtocolLine, washMark, RETURN_WASH_NOTE_SK, checkerRefuelLine,
 } from "./protokolTexty.js";
 
 // Samostatná, ľahká stránka bez prihlásenia — zámerne NEIMPORTUJE App.jsx (obrovský
@@ -81,6 +81,8 @@ function buildOfficialProtocolHtml(data, en) {
   }
   const paperBlock = (ret) => `<div style="font-size:11px;padding:8px 0;">${esc(paperProtocolLine(ret, ret ? data.returnDate : data.handoverDate, ret ? data.returnCustomerName : data.handoverDriverName, ret ? data.returnDriverName : data.handoverCustomerName, en))}</div>`;
   // Poznámka šoféra k fáze (1.1.1) — ako v tlači platformy.
+  // Nafta od checkera po vrátení (1.1.24) — ako v tlači platformy.
+  const refuelNote = checkerRefuelLine(data.checkerRefuel?.l, data.checkerRefuel?.date, en) ? `<div class="dnote">${esc(checkerRefuelLine(data.checkerRefuel?.l, data.checkerRefuel?.date, en))}</div>` : "";
   const driverNoteBlock = (t) => (t && String(t).trim() ? `<div class="dnote"><div class="dnote-l">${en ? "Note" : "Poznámka"}</div>${esc(String(t).trim())}</div>` : "");
   function checklistCol(statusKey, noteKey) {
     return checklistItems(data, en).map((label, i) => {
@@ -125,6 +127,7 @@ function buildOfficialProtocolHtml(data, en) {
   .mark.wash { width: auto; white-space: nowrap; font-weight: 600; }
   .itemnote { font-size: 11px; color: #c62828; padding: 0 0 4px 4px; }
   .sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+  .cols > div { display: flex; flex-direction: column; } .cols .sigs { margin-top: auto; padding-top: 10px; } /* podpisy oboch stĺpcov v jednej rovine (ako tlač v platforme, 1.1.24) */
   .dnote { margin: 8px 0 2px; padding: 5px 8px; border: 1px solid #b5b5b5; border-radius: 4px; font-size: 10.5px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
   .dnote-l { font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #666; margin-bottom: 1px; }
   .sigbox { border: 1px solid #ccc; border-radius: 4px; padding: 7px; }
@@ -176,9 +179,9 @@ function buildOfficialProtocolHtml(data, en) {
     </div>
     <div>
       <div class="colhead">${L("VRÁTENIE")} ${data.returnDone ? `(${data.returnDate ? fd(data.returnDate) : "—"})` : ""}</div>
-      ${data.returnDone && data.returnPaper ? paperBlock(true)
+      ${data.returnDone && data.returnPaper ? paperBlock(true) + refuelNote
         : data.returnDone
-        ? `${checklistCol("returnStatus", "returnNote")}${driverNoteBlock(data.returnDriverNote)}
+        ? `${checklistCol("returnStatus", "returnNote")}${driverNoteBlock(data.returnDriverNote)}${refuelNote}
       <div class="sigs">
         ${data.returnCustomerAbsent ? absentBlock(data.returnCustomerConfirm, data.returnAbsentAt, data.returnDriverName) : sigBlock(data.returnCustomerSignature, L("Za nájomcu"), data.returnCustomerName)}
         ${sigBlock(data.returnDriverSignature, L("Za prenajímateľa"), data.returnDriverName)}
@@ -325,7 +328,7 @@ function ExternalTransportPhase({ title, first, back }) {
   );
 }
 
-function ProtocolPhase({ title, date, statusKey, noteKey, checklist, checklistV, custSig, driverSig, custAbsent, confirm, photos, photoLabels, onConfirm, paper }) {
+function ProtocolPhase({ title, date, statusKey, noteKey, checklist, checklistV, custSig, driverSig, custAbsent, confirm, photos, photoLabels, onConfirm, paper, extraNote }) {
   const t = useT();
   const en = useContext(LangCtx) === "en";
   // Zväčšená fotka v okne (aj staršia base64 — odkaz data: v novej karte prehliadač zablokuje).
@@ -337,6 +340,8 @@ function ProtocolPhase({ title, date, statusKey, noteKey, checklist, checklistV,
     return () => document.removeEventListener("keydown", onKey);
   }, [zoom]);
   // Popis záberu posiela server (get_portal_job) v poradí fotiek; staré protokoly bez záberov popis nemajú.
+  // Nafta od checkera po vrátení (1.1.24) — obyčajná poznámka pod checklistom, nad podpismi.
+  const noteEl = extraNote ? <div style={{ fontSize: 13, color: "#3A3A3A", border: "1px solid #e0e0e0", borderRadius: 6, padding: "6px 8px", marginBottom: 10, overflowWrap: "anywhere" }}>{extraNote}</div> : null;
   const shown = (photos || []).map((u, i) => ({ u: safePhotoUrl(u), l: (en && SHOT_LABEL_EN[(photoLabels || [])[i]]) || (photoLabels || [])[i] || "" })).filter((x) => x.u);
   return (
     <div style={{ borderTop: "1px solid #eee", paddingTop: 12, marginTop: 12 }}>
@@ -344,7 +349,7 @@ function ProtocolPhase({ title, date, statusKey, noteKey, checklist, checklistV,
         <div style={{ fontSize: 15, fontWeight: 700 }}>{t(title, title === "Prevzatie" ? "Handover" : "Return")}</div>
         <div style={{ fontSize: 14, color: "#5A5A5A", fontVariantNumeric: "tabular-nums" }}>{fmtDate(date, en)}</div>
       </div>
-      {paper ? <div style={{ fontSize: 14, color: "#3A3A3A", overflowWrap: "anywhere" }}>{paper}</div> : <>
+      {paper ? <><div style={{ fontSize: 14, color: "#3A3A3A", overflowWrap: "anywhere", marginBottom: noteEl ? 10 : 0 }}>{paper}</div>{noteEl}</> : <>
       <div style={{ marginBottom: 10 }}>
         {checklistItems({ checklistV }, en).map((label, i) => {
           const item = (checklist && checklist[i]) || {};
@@ -364,6 +369,7 @@ function ProtocolPhase({ title, date, statusKey, noteKey, checklist, checklistV,
           );
         })}
       </div>
+      {noteEl}
       <div style={{ display: "flex", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0, border: "1px solid #e0e0e0", borderRadius: 6, padding: 6 }}>
           <div style={{ fontSize: 13, color: "#5A5A5A", marginBottom: 4 }}>{t("Podpis nájomcu", "Lessee’s signature")}</div>
@@ -1005,6 +1011,7 @@ export default function CustomerPortal({ token }) {
                     onConfirm={(a, n, sg, c) => confirmProtocol("return", a, n, sg, c)}
                     driverSig={data.returnDriverSignature}
                     paper={data.returnPaper && paperProtocolLine(true, data.returnDate, data.returnCustomerName, data.returnDriverName, en)}
+                    extraNote={checkerRefuelLine(data.checkerRefuel?.l, data.checkerRefuel?.date, en)}
                   />
                 ) : (
                   <div style={{ borderTop: "1px solid #eee", paddingTop: 12, marginTop: 12 }}>
