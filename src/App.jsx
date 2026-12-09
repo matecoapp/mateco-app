@@ -45,12 +45,16 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.24";
+const APP_VERSION = "1.1.25";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 const CHANGELOG = [
+  { v: "1.1.25", items: [
+    { roles: ["fakturant_pozicovna", "veduci_pozicovne", "admin"], text: "ERP podklady › Ukončené prenájmy: pri užšom okne sa zalomia všetky stĺpce (zákazník, číslo zmluvy, upozornenia…), tabuľka sa už nevysúva doprava a hlavička tabuľky ostáva pri posúvaní pod lištou s hľadaním." },
+    { roles: ["admin"], text: "Zamestnanci › Hromadný mail zamestnancom: pri otvorení v Outlooku na PC sú adresy oddelené bodkočiarkou, Outlook ich prevezme všetky." },
+  ] },
   { v: "1.1.24", items: [
     { roles: ["technik",  "veduci_technik_ba",  "dispecer_pozicovne",  "veduci_pozicovne",  "dispecer_servisu",  "veduci_servisu",  "fakturant_pozicovna",  "admin"], text: "Kontrola checkera po vrátení sa uzavrie ako nevykonaná už po 3 pracovných dňoch (doteraz 5) — fakturácia nečaká. Víkendy a sviatky sa nerátajú. Checker môže hotovú kontrolu upravovať 3 pracovné dni; vedúci požičovne aj neskôr." },
     { roles: ["obchodnik"], text: "Zákazky a Servisné tikety: namiesto Moje / Všetky je v lište výber „Obchodník: meno / Všetci obchodníci“ — predvolene vy, asistentka si vyberie obchodníka, za ktorého pracuje. Voľbu si platforma na zariadení pamätá. Ak na svoje meno nemáte zákazky, platforma ponúkne výber obchodníka." },
@@ -3209,11 +3213,11 @@ function setMailComposeListener(fn) {
 function buildMailtoUrl({ to, cc, bcc, subject, body }) {
   const parts = [];
   if (cc) parts.push(`cc=${encodeURIComponent(cc)}`);
-  if (bcc && bcc.length) parts.push(`bcc=${encodeURIComponent([].concat(bcc).join(","))}`);
+  if (bcc && bcc.length) parts.push(`bcc=${encodeURIComponent([].concat(bcc).join(MAILTO_SEP))}`);
   if (subject) parts.push(`subject=${encodeURIComponent(subject)}`);
   if (body) parts.push(`body=${encodeURIComponent(body)}`);
   const qs = parts.join("&");
-  return `mailto:${[].concat(to || []).join(",")}${qs ? "?" + qs : ""}`;
+  return `mailto:${[].concat(to || []).join(MAILTO_SEP)}${qs ? "?" + qs : ""}`; // PC (Outlook) „; “, telefón „,“ — ako ostatné maily (Rado 9. 12.)
 }
 function buildOutlookWebUrl({ to, cc, bcc, subject, body }) {
   const parts = [`path=${encodeURIComponent("/mail/action/compose")}`];
@@ -36603,22 +36607,23 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
         </div>
       ) : (
         <div className="panel jobs-wrap" style={{ boxShadow: "none", borderRadius: 12 }}>
-        <table className="table-cards jobs-table tc900 tc1280 erp-thead">
+        <table className="table-cards jobs-table tc900 tc1280 erp-thead erp-fit">
           <thead>
             <tr>
               {onMark && !showHistory && (
-                <th style={{ width: 36 }}><input type="checkbox" aria-label="Označiť všetky pripravené" title="Označiť všetky pripravené" disabled={!readyVisible.length}
+                <th style={{ width: 52 }}><input type="checkbox" aria-label="Označiť všetky pripravené" title="Označiť všetky pripravené" disabled={!readyVisible.length}
                   checked={readyVisible.length > 0 && readyVisible.every((r) => sel.has(r.h.id))}
                   onChange={(e) => setSel(e.target.checked ? new Set(readyVisible.map((r) => r.h.id)) : new Set())} /></th>
               )}
-              <SortTh ls={ls} k="stroj">Stroj</SortTh>
-              <SortTh ls={ls} k="zakaznik" style={{ minWidth: 150 }}>Zákazník</SortTh>
-              <SortTh ls={ls} k="zmluva" style={{ width: 1, whiteSpace: "nowrap" }}>Č. zmluvy</SortTh>
-              <SortTh ls={ls} k="protokol" style={{ width: 1, whiteSpace: "nowrap" }}>Č. protokolu</SortTh>
-              <SortTh ls={ls} k="obdobie">Obdobie</SortTh>
-              <SortTh ls={ls} k="mth">Motohodiny, nafta</SortTh>
-              <th style={{ minWidth: 170 }}>Upozornenia</th>{/* štítky sa nesmú stlačiť pod šírku slova (1.1.24, Rado 9. 12.) */}
-              {showHistory && <th aria-sort={sortAria(ls, "faktura", "spracovane")} style={{ whiteSpace: "nowrap" }}><SortBtn ls={ls} k="faktura">Faktúra</SortBtn> · <SortBtn ls={ls} k="spracovane">spracované</SortBtn></th>}
+              {/* pevné šírky: pri užšom okne sa zalomia všetky stĺpce, tabuľka nepretečie a hlavička ostane ukotvená (1.1.24.1, Rado 9. 12.) */}
+              <SortTh ls={ls} k="stroj" style={{ width: "10%" }}>Stroj</SortTh>
+              <SortTh ls={ls} k="zakaznik" style={{ width: "16%" }}>Zákazník</SortTh>
+              <SortTh ls={ls} k="zmluva" style={{ width: "8%" }}>Č. zmluvy</SortTh>
+              <SortTh ls={ls} k="protokol" style={{ width: "9%" }}>Č. protokolu</SortTh>
+              <SortTh ls={ls} k="obdobie" style={{ width: "12%" }}>Obdobie</SortTh>
+              <SortTh ls={ls} k="mth" style={{ width: "11%" }}>Motohodiny, nafta</SortTh>
+              <th style={{ width: "17%" }}>Upozornenia</th>{/* štítky sa nesmú stlačiť pod šírku slova (1.1.24, Rado 9. 12.) */}
+              {showHistory && <th aria-sort={sortAria(ls, "faktura", "spracovane")}><SortBtn ls={ls} k="faktura">Faktúra</SortBtn> · <SortBtn ls={ls} k="spracovane">spracované</SortBtn></th>}
               {showHistory ? <th><span className="sr-only">Akcie</span></th> : (
                 <th style={{ textAlign: "right", whiteSpace: "nowrap" }}>Stav<ColumnFilterButton label="Stav" options={Object.values(ST_LABEL)} selected={stFilter} onChange={setStFilter} alignRight /></th>
               )}
@@ -45125,7 +45130,8 @@ function GlobalStyle() {
       .cell-sub { font-size: 13px; color: var(--text-dim); margin-top: 2px; }
       .jobs-table th { position: static; }
       .erp-sticky { position: sticky; top: var(--header-h, 0px); z-index: 6; background: var(--bg); margin: 0 -4px; padding: 4px 4px 0; } /* ERP podklady: hlavička pri posúvaní (1.1.19) */
-      .erp-thead thead th { position: sticky; top: calc(var(--header-h, 0px) + var(--erp-sticky-h, 0px)); z-index: 5; background: var(--bg); } /* hlavička tabuľky ERP pod lištou s hľadaním (1.1.24) */
+      .jobs-wrap:not(.tw-scroll) > .erp-thead thead th { position: sticky; top: calc(var(--header-h, 0px) + var(--erp-sticky-h, 0px)); z-index: 5; background: var(--bg); } /* hlavička tabuľky ERP pod lištou s hľadaním (1.1.24) */
+      @media (min-width: 1360px) { table.erp-fit { table-layout: fixed; width: 100%; } table.erp-fit td { overflow-wrap: anywhere; } } /* ERP: stĺpce sa zalomia, nie pretečú (1.1.24.1) */
       @media (max-width: 900px) { .erp-sticky { position: static; } } /* na mobile by zabrala štvrtinu obrazovky */
       .jobs-table th { font-family: 'Barlow Condensed', sans-serif; font-size: 14px; font-weight: 600; letter-spacing: .05em; background: var(--panel); padding: 12px; }
       /* Triedenie kliknutím na hlavičku (1.0.873) — tlačidlo vyzerá ako text hlavičky. */
