@@ -3,7 +3,7 @@ import { createPortal, flushSync } from "react-dom";
 import Papa from "papaparse";
 import { createClient } from "@supabase/supabase-js";
 import QRCode from "qrcode";
-import { parseMetForecast, DEPO_COORDS, WIND_WARN_KMH } from "./pocasie.js";
+import { parseMetForecast, slimMetForecast, DEPO_COORDS, WIND_WARN_KMH } from "./pocasie.js";
 import * as Sentry from "@sentry/react";
 // Texty protokolu o odovzdaní (SK doslovne z papierového vzoru, EN preklad) — spoločné s portálom.
 import {
@@ -46,12 +46,30 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.26";
+const APP_VERSION = "1.1.27";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
+// „Čo je nové“: posledných 10 verzií (1.1.27, Rado 9. 12.); staršie zápisy sú v plan/CHANGELOG-archiv.js.
 const CHANGELOG = [
+  { v: "1.1.27", items: [
+    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Kontrola urobená bez signálu sa uloží aj vtedy, keď ju kancelária medzitým pridelila späť tomu, kto ju robil. V časti „Neuložené“ na Dnes je vždy aktuálny dôvod, prečo sa záznam neuložil." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "technik", "veduci_technik_ba", "admin"], text: "Kontrola stroja pred vývozom ostáva technikovi, ktorý ju má — bežná úprava zákazky (poznámka, kontakt…) ju už neprehodí na hlavného checkera depa. Mení sa len pri zmene depa, dňa vývozu alebo stroja. Rovnako opravený protokol o vrátení nemení checkera kontroly po vrátení." },
+    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Prevoz medzi depami: checker depa, kam stroj ide, vidí prevoz aj po „Prevezené“ šoféra — „Prišiel: S-150 z Bratislavy (šofér previezol 9. 12.)“ — kým nezapíše „Prevzaté v depe“ (najviac 2 pracovné dni). V karte „Príde“ vidí, čo zapísal checker pri nakládke (kto, poznámka, fotky). Keď už prevzatie zapísal kolega, platforma ukáže „už potvrdil: meno, čas“ a druhý tiket nevznikne. Najviac 12 fotiek. Po návrate signálu zmizne „čaká na signál“ hneď." },
+    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Poškodené pri prevoze: fotky checkera sú priamo v detaile servisného tiketu." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Karta stroja › Časová os ukazuje pri prevoze náhľady fotiek od checkera." },
+    { roles: ["sofer", "externy_sofer"], text: "Na karte prevozu medzi depami vidíte, či je stroj pripravený na nakládku (kto, kedy, poznámka checkera)." },
+    { roles: ["technik", "veduci_technik_ba"], text: "Kontrola po vrátení mešká až po lehote 3 pracovných dní — dovtedy je medzi dnešnými s textom „Uzavrie sa ako nevykonaná po D. M.“. Počet úloh v hlavičke Dnes, v Môj týždeň a v menu sedí (rátajú sa aj prevozy)." },
+    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Kontrolu uzavretú ako nevykonanú možno dohrať z telefónu bez signálu, len ak bola urobená do 3 pracovných dní od vrátenia." },
+    { roles: ["technik"], text: "Keď vám odpadne ďalšia úloha k tiketu vybavenému vaším spoločným protokolom, upozornenie píše „Tiket je vybavený vaším spoločným protokolom — ďalšia úloha k nemu odpadá.“" },
+    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Uzavrieť revíziu ZZ+EZ: „Čo bolo reálne vykonané?“ sa predvolí podľa prác v protokole (napr. len ZZ)." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Rezervácia aj zákazka s viacerými strojmi: stroj určený na predaj je v ponuke označený a nedá sa pridať; uloží sa buď všetko, alebo nič (okno ostane otvorené)." },
+    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady: hlavička tabuľky ostáva ukotvená aj po prepnutí Ukončené ↔ Mesačná. Číslo zmluvy sa nezalomí uprostred, „12,5 L“ ostane spolu. Nafta checkera v protokole aj v portáli je z najnovšej kontroly s dotankovaním." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár: detail prevozu bez opakovaných údajov. Telefón › Kalendár › stroj: stav ako na karte stroja (V poruche / V príprave / Určený na predaj), revízia zvlášť." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "obchodnik", "admin"], text: "Servisné tikety na PC: kartu otvorí klik kamkoľvek na tiket. Obchodník má predvolené meno z karty zamestnanca." },
+    { roles: null, text: "Zvonček: klik mimo panela ho zavrie a zároveň otvorí, kam ste klikli. Počasie na Dnes aj pre externého šoféra; po zmene depa sa neukáže predpoveď starého depa. „Čo je nové“ ukazuje posledných 10 verzií — platforma je menšia." },
+  ] },
   { v: "1.1.26", items: [
     { roles: ["sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes: počasie pre vaše depo (teplota, vietor a nárazy v km/h, zajtrajšok). Keď majú nárazy vetra dnes alebo zajtra medzi 6:00 a 20:00 dosiahnuť 36 km/h, ukáže sa varovanie — pozor pri vývoze a práci vo výške. Zdroj: MET Norway." },
     { roles: ["technik", "veduci_technik_ba", "admin"], text: "Dnes: prevoz stroja medzi depami vidí checker depa, odkiaľ stroj ide („Odchádza: S-150 → Zvolen“), aj checker depa, kam ide („Príde: S-150 z Bratislavy“), s dňom a šoférom. Tlačidlo „Pripravené na nakládku“ / „Prevzaté v depe“ — poznámka a fotka nepovinné; pri „Poškodené“ je fotka povinná a vznikne servisný tiket. Funguje aj bez signálu. Po prevezení šoférom alebo zrušení riadok zmizne." },
@@ -69,7 +87,7 @@ const CHANGELOG = [
     { roles: ["sofer",  "externy_sofer",  "technik",  "veduci_technik_ba",  "dispecer_pozicovne",  "veduci_pozicovne",  "admin"], text: "Príslušenstvo: protokol šoféra aj kontrola checkera majú len 2 zábery (Celok, Detail / štítok) — ďalšie fotky sa dajú pridať. Šofér vypĺňa 5 bodov (ostatné majú v protokole pomlčku), checker 4 body: Kompletnosť, Poškodenie, Funkčnosť, Čistota." },
     { roles: ["dispecer_pozicovne",  "veduci_pozicovne",  "fakturant_pozicovna",  "technik",  "veduci_technik_ba",  "admin"], text: "Protokol o vrátení (tlač aj portál zákazníka): ak checker po vrátení dotankoval naftu, je nad podpismi riadok „Doplnené po vrátení v depe (kontrola checkera …): dotankovaná nafta X L“. Podpisy prevzatia a vrátenia sú v tlači vždy v jednej rovine." },
     { roles: ["dispecer_pozicovne",  "veduci_pozicovne",  "admin"], text: "Okná, ktoré niečo rušia (Presunúť do Koša, Zrušiť zákazku, kontrola po lehote), majú „Späť“; Zrušiť zákazku bez zmeny zavrie Späť hneď, aj na telefóne. Papierový protokol o vrátení: pri čísle nápoveda, iné číslo sa opýta, či ho prepísať. Doplniť na karte zákazky zameria číslo zmluvy alebo kontakt. Nerealizovaná zákazka má štítok „Nerealizovaná“." },
-    { roles: ["dispecer_pozicovne",  "veduci_pozicovne",  "obchodnik",  "admin"], text: "Nezáväzná rezervácia z bunky kalendára má tiež „＋ Pridať ďalší stroj“." },
+    { roles: ["dispecer_pozicovne",  "veduci_pozicovne",  "admin"], text: "Nezáväzná rezervácia z bunky kalendára má tiež „＋ Pridať ďalší stroj“." },
     { roles: ["obchodnik",  "admin"], text: "Upozornenie o schválení: pri žiadosti o zákazku „Vaša žiadosť o zákazku bola schválená“, model stroja je v texte len raz." },
     { roles: ["fakturant_pozicovna",  "admin"], text: "ERP podklady: hlavička tabuľky ostáva pri posúvaní pod lištou s hľadaním (Ukončené aj Mesačná fakturácia); na PC s bočným menu do 1359 px sú karty — tabuľka už nepretečie, štítky v Upozorneniach sa neorezávajú." },
     { roles: ["admin"], text: "Export dát otvorí okno s vysvetlením (čo záloha obsahuje, osobné údaje) — stiahne sa až tlačidlom „Stiahnuť zálohu“." },
@@ -167,1278 +185,6 @@ const CHANGELOG = [
   { v: "1.1.18", items: [
     { roles: ["dispecer_pozicovne"], text: "**ZÁKAZKY: PREDVOLENE VIDÍTE LEN SVOJE DEPÁ** (a zastupované), rovnako ako na Dnes a v čísle v menu. Zákazky a rezervácie ostatných dep ukáže prepínač „Všetky“ (na PC hore vedľa výberu depa, na mobile v paneli Filtre). Voľbu si platforma pamätá." },
     { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik", "admin"], text: "Náhradné diely: stĺpec Poznámka je širší. Hlavičky Číslo položky a Počet kusov sú skrátené na „Pol.“ a „Ks“, celý názov ukáže bublinka." },
-  ] },
-  { v: "1.1.17", items: [
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Servisný protokol: ak má stroj viac otvorených porúch, žltý rámik ukáže všetky, každú s tlačidlom „Prejsť na zákazku“. Rámik sa ukáže aj pri protokole z tiketu, ak má stroj ešte ďalšiu poruchu." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes: nová skupina „Stroj má viac otvorených tiketov“ — tlačidlo „Porovnať a zlúčiť“ otvorí najstarší tiket, kde ich porovnáte a zlúčite." },
-    { roles: ["dispecer_pozicovne"], text: "Číslo pri Zákazkách v menu ráta rezervácie na schválenie len z vašich dep (a zastupovaných), rovnako ako skupina Rezervácie na Dnes." },
-  ] },
-  { v: "1.1.16", items: [
-    { roles: null, text: "Na mobile upratané ovládanie zoznamov: v 1. riadku depo (tlačidlo s výberom), hľadanie, Filtre (číslo = koľko je zapnutých) a hlavná akcia; v 2. riadku stav. Zoradenie, obdobie a „Kde je stroj“ sú vo Filtroch zospodu. Popis stránky je skrátený, ťuknutím sa rozbalí." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Dáta požičovne › Stroje na mobile: počty (Na zákazke, Voľné, V poruche…) sú posuvný riadok pod hľadaním; ťuk zapne filter." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Prepravy na mobile: depo, hľadanie a šofér v jednom riadku, Rýchly prehľad hneď pod nimi; Osobný odber / vrátenie v depe je zbalený (ťukom sa rozbalí)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár na mobile: ovládanie v jednom riadku — depo, mesiac, hľadanie a ⚙ (v ⚙ je zväčšenie, legenda a Prejsť na dnešok). Predvolene 75 % a kompaktné zobrazenie, dá sa zmeniť v ⚙." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár na mobile: ťuknutie na zákazku, rezerváciu, poruchu, predaj alebo stroj ukáže zospodu rýchly náhľad; kartu otvorí tlačidlo Otvoriť." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Rámcové zmluvy a Blacklist: pole na hľadanie (názov, IČO, číslo RZ, poznámky; viac výrazov oddeľte čiarkou)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár, kompaktné zobrazenie: model stroja je vždy celý, pri úzkom stĺpci sa skráti sériové číslo (celé je v náhľade a v bublinke)." },
-  ] },
-  { v: "1.1.15", items: [
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár: plynulejšie posúvanie; zväčšenie 75 – 150 % (50 % bolo pri veľa strojoch trhané); pri zväčšení nad 100 % pásy zákaziek nepresvitajú pod menom stroja." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Kontrola stroja: rámik „Stroj je už nahlásený v servise“ je hneď pod hlavičkou kontroly, nie až pri záberoch." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nová zákazka: políčko „náhrada za iný model“ v tmavom režime ladí s farbami platformy." },
-  ] },
-  { v: "1.1.14", items: [
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár: zväčšenie ostane správne aj po filtri, ktorý nenašiel žiadny stroj; po zmenšení pri ľavom okraji sa dni hneď dokreslia." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "„Vrátiť rezerváciu“: ak stroj medzitým dostal zákazku alebo inú schválenú rezerváciu v tom termíne, rezervácia sa vráti ako čakajúca na schválenie. Obnova z Koša ponechá históriu rezervácie." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Dnes: číslo pri skupine Rezervácie nepočíta rezervácie s uplynulým termínom (ako číslo pri Zákazkách v menu); riadok ostáva, dá sa zamietnuť." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nová zákazka: zaškrtnutá „náhrada za iný model“ už neblokuje uloženie, keď vyberiete externý stroj." },
-    { roles: ["technik", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Spoločná kontrola „Netreba — kontrola platí“: dispečer dostane upozornenie len raz, aj keď potvrdí aj kolega alebo druhé zariadenie; riadok na Dnes hneď zmizne." },
-    { roles: ["veduci_technik_ba"], text: "Náhradné diely: žiadosť sa predvyplní na depo BA alebo NR; na iné depo platforma povie prečo, namiesto falošného „odoslané“." },
-  ] },
-  { v: "1.1.13", items: [
-    { roles: ["obchodnik"], text: "Zákazky: prepínač Moje / Všetky sa ukáže každému obchodníkovi (podľa roly účtu, ako v Servisných tiketoch)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár: zväčšenie − / + (50 – 150 %) ako v Exceli — mení šírku dní, výšku riadkov aj písmo, stránka ostáva; aj Ctrl + koliesko myši nad kalendárom. Ťuk na percentá vráti 100 %, voľba sa pamätá." },
-  ] },
-  { v: "1.1.12", items: [
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár: čiary dní cez zákazky sedia presne s mriežkou aj pri zväčšení prehliadača; poznámka vedenia v žltej pilulke sa zobrazí aj pri dlhom názve zákazníka." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Zákazka: „náhrada za iný model“ je malé políčko priamo pod strojom — aj pri každom ďalšom stroji, keď robíte zákazku na viac strojov." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "„Zákazník nepotvrdil protokol“ nechodí cez víkend a sviatky — 24 hodín sa ráta v pracovných dňoch." },
-  ] },
-  { v: "1.1.11", items: [
-    { roles: null, text: "Hľadanie ignoruje bodky, pomlčky, medzery a diakritiku — „DMV“ nájde aj „D.M.V.“, „S103“ aj „S-103“ (všetky zoznamy aj hľadanie v hlavičke)." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Kontrola stroja: ak je stroj už nahlásený v servise (otvorený tiket), checker to vidí hneď navrchu — popis, kto a kedy, stav." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "admin"], text: "Dovolenka a PN od–do sa zapíšu len na pracovné dni — víkendy a štátne sviatky sa vynechajú." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár: mriežka dní cez zákazku je tenká sivá (nie biela cez text); poznámka vedenia je za textom zákazky v žltej pilulke." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Zákazka: „Stroj ako náhrada za iný model“ (a ktorý model nahrádza) hneď pod výberom stroja; Štatistiky požičovne › Náhrady iným modelom." },
-    { roles: ["veduci_pozicovne"], text: "ERP podklady požičovne vidíte aj vy (len na čítanie — spracováva fakturant)." },
-    { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne"], text: "Nezáväzná rezervácia obchodníka len podľa modelu a počtu kusov — konkrétny stroj pridelí dispečer pri schválení." },
-  ] },
-  { v: "1.1.10", items: [
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Dnes: v deň vývozu uvidíte stroj, ktorého kontrolu ste urobili spolu s kontrolou po vrátení — „Netreba — kontrola platí“ ju potvrdí, „Urobiť novú kontrolu“ ju rozdelí a otvorí novú kontrolu pred vývozom." },
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Dnes: časť „Zajtra“ ukazuje najbližší pracovný deň (v piatok pondelok) a kontrolu odtiaľ otvoríte tlačidlom „Skontrolovať vopred“." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Dnes › Nepridelené tikety: aj prípravy na predaj bez technika (štítok PREDAJ, tlačidlo Prideliť); prípravy do požičovne (štítok PRÍPRAVA) tam sú tiež." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Upozornenie „Kontrola pred vývozom platí“, keď checker potvrdí, že spoločná kontrola s kontrolou po vrátení stačí." },
-  ] },
-  { v: "1.1.9", items: [
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kontrola stroja po vrátení platí aj ako kontrola pred vývozom ďalšej zákazky len vtedy, keď stroj odchádza najneskôr nasledujúci pracovný deň. Pri neskoršom vývoze ostane samostatná kontrola pred vývozom." },
-  ] },
-  { v: "1.1.8", items: [
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes › Na uzavretie: aj revízie a úradné skúšky s hotovým protokolom — „Uzavrieť“ otvorí okno revízie (ZZ / EZ) alebo úradnej skúšky. Protokol k revízii a k úradnej skúške už nechodí do zvončeka." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Revízia ZZ+EZ uzavretá len z časti (napr. len EZ): hotová časť sa uzavrie, zvyšok ostane otvorený ako nepridelená revízia (technik sa z nej zloží, robí ju iný) a do Na uzavretie sa vráti až s novým protokolom." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Zvonček: „Protokol o prevzatí vypísaný“ a „Protokol o vrátení vypísaný“ od šoférov chodia znova (aj push do mobilu)." },
-    { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nezáväzné rezervácie: 24 pracovných hodín po zadaní (neschválená) alebo po schválení (schválená, ešte nie zákazka) príde upozornenie obchodníkovi aj dispečerovi depa; po 48 pracovných hodinách sa rezervácia sama zmaže do Koša a v upozornení je tlačidlo „Vrátiť rezerváciu“. Víkendy a sviatky sa nerátajú." },
-    { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Karta rezervácie: História — kedy a kto ju zadal, schválil, pridelil stroj, zmenil termín, upozornenie, zmazanie a vrátenie." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Dnes: rezervácia 24 pracovných hodín bez schválenia je oranžová s textom „po 48 h sa sama zmaže“." },
-    { roles: ["obchodnik"], text: "Zákazky: prepínač Moje / Všetky ako v Servisných tiketoch — predvolene Moje, voľbu si platforma pamätá." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes: pri tiketoch farebný štítok druhu — POŽIČOVŇA, PRÍPRAVA, EXTERNÁ, REVÍZIA ZZ/EZ/ZZ+EZ, ÚS — v Na uzavretie, Bez termínu aj Nepridelené; netreba ich otvárať." },
-  ] },
-  { v: "1.1.7", items: [
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes: tiket, ku ktorému technik dnes poslal protokol „Nedokončené“ alebo „Závažná porucha“, je v „Bez termínu“ hneď — nie až na druhý deň." },
-  ] },
-  { v: "1.1.6", items: [
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes bez veľkých dlaždíc: čo má na Dnes vlastný zoznam (nepridelené tikety, prepravy bez šoféra, končia, požiadavky na diely…), už nie je druhýkrát hore ako dlaždica — počet a „Otvoriť zoznam ›“ sú v hlavičke skupiny. Hore ostal nízky pás odkazov len na to, čo na Dnes zoznam nemá (revízie, úradné skúšky, EZ merania, prípravy na predaj, prepravy dnes…); na mobile sa posúva do strany." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes: „Na uzavretie — stroj je OK“ je navrchu v „Treba riešiť teraz“, rozbalené — hotový servis, ktorý čaká len na uzavretie a informáciu pre dispečing." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Tiket so stavom „Závažná porucha“, „Potrebný ďalší servisný zásah“ alebo „Diely dodané“ sa po novom hotovom servisnom protokole znova ukáže v „Na uzavretie“." },
-  ] },
-  { v: "1.1.5", items: [
-    { roles: null, text: "Zvonček na mobile: neprečítané upozornenia sú podfarbené ako na PC (nielen červená bodka)." },
-    { roles: ["veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Vedúci technik BA píše a upravuje poznámku k tiketom depa Bratislava a Nitra rovnako ako dispečing servisu." },
-    { roles: ["veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Náhradné diely: vedúci technik BA zadáva žiadosti o diely ako technik, len si vyberie depo Bratislava alebo Nitra. Schvaľuje, objednáva a označuje Dodané len dispečing a vedúci servisu." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes › Na uzavretie: tiket so stavom „Potrebný ďalší servisný zásah“, „Závažná porucha“ alebo „Diely dodané — naplánovať“ (aj zvolený ručne pri Uzavrieť) sa presunie do „Bez termínu“ (s technikom) alebo medzi nepridelené — už nečaká na uzavretie." },
-  ] },
-  { v: "1.1.4", items: [
-    { roles: ["obchodnik"], text: "Servisné tikety: predvolene len „Moje“ — tikety strojov z vašich zákaziek. Prepínačom „Všetky“ uvidíte všetky; voľbu si platforma pamätá." },
-    { roles: null, text: "Zvonček: upozornenie otvorí zákazku alebo tiket — po zatvorení karty sa zvonček otvorí znova na tom istom mieste." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "fakturant_pozicovna"], text: "Zvonček je tichší: čo máte na Dnes v „Na vybavenie“ (končí prenájom, revízie pred koncom prenájmu, nepridelené tikety, na uzavretie, žiadosti z portálu, požiadavky na diely…), už neprichádza aj do zvončeka ani do mobilu. Vo zvončeku ostávajú osobné správy a udalosti — aj preprava bez šoféra, problém s prepravou, protokol s poznámkou šoféra alebo bez zákazníka, protokol bez tiketu a pripomienky obchodníka." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes: zoznam „Na vybavenie“ je rozdelený do skupín podľa naliehavosti (Treba riešiť teraz · Dnes vybaviť · Keď bude čas). Skupinu zbalíte alebo rozbalíte ťuknutím, platforma si to pamätá. Dlaždica s úlohami ukáže len svoju skupinu (ťuk znova = všetko); do celého zoznamu vedie „Otvoriť zoznam ›“. Na PC vpravo je „Prehľad dňa“." },
-  ] },
-  { v: "1.1.3", items: [
-    { roles: null, text: "Rýchlejšie otvorenie a návrat do platformy: sťahujú sa len zmeny od poslednej návštevy, nie všetky dáta znova (menej mobilných dát)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Náhradné diely: pri objednanom diele tlačidlo „Dodané“ (kto a kedy; omylom sa dá zrušiť). Keď sú dodané všetky diely, na ktoré tiket čaká, tiket sa prepne na „Diely dodané — naplánovať“ a servis dostane upozornenie. Pridelením nového termínu je tiket znova „Pridelené“." },
-  ] },
-  { v: "1.1.2", items: [
-    { roles: ["dispecer_servisu", "veduci_servisu", "technik", "veduci_technik_ba", "fakturant_servis", "admin"], text: "Servisný tiket sa prepne podľa protokolu technika: „Nedokončené“ → „Potrebný ďalší servisný zásah“, „Závažná porucha“ → „Závažná porucha“ (ako doteraz „Čaká na diely“). Technik na tikete ostáva. Nový termín zruší „Potrebný ďalší servisný zásah“ (tiket je znova Pridelené); závažná porucha ostáva do Opravené. Odpojený protokol vráti stav tiketu spred neho (aj pri „Čaká na diely“)." },
-  ] },
-  { v: "1.1.1", items: [
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Zákazka › Protokol: „Šofér vyviezol iný stroj“ a „Šofér doniesol iný stroj“ (vedúci požičovne, vedúci dispečer, admin). Vývoz: zákazka, protokol a kontrola po vrátení prejdú na stroj, ktorý naozaj odišiel. Zvoz: protokol o vrátení a kontrola prejdú na zákazku stroja, ktorý naozaj prišiel (ten istý zákazník), pôvodný stroj čaká na zvoz. Spracované v ERP sa neopravuje. Oprava je zapísaná v karte zákazky." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "admin"], text: "Protokol o vrátení (zvoz): nepovinné pole „Doplnenie nafty (L)“. Checkerovi sa predvyplní do kontroly po vrátení (Dotankovaná nafta) s poznámkou, koľko doplnil šofér; vytlačí sa aj na protokole." },
-    { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Dnes šoféra: vývoz pred začiatkom prenájmu je označený „Prednávoz — prenájom od D. M. RRRR“ (modrý štítok) — preprava, s ktorou sa netreba ponáhľať." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "admin"], text: "Zákazka: „＋ Ďalší kontakt“ — ďalšie kontakty s označením (Stavba, Obchodník, Iné), aj z karty zákazníka. Šofér ich vidí na Dnes a v Prepravách, sú v mailoch šoférom, v kontakte tiketu pri poškodení a v tlači protokolu o odovzdaní." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Osobné vrátenie v depe: kontrola po vrátení prevezme 8 záberov, ktoré checker odfotil v protokole o vrátení — netreba fotiť dvakrát. Zábery sa dajú vymeniť." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Papierový protokol: pole šoféra ponúka našich aj externých šoférov a predvyplní šoféra priradeného na vývoz / zvoz (meno sa dá stále napísať ručne). Fotku papiera odfotíte rovno fotoaparátom v mobile alebo pridáte „Zo súborov“." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady: prenájmy z importu pri spustení platformy, ktoré začali 1. 12. alebo skôr, sa fakturujú od 1. 12. 2026 (nie od dňa importu 2. 12.)." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady › Ukončené prenájmy: ukončená zákazka je v zozname už pred vrátením so stavom „Čaká na vrátenie a kontrolu“, po protokole o vrátení „Vrátený — čaká na kontrolu“. Spracovať sa dá až po kontrole po vrátení (nafta, motohodiny); číslo v menu ráta len pripravené." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Záznam z merania VTZ EZ: „Cudzí stroj (nie je v zozname)“ — typ, sériové číslo a zákazník sa zadajú ručne. V zozname meraní má štítok „cudzí stroj“." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Mail šoférom: stroj ako „model-číslo“ (napr. GS5390RT-53434), trasa „Nitra (depo) → miesto (zákazník)“ pri vývoze a „miesto (zákazník) → Nitra (depo)“ pri zvoze, vývozy a zvozy oddelené prázdnym riadkom." },
-    { roles: ["sofer", "externy_sofer"], text: "Dnes a Prepravy: pri stroji je model aj sériové číslo rovnako výrazne (aj v riadkoch „Ďalej dnes“ a „Zajtra“)." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "admin"], text: "Fotky stroja: nové poradie záberov dookola stroja — 1. Predná, 2. Ľavá, 3. Zadná, 4. Pravá strana, potom kôš, nosná časť, valce a zdvihnutý stav." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Prepravy → Rýchly prehľad: „Mail šoférom po depách“ — jeden mail za depo a deň všetkým šoférom depa a checkerom, text rozdelený po šoféroch (model a sériové číslo, zákazník, kontakt), na konci „Zatiaľ bez šoféra“. Mail jednému šoférovi ostáva v okne po kliknutí na číslo." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nová zákazka: „＋ Pridať ďalší stroj“ — rovnaké údaje pre viac strojov naraz, vznikne samostatná zákazka pre každý stroj (každú potom upravíte zvlášť). Obsadený stroj platforma ukáže pri ňom a nezaloží nič." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Šofér „Jednorazový externý prepravca“: pri výbere povinné „Kto vezie“ (firma, meno, telefón) — vidno ho v Prepravách a na zákazke. Protokol ide na papier, po preprave ho nahrajte ako papierový protokol." },
-    { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Dnes a Prepravy šoféra: pri preprave je zákazník, trasa a „Kontakt: meno · telefón“ (ťuknutím zavoláte). Riadky „Ďalej dnes“ a „Zajtra a neskôr“ ukazujú aj „Kam“ a kontakt bez rozbalenia. Keď kontakt na zákazke chýba, vezme sa z karty zákazníka." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár: mriežka dní je viditeľná aj cez pás zákazky." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "admin"], text: "Fotky stroja: záber „Motohodiny“ už netreba — motohodiny sa píšu do poľa MTH. Povinných je 8 záberov (protokol šoféra aj kontrola checkera)." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "admin", "obchodnik"], text: "Protokol o odovzdaní a vrátení: nové pole „Poznámka (nepovinná)“ pod checklistom (najviac 500 znakov). Vytlačí sa na protokole pod checklistom danej fázy, uvidí ju aj zákazník v portáli a dispečer v upozornení." },
-    { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Odovzdanie bez prítomného zákazníka: fotky stroja už nie sú povinné, ak stroj pred vývozom skontroloval checker. Bez kontroly checkera ostáva 9 záberov povinných." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Externé zákazky: hľadanie, depo a zoradenie sú pod „Ostatnými externými protokolmi“, priamo nad zoznamom zákaziek." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: „✓ Protokol odoslaný a uložený v platforme“ až po zápise do platformy. Kým svieti „odosielam do platformy, nezatvárajte…“, platformu nechajte otvorenú; ak sa do 30 s neodošle, ostane v telefóne a odošle sa sám, keď bude platforma otvorená a so signálom." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Pás „… čaká na odoslanie“: platformu nechajte otvorenú, kým zmena neodíde — zavretá platforma nič neodosiela." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Zvonček (servis): protokoly sú navrchu, ostatné upozornenia pod nimi. „✓ Vybavené“ je len pri upozorneniach, ktoré treba vybaviť — servisné protokoly; v požičovni neuložený protokol šoféra, nesúhlas zákazníka, problém z kontroly checkera, problém s prepravou, nesúlad depa, zvoz bez fotiek a podnety obchodníka." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba", "technik", "admin"], text: "Servisné tikety: stroj, ktorého zákazka skončila, ale vrátenie nie je zapísané, je „Čaká na zvoz: firma“ so štítkom „⚠ zvoz nezapísaný“. Stroj v depe má zákazníka a kontakt z nahlásenia sivo ako „pri nahlásení“ / „Kontakt pri nahlásení“." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Výber šoféra: externý šofér je ako „Firma — Meno“, zoradený podľa firmy — v zozname ho nájdete aj písaním názvu firmy." },
-    { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "fakturant_pozicovna", "technik", "veduci_technik_ba", "sofer", "externy_sofer", "admin"], text: "Upozornenia: pri stroji je najprv model, potom sériové číslo (napr. „stroj Genie Z-45/25J (002/2002-006)“)." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Protokol o odovzdaní a vrátení: potvrdenie s QR kódom sa ukáže, až keď je protokol bezpečne uložený v telefóne alebo v platforme. Kým tlačidlo píše „Ukladám protokol do telefónu…“, platformu nezatvárajte." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Upozornenia: spoločné upozornenie pre rolu označíte tlačidlom „✓ Vybavené“ — kolegovia vidia, kto a kedy ho vybavil. Vybavené sa nepočítajú do čísla pri zvončeku a prepínač „Na vybavenie / Všetko“ ich skryje. „Vrátiť“ ho vráti medzi nevybavené." },
-    { roles: null, text: "Upozornenia: prepínač sa už sám nevypne, keď sa pri otvorení platformy nepodarí overiť odber (pomalá sieť)." },
-    { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne", "admin", "fakturant_pozicovna"], text: "Protokol pri zvoze: „Čistota stroja“ je vždy „Potrebné umytie“ (fakturuje sa zákazníkovi), „Zaškolenie obsluhy“ sa pri vrátení nevypĺňa; pri kľúčoch sa zadáva počet kusov (aj pri odovzdaní)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin", "technik", "veduci_servisu", "dispecer_servisu"], text: "Externý stroj: „Odkiaľ (depo)“ sa predvyplní na Externé — pri depe Externé sa kontrola checkera nezakladá; z nášho depa áno." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Upozornenia k revízii a úradnej skúške ich tak aj volajú („Protokol k revízii odoslaný“) a otvoria obrazovku Revízie/Úradné skúšky." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin", "dispecer_servisu", "veduci_servisu"], text: "Výber kontaktnej osoby ukazuje aj telefón — rovnaké priezviská vo firme sa dajú rozlíšiť." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin", "dispecer_servisu", "veduci_servisu"], text: "Nový zákazník v zákazke, rezervácii alebo externej zákazke: IČO a fakturačná adresa sú povinné (idú do ERP podkladov a na protokol)." },
-    { roles: ["admin", "veduci_pozicovne", "dispecer_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zákazníci: upozornenie na firmy bez IČO alebo fakturačnej adresy a tlačidlo „Zobraziť len ich“." },
-    { roles: ["obchodnik_predaja"], text: "„+ Nové“ má aj Nahlásiť poruchu — rovnako ako ostatní (stroj z flotily, neznáme sériové číslo, externý stroj)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár: klik na deň stroja ponúkne aj „Nezáväzná rezervácia“ — stroj a dátum sa predvyplnia." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Zamestnanci: externí šoféri sú v samostatnej tabuľke s firmou dopravcu." },
-    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "technik", "veduci_technik_ba"], text: "Náhradné diely: hľadanie platí pre zvolené depo (pri „Všetky“ všade) a výsledky ukazujú poznámku." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: ak má stroj otvorenú REVÍZIU alebo ÚRADNÚ SKÚŠKU, žltý rámik ju tak aj nazve a „Prejsť na zákazku“ sa najprv opýta, či ju naozaj robíte. Otvorená porucha má pred revíziou prednosť." },
-    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "veduci_technik_ba", "technik", "veduci_pozicovne", "dispecer_pozicovne"], text: "Príslušenstvo má revízie ZZ/EZ a úradnú skúšku ako požičovňový stroj — pri sledovanom vzniká tiket revízie. Kde revízia nie je potrebná, zrušte v údajoch „Sledovať“." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Servisný protokol: ak pri „externom stroji“ zapíšete sériové číslo stroja z našej flotily, platforma protokol priradí k tomuto stroju (pôjde do ERP podkladov), nie medzi externé." },
-    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Externé zákazky: „Ostatné externé protokoly“ (vypísané bez zákazky) sú navrchu zoznamu, kým je medzi nimi nevyfakturovaný. Keď ostane len história, sekcia je zase dole." },
-    { roles: null, text: "Upozornenia do telefónu a počítača: každá správa sa zobrazí (iPhone inak po čase upozornenia sám vypol) a keď prehliadač odber zahodí, platforma ho pri otvorení obnoví." },
-    { roles: null, text: "iPhone a iPad: „Tlačiť / uložiť ako PDF“ v náhľade protokolu pripraví PDF a ponúkne Zdieľať (Tlačiť, Uložiť do Súborov, Mail). Text v náhľade protokolu sa na iPhone už nezväčšuje." },
-    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "veduci_technik_ba", "technik"], text: "Náhradné diely: objednané od najnovšieho. Pri „Všetko“, vlastnom rozsahu a hľadaní sa ukáže prvých 200 riadkov, ďalšie tlačidlom „Zobraziť ďalších“ — tabuľka sa otvorí hneď aj pri 10 000 dieloch." },
-  ] },
-  { v: "1.1.0", items: [
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Zákazka má nové pole „Rezervácia/Protokol č.“ (číslo z ERP) — v okne Nová zákazka / Upraviť zákazku a na karte zákazky. Protokol o odovzdaní, ktorý ešte číslo nemá, ho prevezme aj keď ho vypĺňa šofér v telefóne (aj bez signálu); vlastné číslo protokolu sa neprepíše. Import zákaziek má rovnomenný stĺpec, opakovaný import číslo doplní." },
-    { roles: null, text: "Čísla v menu: pri Zákazkách rezervácie na schválenie, pri ERP podkladoch ukončené prenájmy na spracovanie, pri Servisných tiketoch aj externé a „Na uzavretie“ (rozpis nad záložkami), pri Pláne servisu depá bez checkera a práca neprítomného technika, pri Zamestnancoch účty čakajúce na rolu — každý vidí len to, čo môže vybaviť." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik", "admin"], text: "Plán servisu: technici zoradení podľa depa Zvolen, Bratislava, Nitra, Žilina, Prešov s oddeľovačom depa; rýchla udalosť (Dovolenka, PN…) už nerozbalí zbalené kontroly." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár požičovne sa otvára výrazne rýchlejšie, vzhľad sa nemení." },
-    { roles: null, text: "Nový vzhľad: plynulé prechody medzi obrazovkami, označenie v menu, filtroch a prepínačoch sa presúva, panel Viac na mobile sa dá stiahnuť prstom. Na prihlásení a na Dnes je fotka flotily mateco Slovakia. Ak máte v zariadení obmedzený pohyb, platforma sa len jemne prelína." },
-    { roles: null, text: "Systémové Späť (Android, prehliadač) zavrie otvorené okno — platforma sa už nezavrie. Pri rozpísaných údajoch sa opýta rovnako ako krížik." },
-    { roles: null, text: "Lepšie ovládanie čítačkou obrazovky a klávesnicou (nadpisy, názvy tlačidiel, nápovedy pri poliach) a väčšie dotykové ciele na mobile a tablete. Na telefóne na šírku je viac miesta na obsah." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár: pri stroji je prvý typ stroja, pod ním číslo stroja. Nerealizovaná zákazka je šrafovaný pás „Nerealizovaná“ a stroj neblokuje." },
-    { roles: ["veduci_pozicovne", "admin"], text: "Poznámka vedenia požičovne: po uložení „Uložené HH:MM“, pole rastie s textom a ak ju medzitým zmenil kolega, platforma sa opýta, ktorú ponechať. Zmeny sú v Audit logu." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "Mesačná fakturácia: hromadná faktúra ukazuje priebeh „Spracúva sa X z Y“. Oprava dátumu v protokole EXT zákazky po fakturácii vráti zákazku medzi nespracované a príde vám upozornenie." },
-    { roles: ["admin"], text: "Importy: opakovaný import blacklistu, rámcových zmlúv, dielov a poškodení preskočí riadky, ktoré už existujú; upozornenia pri importe zákaziek sú zoradené podľa závažnosti; export CSV strojov a dielov sa v Exceli otvorí po stĺpcoch." },
-    { roles: ["obchodnik", "dispecer_pozicovne"], text: "Rezervácie: podnety („Nahlásiť na zmazanie“, „Nahlásiť ako zákazku“, „Pripomenúť dispečerovi“) posiela len obchodník, ktorému rezervácia patrí. Pri trvalom presune depa dostane upozornenie nový aj pôvodný dispečer." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Servisné tikety: tiket s hotovým servisným protokolom má štítok „Protokol D. M. RRRR“ a na Dnes je v časti „Na uzavretie“ s tlačidlom „Uzavrieť“. Keď depo ostane bez checkera, dostanete upozornenie." },
-    { roles: ["veduci_technik_ba"], text: "Prípravu na predaj stroja prevezeného do Bratislavy alebo Nitry už viete prideliť. Pri tikete mimo BA/NR platforma vysvetlí, že ho prideľuje servis." },
-    { roles: ["technik", "veduci_technik_ba", "sofer", "externy_sofer"], text: "Bez signálu: kontrola s klasifikáciou C/D nezaloží tiket dvakrát a servisný protokol pošle kancelárii jedno upozornenie; „1 zmena čaká na odoslanie“ po uložení zmizne. „Obnoviť teraz“ spoľahlivo načíta novú verziu aj pri slabom signále." },
-    { roles: ["admin", "veduci_servisu"], text: "Deaktivácia alebo preradenie technika uvoľní aj jeho úlohy po termíne." },
-    { roles: ["technik", "veduci_technik_ba", "sofer", "externy_sofer", "admin"], text: "Systémové Späť v servisnom protokole funguje ako krížik („Pokračovať neskôr / Zahodiť / Späť do formulára“); nezmenený protokol sa zavrie bez otázky. V podpise, fotoaparáte a náhľade fotky Späť funguje ako Zrušiť — rozpísaný protokol pod nimi ostane." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Po návrate signálu sa platforma sama znova prihlási a načíta nové údaje (napr. novú zákazku) aj vtedy, keď sa otvorila bez signálu alebo na sieti, ktorá nič neprenesie." },
-    { roles: ["externy_sofer"], text: "Na telefóne je tlačidlo „Výkaz mojich prepráv“ pod podnadpisom a nezakrýva fotku." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Servisný protokol s „Dodať diely“ vždy vytvorí žiadosť o diely a upozornenie servisu — aj keď sa platforma otvorí na pomalej sieti alebo sa protokol odosiela až po návrate signálu (predtým sa žiadosť mohla potichu nevytvoriť)." },
-    { roles: ["sofer", "externy_sofer"], text: "Blok „Neuložené“ pri preprave, ktorú kancelária medzitým preradila, ukazuje stroj a zákazníka." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Archivácia, deaktivácia alebo zmena roly technika už neodoberie technika z tiketu s hotovým servisným protokolom ani z dnešnej hotovej úlohy — tiket ostane v „Na uzavretie“, nie medzi nepridelenými." },
-    { roles: ["fakturant_servis", "admin"], text: "ERP — kontroly: ak dvaja naraz označia ten istý protokol „Spracované“, druhý dostane hlášku, kto ho medzitým spracoval a s akým číslom objednávky." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár: bublinka pri horných riadkoch je pod pásom a pri pravom okraji sa posunie doľava, takže nie je orezaná." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Dispečeri: keď vedúci odoberie dispečerovi depo alebo zástup bez náhrady, dispečer aj vedúci požičovne dostanú upozornenie; pri presune zástupu sa to dozvie aj pôvodný zástup. Pri dovolenke naplánovanej dopredu upozornenie uvádza jej obdobie; pri zrušení alebo predčasnom ukončení dovolenky dostane upozornenie aj zástup." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "Mesačná fakturácia: ak kolega medzitým označí prenájom „Nefakturovať“ alebo vyfakturuje mesiac, ktorý je v období vašej faktúry (napr. december vo faktúre za január), prenájom sa nevyfakturuje druhýkrát — vynechá sa s hláškou." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Riadky Servisných tiketov a Prepráv na tablete majú opäť pôvodnú výšku. Kto odoberie posledného checkera depa, uvidí, koľko kontrol ostalo bez checkera." },
-    { roles: ["admin", "veduci_pozicovne"], text: "Obnova zálohy ponechá pôvodného autora poznámky vedenia; „Uložené HH:MM“ ukazuje čas v Bratislave. Export fotiek „Len od posledného exportu“ ponúkne znova fotku, ktorá sa minule nestiahla; CSV náhradných dielov má názov bez diakritiky. Náhľad protokolu na tlač sa pri rozpísanej úprave pred zavretím opýta." },
-  ] },
-  { v: "1.0.880", items: [
-    { roles: null, text: "Ponuka „Pridať platformu na plochu“ je teraz nenápadný pás pod nadpisom Dnes (nie okno cez celú obrazovku): „Ako na to“ otvorí návod, na Androide „Pridať“ rovno nainštaluje, × ju skryje." },
-    { roles: ["technik", "veduci_technik_ba", "sofer", "externy_sofer", "admin"], text: "Zavretie rozpísanej kontroly stroja, protokolu o odovzdaní / vrátení aj servisného protokolu krížikom: „Pokračovať neskôr“ (koncept ostane v telefóne, na Dnes „rozpracované“), „Zahodiť“ alebo „Späť do formulára“. Predtým sa rozpísaná kontrola a protokol šoféra krížikom zahodili." },
-    { roles: ["admin", "veduci_pozicovne"], text: "Karta zákazky: „Poznámka vedenia požičovne“ — vidí ju len vedúci požičovne a administrátor (napr. číslo dodávateľskej faktúry, cena pri externom stroji). V Gantte požičovne má zákazka s poznámkou značku zámku, text ukáže bublinka." },
-    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "veduci_pozicovne"], text: "Checkeri podľa depa: k depu môžete pridať ďalších checkerov. Dostávajú tie isté kontroly strojov a upozornenia ako checker depa; kontrolu uzavrie ten, kto ju urobí, ostatným zmizne." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Ak ste ďalším checkerom depa, kontroly strojov depa vidíte na Dnes a v Mojom týždni ako checker depa. Kto kontrolu uloží, tomu sa započíta — ostatným zmizne." },
-  ] },
-  { v: "1.0.879", items: [
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Kontrola stroja: pohon, palivo a batéria sa už nezadávajú. Pri kontrole po vrátení na depo je povinné pole „Dotankovaná nafta (L)“ — ak sa netankovalo, zadajte 0. Bod checklistu sa volá „Prevádzkové kvapaliny (olej, hydraulika)“." },
-    { roles: ["fakturant_pozicovna", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "ERP podklady a karta zákazky: namiesto paliva / batérie pred a po prenájme je „Dotankovaná nafta“ z kontroly po vrátení — fakturuje sa zákazníkovi." },
-    { roles: ["fakturant_pozicovna", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "ERP podklady: chýbajúce číslo nájomnej zmluvy dopíšete tlačidlom „Doplniť“ priamo v riadku. Nové upozornenie „Chýba fakturačná adresa“." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "Mesačná fakturácia: „Nefakturovať tento mesiac“ sa najprv opýta „Skutočne vynechať tento mesiac z fakturácie?“." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Karta zákazníka má pole „Fakturačná adresa“ — ide na protokol o odovzdaní a prevzatí stroja; protokol si ju pri podpise prevzatia zapamätá." },
-    { roles: ["sofer", "admin"], text: "Protokol o odovzdaní: nové pole „ŠPZ vozidla“ — predvyplnené podľa auta, ktoré máte pridelené. Ak ste išli iným autom, prepíšte ju." },
-    { roles: ["externy_sofer"], text: "Protokol o odovzdaní aj vrátení: zapíšte „ŠPZ vozidla“, ktorým stroj vezete — bez nej sa protokol neuloží." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Papierový protokol o vrátení pri zvoze externým šoférom zapíšete už v deň zvozu (žltý blok na karte zákazky). Papierový protokol pýta aj ŠPZ vozidla." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Detail zákazky pred dňom vývozu: hlavné tlačidlo je „Upraviť“, „Ukončiť zákazku“ je obrysové." },
-    { roles: null, text: "Karty sprava (zákazka, stroj, tiket, zákazník) majú na počítači jednotnú, širšiu šírku a pri prepínaní záložiek už neskáču." },
-    { roles: ["admin"], text: "Importy: zákazníci so stĺpcom „Fakturačná adresa“, zákazky so stĺpcom „Číslo zmluvy“; import strojov hlási zlúčené riadky s rovnakým sériovým číslom; okno neznámych modelov má „Zrušiť import“." },
-  ] },
-  { v: "1.0.878", items: [
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Karta úlohy na Dnes ukazuje firmu, kontaktnú osobu a telefón a má tlačidlo „Zavolať“; v Detaile tiketu, v okne „Prideliť“ a v okne dňa v Pláne servisu je telefón odkaz. Kontakt zapísaný na tikete (volajúci) má prednosť, potom zákazka (stroj u zákazníka) a kartotéka; pri príprave na predaj je to obchodník predaja. Stroj v depe kontakt nemá." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Externá servisná zákazka má polia „Kontaktná osoba“ a „Telefón“ — predvyplnia sa z kartotéky zákazníkov. Kontakt je aj v Detaile tiketu a v okne „Prideliť“." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "dispecer_servisu", "veduci_servisu"], text: "Osobné vrátenie a odber: tlačidlo protokolu vidí len pridelený checker; ostatní vidia, kto protokol vypíše, alebo prečo ešte nejde (zákazka nie je ukončená, deň ešte nenastal)." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: rozpísaný diel sa uloží aj do konceptu — po zavretí a „Pokračovať“ ostane vyplnený." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Nahlásiť poruchu: „Pokračovať“ bez vybraného stroja ukáže „Chýba: stroj“." },
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Servisný protokol: keď server 45 s neodpovedá, uvidíte „Server neodpovedá — protokol je uložený v telefóne a odošle sa sám“; odošle sa do minúty, netreba obnovovať stránku. Protokol k medzitým zrušenému predaju sa uloží do „Ostatné protokoly“." },
-    { roles: ["admin", "fakturant_pozicovna"], text: "Mesačná fakturácia: prenájom z importu sa fakturuje od dňa importu (pôvodný začiatok je v poznámke); štítok „Dátum odovzdania opravený po fakturácii“. Zákazka s dopravou dodávateľa sa po oprave začiatku/konca vráti medzi nespracované a príde upozornenie." },
-    { roles: ["admin", "fakturant_servis", "dispecer_servisu", "veduci_servisu"], text: "Externá servisná zákazka: pri Vyfakturovať vidíte hodiny na faktúru (hodiny × počet technikov). Zmena technikov po spracovaní vráti protokol medzi nespracované." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "veduci_servisu"], text: "Štatistiky: stroj určený na predaj sa vynechá až od dňa určenia — minulé obdobia sa nemenia. Týždenný súhrn odíde v prvý pracovný deň týždňa; importované stroje rátajú „stojí“ od importu." },
-    { roles: ["obchodnik_predaja"], text: "Keď sa stroj na predaj vráti z nájmu do depa, príde vám „Stroj na predaj je späť v depe“." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Dnes: „Končí prenájom“ ráta aj cez víkend a sviatky; vývoz bez šoféra na pondelok nepíše „mešká“. Kategória upozornení sa volá „Rezervácie a zákazky na moje meno“." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady (Ukončené prenájmy, Mesačná fakturácia): predvolene zoradené podľa zákazníka A–Z; iné zoradenie — klik na hlavičku stĺpca alebo „Zoradiť podľa…“ (prehliadač si ho zapamätá)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "admin"], text: "Revízie, Úradné skúšky a Tikety požičovne: prepínač „Všetko · V depe · U zákazníka“ — vedľa depa vyberiete, či chcete stroje fyzicky v depe, alebo vonku u zákazníka (s počtami)." },
-    { roles: ["admin"], text: "Importy zákaziek, poškodení a externých zákaziek majú stĺpce „Kontaktná osoba“ a „Telefón“ — technik potom pri importovanom tikete vidí kontakt a „Zavolať“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "dispecer_servisu", "veduci_servisu"], text: "Dnes v užšom okne na PC (napr. polovica obrazovky): pravý stĺpec je pod hlavným zoznamom, texty sa nelámu po slovách." },
-    { roles: ["admin"], text: "Obnova zálohy (menu účtu › Import dát) aj do prázdnej databázy obnoví servisné úlohy technikov; časy záznamov (nahlásenie tiketu, spracovanie v ERP) ostanú podľa zálohy." },
-    { roles: null, text: "Pri pomalom pripojení je hore pás „Dáta sa ešte sťahujú“ — kým zmizne, zoznamy nemusia byť úplné." },
-  ] },
-  { v: "1.0.877", items: [
-    { roles: ["admin", "veduci_pozicovne"], text: "Karta stroja › ⋯ „Určiť na predaj“: vyberiete obchodníka predaja, voliteľne kupujúceho, termín odovzdania a čo pripraviť. Stroj sa hneď zablokuje na prenájom; ak je v nájme, príprava v servise začne po vrátení." },
-    { roles: ["obchodnik_predaja"], text: "Nová obrazovka „Stroje“ — stroje požičovne a ich karty ako u dispečera, len na čítanie. Na mobile je dole lišta s Prípravou na predaj a Strojmi." },
-    { roles: ["obchodnik_predaja"], text: "Karta prípravy ukazuje aj stav „Čaká na diely“ a „Závažná porucha“; o zmene stavu, termínu či zadania vám príde upozornenie. Prípravu môže určiť na predaj aj vedúci požičovne — vtedy vám príde upozornenie." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Karta zákazky: ak je stroj určený na predaj, „Teraz treba“ to ukáže aj s termínom odovzdania kupujúcemu. Po schválení predaja stroja v nájme dostane upozornenie dispečer aj obchodník zákazky." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Žiadosť zákazníka o predĺženie pri stroji na predaj: okno upozorní, „Schváliť“ nejde, „Zamietnuť“ pošle zákazníkovi pripravenú odpoveď (slovensky aj anglicky). Okno schválenia predaja varuje, keď nájom končí až po termíne odovzdania." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "sofer", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu"], text: "Externý stroj sa všade volá názvom zo zákazky s kódom v zátvorke, napr. „Genie Z-45 (EXT-3)“ — Dnes, prepravy, protokol, kontrola, upozornenia aj e-mail šoférovi." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Tlač protokolu pri doprave dodávateľom: „Externá preprava – stroj privezie / odvezie dodávateľ“ namiesto prázdneho stĺpca." },
-    { roles: ["sofer", "externy_sofer"], text: "Ak dispečing prepne zvoz na dodávateľa, kým máte protokol v telefóne, na Dnes to uvidíte a záznam môžete zahodiť. Protokol o vrátení stroja, ktorý priviezol dodávateľ, to povie hneď hore." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: rozpísaný diel sa uloží aj pri odchode z kroku inak než „Ďalej“; riadok len s hodinami hlási „Chýba: vykonaná práca“; „Miesto práce“ sa vyplní podľa toho, kde stroj je; pri slabom signáli sa protokol po 45 s uloží do telefónu a odošle sám." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Štatistiky hodín technikov sa rátajú podľa „Dátumu“ v protokole (nie podľa dňa uloženia). Dnes servisu má dlaždicu „Prípravy na predaj“ s najbližším termínom." },
-    { roles: ["admin", "fakturant_servis", "dispecer_servisu", "veduci_servisu"], text: "ERP — servisné protokoly: hodiny spoločného protokolu sa fakturujú za všetkých technikov (1 h, 2 technici = 2 h v riadku aj v súčte); km a cesta raz. Ak záznam medzitým spracoval kolega, platforma to povie a nič neprepíše." },
-    { roles: ["admin", "fakturant_pozicovna"], text: "Mesačná fakturácia: pri zahrnutom nevyfakturovanom predošlom mesiaci poznámka „vrátane nevyfakturovaného mesiaca …“; vynechaný mesiac, ktorý pokryla neskoršia faktúra, ukazuje „zahrnuté vo faktúre …“. Oprava dátumu odovzdania po mesačnej fakturácii vám pošle upozornenie." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "veduci_servisu"], text: "Štatistiky: stroj určený na predaj sa už neráta do vyťaženosti flotily ani medzi stojace stroje." },
-    { roles: ["admin"], text: "Deaktivácia a zmazanie účtu obchodníka predaja: okno vypíše jeho otvorené prípravy a ponúkne ich preradiť inému obchodníkovi predaja. Admin môže prípravu aj zrušiť. Import zákaziek CSV preskočí stroj na predaj a externý stroj (ten treba založiť cez Nová zákazka)." },
-    { roles: ["admin"], text: "Kôš a Audit log: príprava na predaj sa volá strojom, polia predaja a mesačnej fakturácie majú čitateľné názvy." },
-  ] },
-  { v: "1.0.876", items: [
-    { roles: null, text: "Nový návod „Pridať na plochu“: na iPhone a iPade 3 kroky s obrázkom (Zdieľať › Pridať na plochu › Pridať — upozornenia tam fungujú len z plochy), v Chrome a Edge (Android, počítač) tlačidlo „Nainštalovať“. Ukáže sa raz pri prvom prihlásení na zariadení, kedykoľvek ho otvoríte v menu účtu; keď platformu otvárate z plochy, neukazuje sa." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár na mobile: pás „Čakajú na pridelenie stroja“ je zbalený do riadku „Čakajú (N) ›“ — ťuknutím rozbalíte zoznam." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Karta žiadosti na model: „Prideliť a schváliť“ je aktívne aj bez vybraného stroja — ukáže „Chýba: stroj“ a posunie na výber (ako ostatné formuláre)." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "Mesačná fakturácia: hľadanie viacerých výrazov naraz, oddelených čiarkou (napr. „S-102, Stavby“)." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: chýbajúce údaje sa hlásia „Chýba: …“ (ako vo formulároch). Ťuknutie na zamknutý krok v páse krokov skočí na prvé chýbajúce pole." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin", "dispecer_servisu", "veduci_servisu"], text: "Portál zákazníka: „Odoslať“ pri nahlásení problému je aktívne aj s prázdnym popisom — ukáže „Chýba: popis problému“; pri chybe servera „Nepodarilo sa odoslať. Skúste to znova.“" },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu", "veduci_pozicovne", "dispecer_pozicovne", "obchodnik"], text: "Výber stroja, vykonanej práce, zákazníka a výrobcu (servisný protokol, výdaj dielov, požiadavka na diel, Pridať stroj): ťuknutím sa otvorí celý posúvateľný zoznam pod poľom (na iPhone predtým len 3 návrhy nad klávesnicou), písaním ho zúžite (aj viac výrazov čiarkou); vlastný text ostáva možný („Použiť: …“)." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu", "dispecer_servisu", "fakturant_servis", "veduci_technik_ba", "technik", "dispecer_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Servis: „Poškodenia“ sa volá „Servisné tikety“ (menu, sprievodca). Obsah, filtre a správanie ostávajú." },
-    { roles: ["admin"], text: "Nová rola „Obchodník predaja“ — vidí len záložku Príprava na predaj (svoje tikety) a pri žiadosti o stroj z flotily kartu stroja s jeho stavom. Rolu prideľuje len admin." },
-    { roles: ["obchodnik_predaja"], text: "Príprava na predaj: „+ Nová príprava na predaj“ — nový alebo cudzí stroj zadáte priamo (typ, sériové číslo, MTH, kde je, kupujúci, termín odovzdania, čo pripraviť), stroj z flotily si vyžiadate a schváli ho vedúci požičovne. Vidíte stav (nepridelené / pridelené / hotové), termín a servisný protokol (len na čítanie); predaj môžete zrušiť." },
-    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis", "veduci_technik_ba"], text: "Servisné tikety › Príprava na predaj: tikety obchodníka predaja s termínom odovzdania (zelená, oranžová 5 pracovných dní pred termínom, červená po termíne) — technika pridelíte ako pri tikete, technik ich má v Pláne servisu ako bežnú úlohu. Upozornenie 5 pracovných dní pred termínom a v deň termínu, ak príprava nie je hotová." },
-    { roles: ["veduci_pozicovne"], text: "Príprava na predaj: žiadosť o stroj z flotily schválite jedným klikom alebo zamietnete s dôvodom; vidíte nájom, budúce zákazky a rezervácie (tie treba pred schválením presunúť). Schválený stroj sa nedá prenajať ani predĺžiť jeho nájom; v nájme sa príprava začne po protokole o vrátení. Po dokončení pripomienka archivovať stroj (dôvod „Predaný“ a kupujúci sú predvyplnené)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Stroj určený na predaj sa nedá dať na novú zákazku ani rezerváciu a bežiaci nájom sa nedá predĺžiť — platforma to povie hneď." },
-    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "ERP podklady servisu: protokol prípravy na predaj má štítok „Príprava na predaj“ (hodiny a diely ako pri bežnom tikete)." },
-    { roles: null, text: "Pás záložiek na úzkom mobile sa posúva a aktívna záložka je vždy viditeľná (názvy sa už neprekrývajú)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Kalendár: stroj určený na predaj má od schválenia plný tmavý pás „Na predaj“ s cenovkou (aj v legende); klik otvorí prípravu na predaj." },
-    { roles: ["obchodnik", "fakturant_pozicovna", "technik"], text: "Kalendár: stroj určený na predaj má od schválenia plný tmavý pás „Na predaj“ s cenovkou (aj v legende)." },
-    { roles: ["obchodnik_predaja", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Príprava na predaj: v ⋯ „Upraviť zadanie“ — kupujúci, termín odovzdania a čo pripraviť; obchodník predaja aj bez signálu." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Externý stroj: názov stroja pre zákazku je povinný. V Kalendári je na páse „Zákazník · Názov stroja“ (skracuje sa zákazník), aj v popise a pre čítačku; zákazku nájdete aj podľa názvu stroja (Kalendár, Zákazky, hľadanie hore, aj viac výrazov čiarkou)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Externý stroj: pri vývoze aj zvoze je nová voľba dopravy „Zabezpečuje dodávateľ“ (zvlášť pre každý smer). Taký smer nepotrebuje šoféra, kontrolu checkera ani protokol, nie je v Prepravách, na Dnes ani medzi zákazkami bez šoféra; v Kalendári má značku „dodávateľ“. Prenájom ide podľa dátumov zákazky, koniec potvrdíte cez „Ukončiť zákazku“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Zákazka s dopravou dodávateľa: v karte zákazky (záložka Protokol) môžete nahrať protokol od dodávateľa — PDF alebo fotky, aj viac súborov — otvoriť a zmazať. Nie je povinný; kým chýba, svieti len sivá poznámka „Protokol od dodávateľa nenahraný“. Obchodník nahráva k svojim zákazkám." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady aj Mesačná fakturácia: zákazky externého stroja s dopravou dodávateľa (bez protokolu) sú tu tiež — obdobie a dni podľa dátumov zákazky, so štítkom „Doprava dodávateľa“ a odkazmi na protokol od dodávateľa." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Portál zákazníka pri zákazke s dopravou dodávateľa ukáže základné údaje a na mieste protokolu „Externá preprava – stroj privezie / odvezie dodávateľ“, hlavný údaj je názov stroja (kód EXT-… zákazník nevidí) (protokol od dodávateľa zákazník nevidí)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Externý stroj: v karte zákazky a v zoznamoch je hlavný údaj názov stroja, kód EXT-… je len doplnok. Pri doprave dodávateľom sa dátum vývozu/zvozu nezadáva — prenájom ide podľa dátumov zákazky." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Karta stroja: štítok „Na predaj“ v hlavičke; v Časovej osi je predaj úsek od schválenia po dnešok (klik otvorí prípravu na predaj)." },
-  ] },
-  { v: "1.0.875", items: [
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Odkaz pre zákazníka (portál) platí 30 dní po vrátení stroja (predtým 14). Po skončení platnosti záložka Zákazník už neponúka Kopírovať, QR ani „Poslať zákazníkovi emailom“ — žltá poznámka „Odkaz už neplatí — platnosť skončila …“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Zákaznícky portál: ťuknutie na telefónne číslo vždy volá (neotvorí e-mail pod ním). Pri otvorení hneď „Načítavam…“, pri neplatnom alebo ešte neaktívnom odkaze a pri chybe načítania kontakt (obchodník, inak linka porúch) a pri chybe „Skúsiť znova“. Formuláre s popisom poľa, chyba sa oznámi aj čítačke obrazovky." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Tlačidlá „Dispečer“, „Zavolať“, „Servis“ na kartách Dnes a Prepravy majú na telefóne rovnakú výšku ako ostatné a nezasahujú do „Navigovať“." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Neuložený protokol (napr. zákazku medzitým preradili): jedna správa s jedným pokynom — blok „Neuložené“ na Dnes; hláška naň len odkáže, horný pás sa už neukáže." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "admin"], text: "Riadok „Rozpracovaný protokol / kontrola“ na Dnes ponúka „Zahodiť“, keď protokol alebo kontrolu medzitým uložil niekto iný; dátum „uložené … o …“ sa už nerozdelí na dva riadky." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Prístupnosť: popisy polí vo formulároch sú prepojené s poľami aj pri výbere stroja/zákazníka a dátumoch, chýbajúce pole sa oznámi čítačke; menu (aj spodná lišta) hlási aktuálnu obrazovku, „Viac“ presunie fokus do ponuky; tlačidlo účtu má názov s menom." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Klávesnica: „Import dát“ v menu účtu, zväčšená fotka (Tab ostane vo fotke, Esc vráti na štítok) a pásy zákaziek, rezervácií a porúch v Kalendári (Tab + Enter otvorí)." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Náhradné diely na počítači: šípka zoradenia v úzkych stĺpcoch je vždy vidieť (dlhý názov stĺpca sa skráti)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zákazky na telefóne: výber zoradenia je pod filtrami, stavové filtre ostanú vidieť. ERP podklady na menšej obrazovke: popis „Motohodiny, palivo“ ako v hlavičke." },
-    { roles: ["admin", "veduci_pozicovne"], text: "„Preradiť zákazky a rezervácie“ bez vybraného kolegu: okno ostane otvorené s „Ešte treba: výber kolegu“ (predtým sa zavrelo a nič sa nepreradilo)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Portál zákazníka: neplatný alebo ešte neaktívny odkaz a chyba načítania sa oznámia aj čítačke obrazovky." },
-    { roles: null, text: "Klávesnica: v prepínačoch typu „Konkrétny stroj / Model a počet kusov“ (aj klasifikácia kontroly, spôsob dopravy, stav úlohy) sa dá voľba meniť šípkami." },
-    { roles: null, text: "Pole hľadania v hlavičke ukáže celú nápovedu („viac oddeľte čiarkou“) po podržaní myši, keď sa na menšej obrazovke počítača skráti." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "fakturant_servis"], text: "Karta tiketu › výber protokolu: tlačidlo ✕ má pre čítačku názov „Zavrieť výber protokolu“." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady › Mesačná fakturácia: pole hľadania je široké ako v Ukončených prenájmoch (nápoveda sa neoreže)." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady › Mesačná fakturácia na telefóne a tablete: políčko na označenie prenájmu má 24 px ako ostatné (predtým 13 px)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Kalendár: text na pásoch zákaziek a rezervácií je biely alebo tmavý podľa farby obchodníka — vždy ten čitateľnejší. Farby obchodníkov ostávajú rovnaké." },
-    { roles: null, text: "Formuláre: hlavné tlačidlo (napr. „Vytvoriť zákazku“, „Uložiť pridelenie“, „Pokračovať“ pri nahlásení poruchy) je aktívne aj vtedy, keď ešte niečo chýba, a dá sa naň prejsť aj klávesom Tab. Kliknutie nič neuloží, ukáže, čo chýba, a presunie vás na prvé chýbajúce pole." },
-    { roles: null, text: "Bez signálu alebo keď server neodpovedá, svieti pod hlavičkou žltý pás „Bez signálu“ alebo „Server nedostupný“. Je tam celý čas, kým výpadok trvá, a sám zmizne po pripojení." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Dnes: rozpracovaný protokol alebo kontrola je priamo na karte prepravy alebo úlohy („rozpracované · uložené …“ a tlačidlo „Pokračovať v protokole“ / „Pokračovať v kontrole“). Samostatný riadok sa ukáže len vtedy, keď karta na Dnes nie je." },
-    { roles: null, text: "„Čo je nové“ otvoríte kedykoľvek v menu účtu (aktuálna verzia a 10 starších)." },
-    { roles: ["fakturant_servis", "dispecer_servisu", "veduci_servisu", "admin"], text: "Náhľad a tlač servisného protokolu: dátum je vždy po slovensky („30. 9. 2026“), aj keď má prehliadač alebo systém nastavenú angličtinu." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "admin"], text: "Kalendár a Plán servisu na mobile: šípky mesiaca majú rovnaký okrúhly tvar ako ostatné nástroje v lište." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady: nová záložka „Mesačná fakturácia“ – prenájmy so strojom u zákazníka za vybraný mesiac s obdobím a počtom dní, „Vyfakturované“ s číslom faktúry (aj hromadne pre označené riadky) a „Nefakturovať tento mesiac“ (obdobie sa prenesie do ďalšieho mesiaca)." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady po vrátení stroja: pri mesačne fakturovanom prenájme obdobie len nevyfakturovaného zvyšku s poznámkou „mesačne vyfakturované do … (FA-…)“." },
-    { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nezáväzná rezervácia na model: v okne „Nezáväzná rezervácia“ prepnite na „Model a počet kusov“, vyberte depo, modely a počty kusov (napr. 2× Kĺbová 16 m + 1× Teleskop 20 m) — pri modeli vidíte orientačne „voľné X z Y“ v depe na zvolený termín. Žiadosť dostanú dispečeri zvoleného depa." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kalendár: pás „Čakajú na pridelenie stroja“ (model, zákazník, termín). V karte žiadosti priradíte každému kusu voľný stroj (žiadaný model z depa je navrchu, dá sa vybrať aj iný model) a „Prideliť a schváliť“ — kusy sa schvália ako bežné rezervácie po jednom stroji, zvyšok čaká." },
-    { roles: ["obchodnik"], text: "Po schválení rezervácie na model dostanete upozornenie s konkrétnymi strojmi; ak dispečer pridelil iný model, príde aj „Zmena modelu v rezervácii“. Premena na zákazku ostáva ako doteraz." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba", "technik"], text: "Vyhľadávanie viacerých výrazov naraz – oddeľte ich čiarkou (napr. „S-103, S-117“) – funguje vo všetkých zoznamoch (Stroje, Zákazky, Prepravy, Zákazníci, ERP podklady, Servisné tikety, Externé zákazky, Revízie, Úradné skúšky, Revízie EZ, Náhradné diely, Zamestnanci, Modely strojov) aj vo vyhľadávaní v hlavičke. Zobrazí sa všetko, čo sedí aspoň na jeden výraz." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba", "technik"], text: "Mobil: po ťuknutí na lupu sa pole hľadania hneď otvorí aj s klávesnicou – stačí jedno ťuknutie." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Kalendár: lišta ostane v jednom riadku aj na menších obrazovkách počítača (pole hľadania sa podľa šírky zúži)." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "fakturant_servis"], text: "Karta tiketu › „+ Prideliť ďalší protokol“: pri každom protokole tlačidlá „Náhľad“ a „Prideliť“ — ťuknutie na riadok už protokol nepriradí, najprv si ho môžete pozrieť." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "fakturant_servis"], text: "Servisné tikety: nový zoznam „Ostatné protokoly“ (protokoly strojov požičovne bez tiketu) so strojom, depom, dátumom, technikom a popisom práce, s vyhľadávaním (viac výrazov oddeľte čiarkou), „Náhľad“ a „Prideliť k tiketu“ — ponúkne otvorené tikety toho stroja. Filter depa platí aj pre tento zoznam." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: povinné polia majú pri názve hviezdičku (napr. „Počet MTH *“), vysvetlivka „* povinné“ je pod nadpisom kroku. „Ďalej“ pustí až po vyplnení povinných údajov kroku (aj MTH a hodiny číslom, km 0–5000) — inak dole „Ešte treba: …“ a kurzor skočí na prvé chýbajúce pole. Na pás krokov dopredu sa dá len po prvý neúplný krok." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: „Upraviť“ alebo „Doplniť“ v kontrole otvorí krok s tlačidlom „Späť na kontrolu“. Rozpracovaný protokol, ktorému chýbajú údaje v skoršom kroku, sa otvorí na prvom neúplnom kroku." },
-  ] },
-  { v: "1.0.874", items: [
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Nový servisný protokol po krokoch: Zákazka → Stroj a porucha → Čo ste urobili → Použité diely → Cestovné a stav → Skontrolovať a podpísať. Krok otvoríte aj ťuknutím na pás krokov (na počítači zoznam krokov vľavo a vpravo „Doteraz v protokole“). Čo sa vypĺňa samo (zákazník, technici z pridelenia, dnešný dátum, stroj a model, miesto práce, čas cesty z km, celkový čas), je sivé so značkou „automaticky“ — dá sa prepísať." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Pri počte MTH pomôcka „Naposledy … MTH · kontrola/protokol dátum“ (posledná známa hodnota stroja, nevypĺňa sa). V dieloch tlačidlo „Žiadne diely neboli použité“. Na konci súhrn s „Upraviť“ / „Doplniť“ — „Uložiť a odoslať“ pri chýbajúcom údaji skočí rovno naň." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Podpis technika aj zákazníka na celú obrazovku; pri podpise zákazníka sa vyplní meno preberajúceho a ukáže sa, čo podpisuje." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Rozpracovaný servisný protokol sa priebežne ukladá do zariadenia — pri ďalšom otvorení „Pokračovať“ alebo „Začať odznova“; na Dnes riadok „Rozpracovaný servisný protokol — stroj“. Po uložení protokolu (aj bez signálu) sa koncept zmaže." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Výsledok „Dodať diely“ sa vyberie až po zadaní dielov v okne „Aké diely treba dodať“ (názov, P/N nepovinné, počet kusov). Po uložení protokolu sa z nich vytvorí žiadosť v Náhradných dieloch (technik: Čaká na schválenie, depo podľa karty technika; s väzbou na tiket, stroj a protokol), aj bez signálu. Do tlače protokolu ani e-mailu sa nedostanú." },
-    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis", "veduci_technik_ba", "technik"], text: "Karta tiketu (Servisné tikety): keď tiket čaká na diely z protokolu, blok „Čaká na tieto diely“ — diely, stav žiadosti a odkaz „Otvoriť v Náhradných dieloch“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Svetlý režim: polia, výbery, rámované tlačidlá aj nástroje v lištách (hľadať, ⚙, ⓘ) majú rovnaký tmavší okraj — lepšie viditeľné aj na slnku." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "admin", "dispecer_pozicovne", "veduci_pozicovne", "veduci_servisu", "dispecer_servisu"], text: "Podpis (servisný protokol, protokol o odovzdaní / vrátení, výdaj dielov): plocha na celú obrazovku s popisom „Podpíšte sa prstom“ a čiarou, veľké tlačidlá Zrušiť, Vymazať a Hotovo. Pri otočení telefónu sa rozpísaný podpis zachová; na šírku je zhrnutie protokolu o odovzdaní v jednom riadku, aby bola plocha podpisu vyššia. Na počítači je plocha najviac 900 px široká, na stred, s popisom „Podpíšte sa“." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: Esc ho zavrie (rozpísaný sa najprv spýta). Pri dátume tlačidlo s kalendárom. Na širokom počítači (od 1440 px) je protokol na stred a tlačidlá hneď pod obsahom." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Kalendár: vyhľadávanie viacerých strojov naraz – výrazy oddeľte čiarkou (napr. „1330, 2632, 1932“ ukáže GS-1330, GS-2632 aj GS-1932)." },
-  ] },
-  { v: "1.0.873", items: [
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Rozpracovaný protokol o odovzdaní / vrátení sa priebežne ukladá do zariadenia (fotky, zaškrtnutia, poznámky, podpisy). Po vybití telefónu alebo zatvorení platformy ponúkne pri ďalšom otvorení „Pokračovať v rozpracovanom protokole (uložené … o hh:mm)“ alebo „Začať odznova“. Po uložení protokolu (aj bez signálu) a pri „Zavrieť bez uloženia“ sa koncept zmaže, po 7 dňoch sám." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Dnes: riadok „Rozpracovaný protokol — zákazník“ s tlačidlom „Pokračovať“, kým koncept v zariadení čaká." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Ak protokol tej fázy medzitým uložil niekto iný (kancelária, papierový protokol, iný telefón) alebo je na zákazke iný stroj, rozpracovaný protokol sa už nepoužije — platforma vysvetlí prečo a ponúkne ho len zahodiť." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Odhlásenie s rozpracovaným protokolom sa opýta („Rozpracované protokoly: 1“) a zmaže len vaše koncepty — koncepty iného používateľa na tom istom zariadení ostanú." },
-    { roles: ["admin", "technik", "veduci_technik_ba"], text: "Kontrola stroja sa priebežne ukladá do zariadenia (body, zábery, čistota, pohon, MTH, hodiny, diely, klasifikácia) — po vybitom telefóne či zatvorení platformy ponúkne „Pokračovať v rozpracovanej kontrole“ alebo „Začať odznova“; na Dnes riadok „Rozpracovaná kontrola — stroj“. Ak kontrolu medzitým preradili, zrušili, uložil ju niekto iný alebo je na nej iný stroj, rozpracovanú kontrolu len zahodíte. Pred odhlásením platforma upozorní aj na rozpracované kontroly." },
-    { roles: ["obchodnik", "fakturant_pozicovna"], text: "Odkaz pre zákazníka do portálu vydáva dispečer alebo vedúci požičovne (a šofér pri protokole) — obchodník a fakturant ho nevydajú ani mimo platformy; existujúci odkaz ďalej skopírujete alebo pošlete e-mailom." },
-    { roles: ["admin", "fakturant_pozicovna"], text: "ERP podklady požičovne: v stĺpci „Motohodiny, palivo“ aj palivo (L) alebo batéria (%) z kontroly checkera pred vývozom → po vrátení s rozdielom." },
-    { roles: ["admin", "fakturant_pozicovna", "veduci_pozicovne", "dispecer_pozicovne"], text: "ERP podklady požičovne: zoznam sa dá zoradiť kliknutím na hlavičku (Stroj, Zákazník, Č. zmluvy, Obdobie – dátum vrátenia, Motohodiny – nárast MTH; v Histórii aj Faktúra a dátum spracovania). Prvý klik ▲, druhý ▼, tretí vráti predvolené poradie." },
-    { roles: ["admin", "veduci_pozicovne", "dispecer_pozicovne", "obchodnik", "fakturant_pozicovna", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Zákazky a Zákazníci: zoradenie kliknutím na hlavičku stĺpca (Zákazky aj podľa začiatku, konca a obchodníka vo výbere „Zoradiť podľa“)." },
-    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis", "veduci_technik_ba", "technik"], text: "Servis: zoradenie v ERP podkladoch servisu, Výdaji dielov a Náhradných dieloch kliknutím na hlavičku; v Servisných tiketoch, Externých zákazkách, Revíziách a Úradných skúškach výberom „Zoradiť podľa“ (dátum, stroj, stav, technik, termín)." },
-    { roles: ["admin", "veduci_pozicovne", "dispecer_pozicovne", "obchodnik", "fakturant_pozicovna", "veduci_servisu", "dispecer_servisu", "fakturant_servis", "veduci_technik_ba", "technik"], text: "Zvolené zoradenie si platforma pamätá na zariadení pre každý zoznam zvlášť; na mobile, kde sú zoznamy ako karty, je nad zoznamom výber „Zoradiť podľa“." },
-  ] },
-  { v: "1.0.872", items: [
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Papierový protokol pri vrátení: „Odovzdal (zákazník)“ a „Prevzal (prepravca / šofér)“ sa ukladajú správne (predtým obrátene). „Odovzdal“ je predvyplnený kontaktom zákazky." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Tlač protokolu z kancelárie pri ukončenej zákazke píše ako portál „Prenájom ukončený — stroj čaká na zvoz / vrátenie do depa“ (SK aj EN)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Zákaznícky portál: „Pridať na plochu“ uloží odkaz na zákazku, nie prihlásenie internej platformy. Anglický portál pri nerealizovanej zákazke všade „did not take place“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Kód stroja („S-103“) a dátum sa v zoznamoch, upozorneniach a štítkoch nelámu na dva riadky; obdobie v karte zákazky a rezervácie najviac na 2 riadkoch." },
-    { roles: ["admin", "fakturant_pozicovna", "veduci_pozicovne"], text: "ERP podklady s pripnutým zvončekom (od 1600 px): stĺpec Upozornenia ostáva viditeľný vedľa tlačidiel Náhľad / Spracované." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne"], text: "Plán servisu › Prehľad najbližších 5 dní na mobile: dni technika pod sebou, bez posúvania do strany." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Na telefóne väčšie plochy na ťuknutie: menu účtu, ✓ a × v upozorneniach, telefón a e-mail, „Doplniť“ v karte, ⓘ v Štatistikách, kontakty v portáli." },
-    { roles: ["admin"], text: "Stav platformy › Platforma u ľudí na mobile ako karty. Modely strojov sa zmestia aj na 1280 px." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zákazky na mobile: ťuknutie zvýrazní celú kartu (nie pruhy za textom). Tlač protokolu: dlhý nájomca či miesto sa zalomí pod hodnotu, nie pod popis." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "fakturant_pozicovna", "fakturant_servis"], text: "Dáta požičovne na mobile na šírku: dlaždice v jednom riadku." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Výdaj dielov odovzdaný bez signálu, ktorý kancelária medzitým zmenila: na Dnes v časti „Neuložené“ ho po potvrdení zahodíte a výdaj podpíšete so zákazníkom znova." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "technik", "veduci_technik_ba"], text: "Merania EZ: spracovanie technikom a pridelenie v kancelárii v tej istej chvíli — uloží sa oboje." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Služba na telefóne zadaná dvoma ľuďmi naraz je jedna; jedno zrušenie ju naozaj zruší." },
-    { roles: ["admin", "veduci_servisu"], text: "Pohotovosť v deň dovolenky alebo PN: vedúci servisu dostane upozornenie „Pohotovosť bez zástupu“." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "admin", "veduci_pozicovne", "veduci_servisu"], text: "Auto — „Hotovo — nový dátum“: nový termín STK/EK musí byť v budúcnosti." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes: výdaj dielov s doručením zákazníkovi je vidno aj pri vybranom depe." },
-    { roles: ["fakturant_servis"], text: "Nastavenie upozornení: „Kontroly strojov (checker)“ (aj „Depo bez checkera“) sa dá vypnúť." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Deaktivácia, zmena roly a archivácia zamestnanca: preradenie prepráv, tiketov, úloh a kontrol na kolegu v okne „Na zamestnancovi visí“ sa uloží (aj servis a kontroly na dvoch rôznych kolegov)." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Okno „Na zamestnancovi visí“ pri technikovi ukáže aj službu na telefóne a zástup checkera — dajú sa preradiť na kolegu; inak sa zrušia (vedúci servisu dostane „Služba na telefóne bez technika“) aj pri deaktivácii a zmene roly." },
-    { roles: ["admin"], text: "Správa používateľov: „Späť“ po zmene roly technika vypíše, čo treba nastaviť znova (checker depa, tikety, úlohy, kontroly, služba)." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Úprava karty: pri súčasnej zmene mena a prihlasovacieho účtu sa odpájaný účet nepremenuje." },
-    { roles: ["admin", "veduci_pozicovne", "dispecer_pozicovne", "obchodnik"], text: "Obchodník s deaktivovaným účtom sa neponúka pri preradení zákaziek ani v novej rezervácii či zákazke." },
-    { roles: ["admin", "dispecer_servisu"], text: "Nastavenie upozornení: dispečer servisu si vie vypnúť aj „Kontroly strojov (checker)“." },
-    { roles: ["admin"], text: "Kôš: tú istú položku obnoví len jeden (dvojklik či dvaja admini) — kontrola a „Obnovená preprava“ vzniknú raz; zákazka či rezervácia premenovaného obchodníka dostane jeho aktuálne meno." },
-    { roles: ["admin"], text: "Obnova zálohy: zoznam „natrvalo sa stratí“ uvádza aj službu na telefóne, náhrady checkera, dovolenky a zástupy dispečerov a upozornenia; hláška po obnove vymenuje aktívne karty, ktorých účet je bez prístupu." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Zástup dispečera dostane upozornenie „Ste zástup dispečera“ (depá, od–do) pri uložení dovolenky aj pri zmene zástupu." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Žiadosť o rezerváciu, ktorú už schválil kolega, sa v zvončeku označí ako prečítaná." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Po protokole o odovzdaní sa stroj zákazky už nedá zmeniť ani zo staršej kópie formulára a zákazka sa nedá ukončiť ako nerealizovaná („Šofér medzitým odovzdal stroj“)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna"], text: "Papierový protokol o vrátení: dátum vrátenia nemôže byť pred odovzdaním (pod dátumom „odovzdané …“)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Revízia/ÚS stroja na zákazke bez dátumu konca: upozornenie, riadok na Dnes aj v karte zákazky („počas prenájmu bez určeného konca“)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Dvaja dispečeri pridelia naraz rôznych šoférov: šofér, ktorý vývoz/zvoz nakoniec nemá, dostane „Odobratý vývoz“ a dispečer hlášku „Kolega medzitým pridelil …“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "„Prepravy bez šoféra“ na Dnes a v karte zákazky rátajú do najbližšieho pracovného dňa (v piatok aj pondelkové)." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik"], text: "Pridelenie tiketu „Čaká na diely“ technikovi na dnes alebo neskôr ho prepne na „Pridelené“ (diely sú) — úloha je hneď na Dnes a v Môj týždeň technika. Okno pridelenia to vopred povie." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik"], text: "Druhý zásah toho istého technika v ten istý deň sa dá naplánovať (nová úloha); okno pridelenia upozorní, že technik už v ten deň protokol vypísal." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "technik"], text: "Protokol „Čaká na diely“ prepne len tiket, ku ktorému je technik pridelený (alebo má k nemu úlohu); stav, ktorý kancelária zmenila po vypísaní protokolu, ostáva aj pri krátkom výpadku signálu. Upozornenie „tiket je prepnutý“ príde, len keď sa tiket naozaj prepol." },
-    { roles: ["admin", "sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne"], text: "Digitálny protokol z telefónu bez signálu sa po papierovom protokole kancelárie nezahodí — ostáva v zariadení, šofér vidí prečo a dispečer dostane upozornenie, aby rozhodol, ktorý platí." },
-    { roles: ["admin", "sofer", "dispecer_pozicovne", "veduci_pozicovne"], text: "„Prevezené“ z telefónu k prevozu, ktorý dispečer už potvrdil, neposiela upozornenie „potvrďte v kalendári“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Zvoz bez fotiek na mieste: dispečer dostane jedno upozornenie (s dôvodom), nie dve." },
-    { roles: ["admin", "sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne"], text: "Zmena depa stroja (napr. potvrdený prevoz) presunie vývoz neodídenej zákazky — šofér vývozu a dispečer zákazky dostanú „Zmenené depo vývozu“." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik"], text: "Preradiť kontrolu: okno upozorní, že technik ju môže robiť bez signálu. Ak preradenú kontrolu dokončil iný technik, Dnes pôvodného technika povie, že jeho výsledok sa už neodošle a treba zavolať servis." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Môj týždeň ukazuje dni služby na telefóne („služba“), aj na budúci týždeň." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Zákazka obnovená z Koša: žiadosť zákazníka, ktorá sa pri zmazaní zamietla („Zákazka bola zmazaná.“), má v portáli odpoveď „Žiadosť bola zrušená, pošlite ju prosím znova.“ (EN „The request was cancelled, please send it again.“)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Tlač protokolu zo zákazníckeho portálu pri protokole bez zákazníka ukazuje čas a kto protokol spísal, rovnako ako tlač z kancelárie (SK aj EN)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "sofer", "externy_sofer"], text: "Problém s prepravou sa po uložení protokolu o odovzdaní alebo vrátení (aj neskôr bez signálu, aj keď problém príde z fronty až po protokole) uzavrie sám s poznámkou „vyriešené protokolom“." },
-    { roles: ["obchodnik"], text: "Predčasne ukončená zákazka: upozornenie „Zákazka ukončená skôr“ so zákazníkom, strojom, novým a pôvodným koncom." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Dispečer, ktorý sám zapíše protokol (napr. papierový), už nedostane upozornenie „Protokol o prevzatí/vrátení vypísaný“ sám sebe." },
-    { roles: ["veduci_pozicovne", "veduci_servisu"], text: "Týždenný súhrn: „Neurobené kontroly“ nerátajú kontroly nevykonané kvôli papierovému protokolu." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu"], text: "Servisný protokol „Čaká na diely“ z „Ostatné protokoly“ priradený k tiketu prepne tiket na „Čaká na diely“ rovnako ako pri vypísaní — ak je to najnovší protokol tiketu a stav tiketu ste po vypísaní protokolu nemenili." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu"], text: "Ranný presun neposúva kontrolu pred vývozom, ak termín vývozu uplynul a protokol o odovzdaní chýba. Počká na dispečera: „Stroj ešte neodišiel“ (nový termín vývozu, kontrola sa naplánuje k nemu) alebo „Odišiel s papierovým protokolom“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Tiket stroja, ktorý je u zákazníka na prenájme, prešiel na „Čaká na diely“ — dispečer a obchodník zákazky dostanú upozornenie „Stroj zákazníka čaká na diely“." },
-    { roles: ["admin"], text: "Obnova zálohy ponechá archiváciu kariet zamestnancov podľa aktuálneho stavu: kto odišiel po zálohe, ostane archivovaný, a aktívna karta ostane aktívna. Ostatné údaje karty sa obnovia zo zálohy." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Autá: dispečeri menia len auto, ktoré majú sami pridelené, a len termín STK/EK („Hotovo — nový dátum“, odloženie), rovnako ako šofér. Ostatné autá sú pre nich len na čítanie." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "„Pripnúť vpravo“ v zvončeku je na počítači od šírky okna 1600 px. Na užšom okne je zvonček ako bežne a pri širšom okne sa panel znova pripne." },
-  ] },
-  { v: "1.0.871", items: [
-    { roles: ["admin", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Kto fotí 9 záberov rozhoduje jedno pravidlo v platforme aj v databáze; pri bloku fotiek nápoveda „ⓘ Kto fotí“." },
-    { roles: ["admin", "sofer", "externy_sofer"], text: "Zvoz: pod „Odfotiť 9 záberov“ tlačidlo „Nedá sa fotiť na mieste — odfotí checker v depe“ s povinným dôvodom (aj keď zákazník nebol prítomný, aj bez signálu). Po uložení protokolu sa dôvod nedá zmeniť." },
-    { roles: ["admin", "technik", "veduci_technik_ba"], text: "Kontrola po zvoze bez fotiek: na Dnes štítok „Fotky len u vás — šofér nefotil“, vo formulári červený dôvod (kto, kedy) a 9 záberov povinných. Rovnako pri osobnom vrátení a papierovom protokole: „Fotky z návratu robí checker — dôvod“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Zvoz bez fotiek na mieste: dispečer zákazky dostane upozornenie s dôvodom, v karte zákazky riadok „Fotky pri zvoze: Bez fotiek na mieste — dôvod“, v tikete z kontroly „poškodenie zistené až v depe“; pri depe bez checkera servis dostane „pridelte kontrolu, 9 záberov povinných“." },
-    { roles: ["admin", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_servis"], text: "Jedna kontrola za obe: keď checker robí kontrolu stroja, ktorý sa vrátil a hneď ide na ďalšiu zákazku (obe kontroly jeho a neurobené), uloží sa raz — platí po vrátení aj pred vývozom, MTH pri oboch zákazkách, hodiny v ERP raz, tiket so zákazníkom, ktorý stroj vrátil." },
-    { roles: ["admin", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu"], text: "Lehota kontroly po vrátení je 5 pracovných dní (pri spätne zapísanom vrátení od zápisu protokolu). „Neurobená kontrola po vrátení“ dostane aj dispečer servisu; pri zvoze bez fotiek vedúci servisu už po 2 pracovných dňoch." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Deň po termíne vývozu bez protokolu príde upozornenie „Protokol o odovzdaní chýba“ a v karte zákazky žltý blok: „Stroj ešte neodišiel“ (úprava zákazky) alebo „Odišiel s papierovým protokolom“ (dátum, kto odovzdal, kto prevzal, povinná fotka papiera, 9 záberov nepovinných). Rovnako pri vrátení." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu"], text: "Papierový protokol pri odchode uzavrie kontrolu pred vývozom ako „Nevykonaná — papierový protokol (kto, kedy)“; v karte zákazky značka „papierový protokol“ a „Otvoriť fotku papiera“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Dnes: prehľad „Chýba fotodokumentácia“ — zákazky za 30 dní bez povinných 9 záberov pri odchode alebo návrate a kto ich mal urobiť; papierový protokol a import ako výnimka s dôvodom." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Zákazka s vývozom v minulosti: pri uložení otázka „Stroj už odišiel?“ — Áno: kontrola checkera sa nezaloží; Nie: kontrola na dnes." },
-    { roles: ["admin", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "veduci_pozicovne"], text: "Kontrola s dátumom v minulosti sa plánuje na dnes; kontrola pred vývozom nepadne na štátny sviatok a ranný presun vo sviatok nebeží." },
-    { roles: ["admin", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_servis"], text: "Stavy kontroly všade rovnako: Čaká / Hotová / Zrušená — dôvod (kto, kedy) / Nevykonaná — dôvod; pri kontrole po vrátení štítok „Fotky len u vás“ alebo „Fotky nepovinné“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Úprava zákazky zo staršej kópie už neotvorí kontrolu, ktorú checker medzitým dokončil; „Spracované“ v ERP — kontroly nezmení hodiny, ktoré checker práve opravil." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Posunutý vývoz: ak stroj po hotovej kontrole odišiel na inú zákazku, kontrola sa zruší („stroj medzitým na inej zákazke“) a checker dostane novú." },
-    { roles: ["admin", "sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne"], text: "Výmena stroja počas vypĺňania protokolu o prevzatí: šofér dostane hlášku a okno ostane otvorené; protokol z fronty sa uloží k stroju zákazky a dispečer dostane upozornenie skontrolovať fotky." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "„Zrušiť ukončenie“ omylom ukončenej zákazky (stroj neodišiel) obnoví kontrolu pred vývozom ako novú, nie „nevykonanú“." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Kontrola stroja: „Preradiť inému technikovi“ v okne kontroly (Plán servisu aj karta zákazky); preradená kontrola ostane technikovi aj pri zmene termínu, pri zmene depa alebo stroja ju dostane checker depa. Vedúci technik BA preraďuje v depách BA a NR." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "technik", "veduci_technik_ba"], text: "Checker s archivovanou kartou alebo deaktivovaným účtom kontroly nedostáva — prevezme ich checker depa, inak servis dostane „Depo bez checkera“ (aj ranný presun)." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu"], text: "„Kontrola pre neprítomného checkera“ príde aj pri kontrole pred vývozom (checker má v ten deň dovolenku alebo PN bez zástupu)." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "externy_sofer"], text: "Zvoz externým šoférom do depa bez checkera alebo k neprítomnému checkerovi: servis dostane upozornenie ako pri internom šoférovi." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "veduci_pozicovne"], text: "Checkeri podľa depa a Plán servisu: depo bez checkera alebo s archivovaným / deaktivovaným checkerom je červené." },
-    { roles: ["admin", "veduci_servisu", "veduci_pozicovne"], text: "Archivácia zamestnanca, ktorý je checkerom depa: okno upozorní „Je checkerom depa … — najprv nastavte nového checkera“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Formulár zákazky: pod „Odkiaľ (depo)“ pri depe bez checkera poznámka „Depo … nemá checkera — kontrolu pred vývozom zariadi servis“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "technik", "veduci_technik_ba"], text: "Potvrdený prevoz aj ručná zmena depa stroja zmení „Odkiaľ“ budúcich zákaziek z pôvodného depa a kontrolu pred vývozom dostane checker nového depa (checkeri dostanú upozornenie)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "sofer", "externy_sofer"], text: "Prevoz „Prevezené“ sa dá potvrdiť aj po tom, čo stroj medzitým odišiel na zákazku alebo sa vrátil — zapíše sa bez zmeny depa (platforma povie prečo). Prevoz nahlásený šoférom sa nemaže (ostáva vo výkaze prepráv)." },
-    { roles: ["admin"], text: "Audit log: nová tabuľka „Kontroly stroja“ — vznik, zmeny (hodiny, diely, MTH, klasifikácia, zrušenie, preradenie) a zmazanie kontroly checkera." },
-    { roles: ["admin", "fakturant_servis", "dispecer_servisu", "veduci_servisu"], text: "ERP — kontroly: stĺpec „Vykonal“ = kto kontrolu naozaj urobil (aj tlač z ERP); kontrolu, ktorú urobil dispečer alebo vedúci, už nepripíše pridelenému checkerovi." },
-    { roles: ["admin", "veduci_servisu", "veduci_pozicovne"], text: "Štatistiky servisu: hodiny kontroly patria tomu, kto ju urobil — kontroly kancelárie v riadku „Kancelária (dispečer, vedúci)“." },
-    { roles: ["admin", "veduci_pozicovne", "obchodnik", "dispecer_pozicovne"], text: "Premenovanie karty obchodníka prepíše meno aj na jeho zákazkách a rezerváciách (platforma sa vopred opýta s počtami); karta si pamätá predošlé mená." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu", "obchodnik", "dispecer_pozicovne", "dispecer_servisu", "fakturant_pozicovna", "fakturant_servis", "sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Premenovanie karty zamestnanca premenuje aj jeho prihlasovací účet — nové meno je hneď v hlavičke platformy, pri novej rezervácii (obchodník) a v Správe používateľov. Účet administrátora premenuje len administrátor." },
-    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis", "technik", "veduci_technik_ba"], text: "Servisný protokol si pamätá aj kartu technika — po premenovaní technika sa protokoly, úlohy a štatistiky neodpoja; protokol vypísaný pred premenovaním sa uloží." },
-    { roles: ["admin", "veduci_servisu"], text: "Štatistiky: odpracované hodiny ukážu aj archivovaného technika (sivé „(archivovaný)“) a technika, ktorý zmenil rolu (sivé „(iná rola)“); vyťaženosť len technikov, ktorí boli v danom mesiaci aktívni a mali rolu technika." },
-    { roles: ["admin", "fakturant_servis", "dispecer_servisu", "veduci_servisu"], text: "ERP — servisné protokoly: pri spoločnom protokole „2 technici (mená)“, hodiny sú na 1 technika." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Archivácia, zmena roly, deaktivácia a zmazanie zamestnanca: okno so zoznamom, čo na ňom visí (prepravy, prevozy, tikety a úlohy, kontroly, merania EZ, výdaje dielov, auto, depá dispečera) — preradiť kolegovi, alebo uvoľniť s upozornením dispečerovi / servisu." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu", "dispecer_pozicovne", "dispecer_servisu"], text: "Zamestnanec s deaktivovaným účtom sa vo výberoch šoférov a technikov neponúka (ako archivovaný)." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes: výdaj dielov, ktorý nikto neodovzdá (nepridelený alebo kolega už nepracuje); Merania EZ: „… už nemôže spracovať — prideľte znova“." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Pripomienka STK/EK auta bez platného priradenia (zmazaná alebo archivovaná karta, neaktívny účet) príde obom vedúcim." },
-    { roles: ["admin", "veduci_pozicovne"], text: "Zamestnanci ⋯ „Preradiť zákazky a rezervácie“ — bežiace a budúce zákazky a nevybavené rezervácie obchodníka naraz na iného obchodníka." },
-    { roles: ["admin", "veduci_pozicovne"], text: "Archivácia stroja: schválená rezervácia ju zablokuje (aj v DB); pri nezáväznej rezervácii a otvorenom tikete platforma upozorní a archiváciu dovolí (rezervácia aj tiket ostanú)." },
-    { roles: ["admin", "veduci_servisu"], text: "Revízia zavretá archiváciou stroja sa v Štatistikách neráta ako „urobená včas“." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Týždenný súhrn: zrušené kontroly sa nerátajú ako neurobené." },
-    { roles: ["obchodnik"], text: "„Nezáväzná rezervácia dlho nevybavená“ len pri neschválenej rezervácii." },
-    { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne"], text: "Koniec prenájmu: obchodník dostane vlastné upozornenie „… ponúknite zákazníkovi predĺženie“ vždy (aj pri naplánovanom zvoze či osobnom vrátení); dispečer len keď zvoz ešte nemá šoféra." },
-    { roles: ["veduci_servisu"], text: "Dovolenka / PN technika v týždni jeho služby na telefóne → upozornenie „Služba na telefóne bez zástupu“." },
-    { roles: ["admin", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Karta stroja: záložka „Merania EZ“ len pre servis; poznámka stroja je navrchu karty, zvýraznená." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu"], text: "Servisný protokol, ktorý sa uložil, ale odpoveď do telefónu neprišla (slabý signál, zatvorená platforma), sa už nehlási ako „neuložený“ a kancelária nedostane falošné upozornenie." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu"], text: "Revízia ZZ+EZ dokončená na dvakrát: „Otvoriť znova“ vráti len poslednú časť, skôr vykonaná ZZ (EZ) ostáva." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "obchodnik"], text: "Znovu otvorený tiket z portálu: zákazník v portáli vidí „V riešení“, nie „Vyriešené“." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu"], text: "Protokol z úlohy Plánu bez tiketu je na karte stroja v „Ostatné protokoly“ a dá sa prideliť k tiketu." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes: „Tikety bez ďalšieho termínu“ — pridelený tiket bez dnešnej ani budúcej úlohy (napr. po protokole „Nedokončené“, nie „Čaká na diely“) s tlačidlom Naplánovať; zmazaná meškajúca úloha tiket odpriradí." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu"], text: "Protokol „Nedokončené“, „Čaká na diely“ alebo „Závažná porucha“ hlási „Protokol: potrebný ďalší zásah“, nie „servis pravdepodobne ukončený“." },
-    { roles: ["admin", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu"], text: "Servisný protokol so stavom „Čaká na diely“ prepne tiket na „Čaká na diely“ sám (aj protokol odoslaný neskôr bez signálu). Uzavretý tiket sa nemení a stav, ktorý kancelária zmenila po vypísaní protokolu, ostáva." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Znovu otvorená vyfakturovaná externá zákazka si pamätá číslo faktúry („Už fakturované: FA-…“); po novom ukončení je „Na fakturáciu — doplnok“." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Výdaj dielov vrátený na fakturáciu: kto a kedy ho vrátil, oprava (aj ceny) sa označí „opravené … : ceny“ a fakturant dostane upozornenie; na Dnes „vrátené na opravu · DL …“." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Výdaj dielov, ktorý už bol spracovaný (má DL alebo bol vrátený na fakturáciu), zmaže len administrátor." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu"], text: "Merania EZ: v Histórii spracovaných „⋯ Vrátiť medzi nespracované“." },
-    { roles: ["technik", "veduci_technik_ba", "sofer", "externy_sofer", "dispecer_servisu", "veduci_servisu"], text: "Výdaj dielov: zmena len ceny kanceláriou už nevyžaduje nový podpis odberateľa." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dodací list: pri položke bez ceny „Spolu (ocenené) · 1 položka bez ceny“; počty rôznych jednotiek sa nesčítajú." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Výdaj dielov odovzdávaný kanceláriou: „Dátum odovzdania“ sa dá zadať aj spätne — je na dodacom liste." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Podklady: merania EZ a výdaje dielov (Na kontrolu, Na fakturáciu) od najstaršieho." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne"], text: "Úprava v okne (servisný protokol v náhľade, výdaj dielov, rezervácia, auto) uloží len to, čo ste v okne zmenili — zmena kolegu urobená medzitým ostane." },
-    { roles: ["admin"], text: "Import strojov: stroj, ktorý kolega medzitým pridal alebo upravil, ostane; ak súbor mení existujúce stroje (napr. starý export), platforma ukáže zoznam zmien — „Prepísať a importovať“ alebo „Len pridať nové stroje“." },
-    { roles: ["admin"], text: "Kôš: obnova zákazníka alebo stroja, ktorý medzitým založili znova, a zákazky na archivovaný stroj (bez kontroly checkera) sa najprv opýta; rámcová zmluva a blacklist prevezmú aktuálny názov zákazníka; pri obnove zamestnanca hláška, že checkera, službu a úlohy treba nastaviť znova." },
-    { roles: ["admin"], text: "Obnova zálohy: potvrdenie vypíše, čo vzniklo po zálohe a stratí sa (počty); pri spracovanom výdaji dielov hláška vysvetlí, že ostáva." },
-    { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne"], text: "Problém s prepravou nahlásený bez signálu ostane otvorený, aj keď dispečer medzitým vyriešil predošlý; hlášky bez technických názvov polí." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Zvonček na počítači (od 1440 px) sa dá „Pripnúť vpravo“ — upozornenia sú stále otvorené v paneli vpravo, obsah stránky sa zúži; pamätá sa na tomto zariadení, „Odopnúť“ ho vráti. Klik na zvonček pri pripnutí panel zvýrazní. Na užšom okne je zvonček ako bežne." },
-    { roles: ["admin"], text: "Pripnutý panel upozornení a maSKot sa delia o miesto — otvorený je vždy jeden." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zákaznícky portál aj po anglicky — prepínač SK/EN s vlajkami vpravo hore; prvýkrát podľa jazyka prehliadača, potom podľa voľby zákazníka. Protokol z anglického portálu sa vytlačí po anglicky (s poznámkou, že platí slovenská verzia); slovenská tlač a e-maily sa nemenia." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Anglický portál: nerealizovaná zákazka má stav „Did not take place“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Karta zákazky → Protokol: pri oprave protokolu po podpise alebo potvrdení zákazníkom v portáli značka „Upravené po podpise — kto, kedy, čo“ (len v platforme, portál ani tlač ju nemajú)." },
-    { roles: ["admin"], text: "Audit log — kontroly stroja: zmenu, ktorú urobila automatika, podpíše „systém (prevoz stroja)“, „systém (zmena depa)“, „systém (vrátenie stroja)“ alebo „systém (ranný presun)“." },
-    { roles: ["admin"], text: "Obnova zálohy: zmena depa stroja zo zálohy už neprepíše „Odkiaľ“ ani checkera kontrol obnovovaných zákaziek." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Znovu otvorená vyfakturovaná zákazka: protokoly z už fakturovaného zásahu majú značku „fakturované FA-… (dátum)“ (karta zákazky, ERP), nové protokoly nie." },
-    { roles: ["admin", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne"], text: "Protokol o prevzatí/vrátení: pri Zásadách prenájmu prepínač „SK | EN“ — po anglicky sa zákazníkovi ukáže kontrolný zoznam s výsledkom (poznámka ostane, ako ste ju napísali), zásady prenájmu, VOP, poznámka o preklade a polia pri podpise. Vypĺňate po slovensky, protokol sa uloží po slovensky; ďalší protokol začne SK." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Náhľad a tlač protokolu o odovzdaní: voľba „Slovensky / English“ — anglická tlač je rovnaká ako z anglického portálu (s poznámkou, že platí slovenská verzia). Slovenská tlač a e-maily zákazníkovi sa nemenia." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "dispecer_servisu", "veduci_servisu", "technik", "veduci_technik_ba"], text: "Sviatok bez dňa pracovného pokoja (28. 10., 17. 11., 1. 9., v roku 2026 aj 8. 5. a 15. 9.) je pracovný deň: kontrola pred vývozom je deň vopred, ranný presun a pripomienky bežia, ráta sa do lehoty 5 pracovných dní; kalendár a plán ho neoznačia ako voľno." },
-    { roles: ["admin", "sofer", "externy_sofer"], text: "Zvoz bez fotiek na mieste: poznámka sa uloží pri každom dôvode (napr. „Tma alebo zlé počasie — stroj od blata“), pri „Iný dôvod“ je povinná." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Záznam bez signálu, ktorý databáza odmietla a kancelária ho opraviť nevie: na Dnes „Neuloží sa sám — zavolajte dispečing“, v okne protokolu jedna hláška „sa NEULOŽIL“ (bez QR kódu)." },
-    { roles: ["admin", "veduci_servisu", "veduci_pozicovne"], text: "Deaktivácia účtu a zmena roly technika: jeho otvorené kontroly stroja prevezme checker depa (alebo zástup); ak depo nemá aktívneho checkera, servis dostane „Depo bez checkera“. Okno „Deaktivovať účet“ upozorní, že je checkerom depa." },
-    { roles: ["admin", "veduci_servisu", "veduci_pozicovne"], text: "Premenovanie zamestnanca na meno inej karty (aj archivovanej) platforma nedovolí — zákazky by sa zlúčili." },
-    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "veduci_pozicovne"], text: "Výbery (checkeri podľa depa, priradená osoba auta, technici servisného protokolu) neponúkajú zamestnancov s deaktivovaným účtom." },
-    { roles: ["admin", "veduci_pozicovne"], text: "Archiváciu stroja neblokuje schválená rezervácia, ktorej termín už uplynul." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "„Zrušiť ukončenie“ zákazky má jedno potvrdzovacie okno." },
-    { roles: ["obchodnik"], text: "Dnes: pri končiacom prenájme s osobným vrátením „osobné vrátenie v depe“ namiesto „zvoz zatiaľ bez šoféra“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Karta zákazky so zmeškaným vývozom bez protokolu: „Teraz treba“ vedie na vyriešenie protokolu o odovzdaní (Stroj ešte neodišiel / papierový protokol), nie na „Ukončiť zákazku“." },
-    { roles: ["admin", "veduci_servisu", "veduci_pozicovne", "dispecer_servisu"], text: "Zmena roly checkera depa upozorní „Je checkerom depa … — najprv nastavte nového checkera“; depo, ktorého checker už nie je technik, je v Checkeroch podľa depa a v Pláne servisu červené." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Papierový protokol: tlač aj zákaznícky portál namiesto prázdneho checklistu a „bez podpisu“ ukážu „Odovzdanie podľa papierového protokolu z … — odovzdal …, prevzal …; originál je u prenajímateľa“ (aj po anglicky)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Zákazka so „Stroj už odišiel? — Áno“ bez protokolu: portál ukáže „Stroj je u vás“ (nie „Vývoz sa oneskoruje“) a zákazník môže nahlásiť poruchu." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes: „Tikety bez ďalšieho termínu“ nerátajú tiket, ktorého meškajúcu úlohu má technik ešte otvorenú na Dnes." },
-    { roles: ["admin", "fakturant_servis"], text: "ERP — kontroly: po premenovaní technika sú jeho staršie kontroly v jeho riadku s poznámkou „(predtým …)“." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu"], text: "Náhľad servisného protokolu › Upraviť: prázdne pole má prerušovaný rámček a text „doplniť“, dá sa doň kliknúť." },
-    { roles: ["admin"], text: "Audit log › Kontroly stroja: popisy zmien bez technických názvov (napr. „opravil“), čísla s desatinnou čiarkou." },
-    { roles: ["admin"], text: "Obnova zálohy: zoznam toho, čo sa natrvalo stratí, uvádza aj Modely strojov." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu", "dispecer_servisu"], text: "Tablet: v širokých tabuľkách (Zamestnanci, Modely strojov, Autá, Náhradné diely) ostáva stĺpec ⋯ prilepený vpravo na obrazovke." },
-    { roles: ["admin", "veduci_pozicovne"], text: "Archivácia, deaktivácia alebo zmena roly obchodníka: okno „čo visí“ ukáže jeho bežiace a budúce zákazky a nevybavené rezervácie a dovolí ich hneď preradiť na kolegu." },
-    { roles: ["admin", "fakturant_pozicovna", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Pripnutý zvonček na 1440 px: v ERP podkladoch, Modeloch strojov, Náhradných dieloch a Prepravách ostáva stĺpec akcií (Spracovať, ⋯) na obrazovke." },
-    { roles: ["admin", "technik", "veduci_technik_ba"], text: "Dnes: „Fotky len u vás — šofér nefotil“ je pri kontrole po vrátení štítok v riadku." },
-    { roles: ["admin", "fakturant_pozicovna", "fakturant_servis", "dispecer_servisu", "veduci_servisu"], text: "ERP podklady: História spracovaných ukáže najnovších 100 záznamov, ďalšie tlačidlom „Zobraziť ďalšie“ (hľadanie a „Spracovať všetky“ platia pre celý zoznam)." },
-  ] },
-  { v: "1.0.870", items: [
-    { roles: ["admin"], text: "Kôš: obnova tiketu vráti len úlohy, protokoly a žiadosti, ktoré k tiketu naozaj patrili pri zmazaní (zistí ich server)." },
-    { roles: ["admin", "fakturant_servis", "dispecer_servisu", "veduci_servisu"], text: "ERP — kontroly a Štatistiky: nevykonaná kontrola (stroj odovzdaný bez kontroly) sa do hodín neráta ani s dopísanými hodinami." },
-    { roles: ["admin", "fakturant_servis", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "obchodnik", "technik", "veduci_technik_ba", "sofer", "externy_sofer"], text: "Odmietnutá zmena („zmena sa vrátila späť“) sa ukáže v červenej hláške, nie v zelenej." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "sofer", "externy_sofer"], text: "Ako „nevykonanú — stroj odovzdaný bez kontroly“ sa uzavrie len kontrola pred vývozom; kontrolu po vrátení uzatvára ranný presun po lehote." },
-    { roles: ["admin", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "veduci_pozicovne"], text: "Po odchode stroja kontrolu pred vývozom nezaloží ani nedokončí nikto okrem administrátora (okrem dohratia prideleným checkerom); hotovú kontrolu na inú zákazku presunie len administrátor." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "veduci_pozicovne"], text: "Kontrolu stroja zmaže kancelária a servis len otvorenú; hotovú, nevykonanú, zrušenú alebo spracovanú v ERP len administrátor." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Uzavretý protokol o odovzdaní presunie na inú zákazku alebo stroj len administrátor." },
-    { roles: ["admin", "technik", "veduci_technik_ba"], text: "Meno checkera pri dokončení kontroly zapíše server podľa prihláseného — Štatistiky podľa neho pripisujú hodiny." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "technik"], text: "Zmena depa vývozu na depo bez checkera zruší naplánovanú kontrolu pôvodného checkera (dôvod, kto, kedy) a servis dostane „Depo bez checkera“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "„Depo bez checkera“ príde servisu aj po „Zrušiť ukončenie“ nerealizovanej zákazky a po obnove zákazky z Koša." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Karta zákazky, ktorej stroj odišiel bez kontroly: „Bez kontroly — stroj odišiel bez kontroly checkera“ namiesto „kontrolu zariadi servis“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna"], text: "Blacklist: dôvod je povinný aj pri zápise do databázy (starý záznam bez dôvodu sa dá upraviť)." },
-    { roles: ["obchodnik", "admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Obchodník dostane upozornenie aj pri zrušení predčasného ukončenia („Zákazka znova beží“) a pri zmazaní zákazky." },
-    { roles: ["obchodnik"], text: "„Zákazka sa predsa realizuje“ pri vlastnom odbere píše „vyzdvihnutie v depe“ namiesto „vývoz“." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "technik"], text: "Otvorený tiket, ktorý kolega zmazal, už nehlási „zlúčený do …“ — zlúčenie platforma spozná presne." },
-    { roles: ["admin", "veduci_servisu", "dispecer_servisu"], text: "„Stroj sa často kazí“: pri zlúčenom tikete len prvý odsek popisu." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "technik", "veduci_technik_ba", "sofer", "externy_sofer"], text: "Texty upozornení: „v depe“, „do depa“, „dokončil(a) protokol“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Upozornenia na mobile: nad hlavičkou pri posúvaní nepresvitá obsah." },
-    { roles: ["technik", "veduci_technik_ba"], text: "„Zahodiť“ zrušenú kontrolu už neukáže práve uloženú kontrolu znova ako neurobenú." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Dnes: v „Zajtra“ už nie sú hotové úlohy." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Výdaj dielov: počet kusov len ako číslo (nie „1e3“)." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Okná nad tiketom (Prideliť protokol, Úradná skúška vykonaná, Priradiť stroj, Vyfakturované, Otvoriť znova) pri tikete, ktorý kolega medzitým zlúčil alebo zmazal, ukážu hlášku a nič neuložia; protokol sa k neexistujúcemu tiketu nepriradí." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu"], text: "Porovnať a zlúčiť: veta „Po zlúčení“ ukazuje miesto a kontakt, ktoré naozaj ostanú; po vlastnom zlúčení sa otvorí ostávajúci tiket." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu"], text: "Porovnať a zlúčiť: pri karte tiketu je vidno, ktorého zákazníka tiket ponechá; prepínač zákazníka na mobile v plnej veľkosti." },
-    { roles: ["technik", "veduci_technik_ba", "sofer", "externy_sofer"], text: "Dnes, blok Neuložené: kód stroja (napr. S-124) sa nezalomí na pomlčke." },
-  ] },
-  { v: "1.0.869", items: [
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Kontrola checkera: „Nevzťahuje sa“ označíte len pri bode v kapitole „Problém“. Kapitola „Problém“ sa uloží len s aspoň jedným bodom s problémom; „V poriadku“ pokrýva aj body, ktoré stroj nemá (zruší aj N/A)." },
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Pri bode s problémom už nie je „Odfotiť poškodenie“ — poškodenie odfoťte v bloku „Fotky poškodení“ pod 9 zábermi. Pri bode Závažná je povinná aspoň jedna fotka poškodenia. Staršie kontroly s fotkou pri bode sa zobrazujú a tlačia ako doteraz („foto“)." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "admin"], text: "Hotovú kontrolu pred vývozom po odchode stroja mení len administrátor (fotky, zábery, body, klasifikácia, palivo, MTH, hodiny). V okne je zámok „Mení len administrátor“; spracovanie do ERP ostáva." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nový protokol o odovzdaní so spätným dátumom potrebuje 9 záberov stroja ako každý iný (výnimka „pre obnovu“ zrušená — obnovu zálohy a Koša robí administrátor). Import „prevzaté mimo systému“ ostáva bez fotiek." },
-    { roles: ["sofer", "externy_sofer", "admin"], text: "Keď checker zníži klasifikáciu so Závažným bodom na A alebo B, uvidíte oranžovú informáciu „Checker klasifikoval stav ako A — poznámka: …“ (nie „drobné nedostatky“)." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "admin"], text: "Zrušená kontrola (výmena stroja na zákazke, nerealizovaná zákazka) zmizne checkerovi z Dnes aj z Plánu servisu. V karte zákazky a v okne kontroly je „Zrušená — dôvod (kto, kedy)“, napr. „Zrušená — stroj vymenený za S-115 (Dana Dispečerka, 7. 11.)“; nový stroj dostane novú kontrolu, ak má depo checkera (inak ju zariadi servis). „Nevykonaná — stroj odovzdaný bez kontroly checkera“ len keď stroj odišiel bez kontroly. Zrušenú kontrolu už nemožno dodatočne vykonať." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Tiket s ďalším otvoreným tiketom toho istého stroja ukáže upozornenie „Stroj má ďalší otvorený tiket z …“ a tlačidlo Porovnať a zlúčiť — oba tikety vedľa seba (na mobile pod sebou): popis, kto a kedy nahlásil, body a fotky z kontroly checkera, žiadosť zákazníka z portálu, stav a technik." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Po potvrdení „Ide o ten istý problém — zlúčiť“ ostane starší tiket: pripíše sa doňho popis novšieho (s označením odkiaľ), prejdú fotky a body z kontroly, žiadosť z portálu, servisné protokoly (aj v ERP) a úlohy technikov bez duplicít; novší ide do Koša s poznámkou „zlúčený do …“. Zlúčenie je v databáze naraz a zapíše sa do Audit logu." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Keď servis zlúči váš tiket so starším (ten istý problém), dostanete upozornenie — vaše úlohy ostávajú a patria k ostávajúcemu tiketu." },
-    { roles: ["admin"], text: "Kôš: pri zlúčenom tikete je poznámka „zlúčený do …“. Obnova tiketu z kontroly checkera alebo zlúčeného tiketu sa najprv opýta, ak k tej istej kontrole / stroju už existuje iný otvorený tiket („po obnove budú dva“)." },
-    { roles: ["admin", "veduci_pozicovne", "dispecer_pozicovne", "veduci_servisu", "dispecer_servisu", "fakturant_servis", "fakturant_pozicovna"], text: "Stroje sú zoradené podľa kódu, zamestnanci, šoféri, rámcové zmluvy a blacklist podľa mena (slovenská abeceda), autá podľa ŠPZ." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Prepravy: v rámci dňa je vývoz pred zvozom; dlaždice v Zákazkách otvoria zoznam zoradený podľa termínu (po termíne a končiace podľa konca, bez šoféra podľa dňa vývozu, rezervácie podľa začiatku); karta šoféra ukazuje zákazky podľa dňa vývozu; dovolenky dispečerov sú zoradené podľa začiatku." },
-    { roles: ["veduci_servisu", "dispecer_servisu", "veduci_technik_ba", "fakturant_servis", "admin"], text: "Revízie a úradné skúšky: vyriešené (filter „Vyriešené“) sú pod otvorenými, najnovšie vykonané navrchu. ERP podklady: nespracované od najstaršieho, História od posledne spracovaného." },
-    { roles: ["fakturant_servis", "dispecer_servisu", "veduci_servisu", "admin"], text: "ERP — kontroly: zrušená kontrola, ktorú checker nevykonal, sa do ERP neráta. Vykonaná kontrola, ktorú zrušila výmena stroja, v ERP ostáva aj s hodinami, lebo práca bola urobená. Do ERP kontroly spracúva len servis." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "admin"], text: "Zákazníci, dispečeri, modely, telefónny zoznam a ďalšie zoznamy podľa mena sú v slovenskej abecede (C, Č, H, Ch)." },
-    { roles: ["admin"], text: "„Prevzaté mimo systému“ (protokol bez fotiek so spätným dátumom) zakladá len administrátor pri importe zákaziek." },
-    { roles: ["admin"], text: "Audit log: záznamy s rovnakým časom sú v stálom poradí. Pole „nahlásil (účet)“ je preložené." },
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Kontrola uložená bez signálu: ak ju medzitým dispečer zrušil, na Dnes je pri nej dôvod (kto, kedy) a tlačidlo „Zahodiť“. Ak medzitým stroj odišiel bez kontroly, vaša kontrola sa po pripojení uloží." },
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Päta formulára kontroly ukazuje „Fotky poškodení ✓/✗“ hneď pri bode Závažná; červený „!“ pri bloku Fotky poškodení len kým povinná fotka chýba." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Zlúčenie tiketov prevezme zákazníka, miesto, obchodníka a kontakt vždy spolu z jedného tiketu; pri rôznych zákazníkoch v okne vyberiete, ktorého ponechať (predvolene novší)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Zrušenú kontrolu stroja už mení len administrátor; zrušením sa nemení výsledok, ktorý uložil checker." },
-  ] },
-  { v: "1.0.868", items: [
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Kontrola checkera: pri kapitole namiesto zoznamu bodov ⓘ „Čo kontrolovať“; „Problém“ otvorí podskupinu „Čo presne je zlé?“ — body sú predvolene OK, označíte len Problém alebo N/A. Kapitola „Problém“ musí mať aspoň jeden bod s problémom." },
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Pri bode s problémom tlačidlo „Odfotiť poškodenie“ — fotka sa uloží medzi fotky poškodení a v tlači aj tikete je bod označený „foto“. Pri bode Závažná je fotka povinná." },
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Čistota: druh znečistenia sa vyberá len pri „Potrebné umytie“ a „Nadmerné znečistenie“." },
-    { roles: ["technik", "veduci_technik_ba", "sofer", "externy_sofer", "admin"], text: "Fotky stroja: navrchu „Odfotiť 9 záberov“, pod ním „Nahrať z galérie“ a mriežka záberov na kontrolu. Fotku zmažete alebo vymeníte až vo zväčšenej fotke. Fotky poškodení sú samostatný blok." },
-    { roles: ["technik", "veduci_technik_ba", "admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Stav stroja: pohon Palivo / Batéria / Hybrid (podľa minulej kontroly stroja) — palivo v litroch, batéria v %. Staršie kontroly ostávajú v %." },
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Zníženie navrhnutej klasifikácie C na A alebo B vyžaduje poznámku. Pri C/D platforma upozorní, ak stroj už má nedokončené nahlásené poškodenie (tiket sa aj tak založí)." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Kto fotí 9 záberov: pri vývoze šofér len vtedy, keď kontrola checkera nebola vykonaná alebo zákazník nebol prítomný — inak je fotenie nepovinné (zbalený blok „Stroj odfotil checker …“). Pri zvoze šofér vždy, okrem osobného vrátenia — vtedy fotí checker pri kontrole po vrátení. Kontrola po bežnom vrátení má fotky nepovinné." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Oprava protokolu: fotky a zábery uloženej fázy sú zamknuté ako podpisy — chýbajúci záber alebo fotku doplníte, zmazať ani vymeniť ich nemožno. Mení len administrátor." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Tlač protokolu aj kontroly: riadok „Fotodokumentácia“ — kto a kedy stroj odfotil pri odchode a pri návrate (počet záberov)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Karta zákazky → Kontroly: porovnanie fotiek s posúvačom. Vľavo fotky pri odchode (checker pred vývozom, šofér pri vývoze), v strede dve fotky cez seba s posúvačom (ťahom aj šípkami, prepínač „Vedľa seba“), vpravo fotky pri návrate (šofér pri zvoze, checker po vrátení). Ťuknutím na náhľad vyberiete, čo porovnávate; predvolene povinná fotka pri odchode a pri návrate. Na mobile posúvač hore, pod ním výber záberu a 2 + 2 náhľady. Zväčšenie cez štítok fotky." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Pod porovnaním fotiek motohodiny a palivo / batéria z kontroly pred vývozom a po vrátení s rozdielom. Menej motohodín ako pri vývoze je červeno, nárast o 500 a viac oranžovo (s poznámkou, ak checker stav potvrdil)." },
-    { roles: ["admin", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "obchodnik"], text: "Servisný tiket z kontroly pred vývozom je bez zákazníka a obchodníka (stroj stojí v depe, obchodník upozornenie nedostane); tiket z kontroly po vrátení má zákazníka a obchodníka vrátenej zákazky." },
-    { roles: ["admin", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu"], text: "Ak servis tiket z kontroly zmazal, pri ďalšom uložení kontroly s klasifikáciou C alebo D sa založí nový." },
-    { roles: ["sofer", "externy_sofer", "admin"], text: "Kontrola checkera s klasifikáciou B (drobné nedostatky): pri vývoze vidíte oranžovú informáciu, netreba volať dispečerovi. Pri C a D ostáva červené upozornenie." },
-    { roles: ["admin", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "fakturant_servis", "dispecer_servisu", "veduci_servisu", "sofer"], text: "Tlač kontroly stroja má v hlavičke nájomcu, číslo zmluvy (ak je) a termín zákazky." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Upraviť protokol: fotoaparát pri oprave preskakuje uložené (zamknuté) zábery. Ak sa oprava neuloží, okno ostane otvorené s dôvodom a opravy sa nestratia." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "admin"], text: "„Založiť ako poškodenie“ zo žiadosti zákazníka upozorní, ak stroj už má otvorený tiket (napr. z kontroly pred vývozom); riadok PORTÁL na Dnes ukazuje „otvorený tiket stroja“." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba", "admin"], text: "Servisné tikety, Revízie a Úradné skúšky: stroj, ktorý ešte neodišiel na zákazku, je „Depo: …“, nie „Zákazka: …“." },
-    { roles: ["technik", "veduci_technik_ba", "fakturant_servis", "dispecer_servisu", "veduci_servisu", "admin"], text: "Tlač kontroly je kompaktnejšia — bežná kontrola (aj s niekoľkými problémami a dielmi) sa zmestí na jednu stranu A4." },
-    { roles: ["admin"], text: "Audit log: pri fotkách protokolu počet pridaných / odobraných fotiek — aj fotky doplnenej bez signálu." },
-  ] },
-  { v: "1.0.867", items: [
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Nová kontrola stroja podľa dokumentu „Postup prevzatia pracovného stroja po prenájme“ — rovnaká pred vývozom aj po vrátení: 7 kapitol s bodmi (pri každom bode OK, Problém s Drobná / Závažná a poznámkou, alebo Nevzťahuje sa) a 8. Čistota a kompletnosť. „Všetko v poriadku“ vyplní naraz nevyplnené body." },
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Kontrola stroja: povinné palivo / batéria v % (vedľa motohodín) a klasifikácia stavu A–D. Platforma ju navrhne (nič → A, drobné alebo čistenie → B, závažné → C), môžete ju zmeniť; D len s poznámkou. Pri C a D sa pri uložení sám založí servisný tiket (pri oprave kontroly už nie druhý)." },
-    { roles: ["technik", "veduci_technik_ba", "sofer", "externy_sofer", "admin"], text: "Fotky stroja po záberoch: 9 povinných záberov (ľavá, pravá, predná, zadná strana, kôš / kabína s ovládaním, motohodiny, nosná časť, valce a piesty, zdvihnutý stav) — checker pred vývozom aj po vrátení, šofér pri vývoze aj pri zvoze. Fotky poškodení pridáte navyše, koľko treba. Osobný odber a vrátenie v depe šofér nefotí." },
-    { roles: ["technik", "veduci_technik_ba", "sofer", "externy_sofer", "admin"], text: "Fotoaparát platformy: obdĺžnik na zarovnanie stroja a v rohu predošlá fotka toho istého záberu tohto stroja; prázdne okienko záberu ju ukáže tiež. „Z galérie“ vyplní zábery po poradí. Bez signálu sa fotky uložia do zariadenia a odošlú sa samé." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Karta zákazky → Kontroly: porovnanie fotiek stroja — riadky sú zábery, stĺpce checker pred vývozom, šofér pri vývoze, šofér pri zvoze a checker po vrátení (prázdny stĺpec sa skryje). Klik fotku zväčší a šípkami listujete. Staršie fotky bez záberov sú v riadku „Ďalšie fotky“." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Kontrola checkera s klasifikáciou C alebo D založí tiket poškodenia (stav Nové, upozornenie ako pri nahlásení poruchy) s bodmi, ktoré checker označil (kapitola, bod, Drobná / Závažná, poznámka) a klasifikáciou. Stroj sa neblokuje." },
-    { roles: ["admin", "fakturant_servis", "dispecer_servisu", "veduci_servisu"], text: "Tlačová verzia kontroly checkera má kapitoly s bodmi, Drobná / Závažná a poznámky, čistotu, klasifikáciu A–D, motohodiny, palivo / batériu, odpracované hodiny a diely, meno checkera a čas uloženia (bez podpisu a fotiek). ERP — kontroly ostávajú ako doteraz (hodiny a diely z kontroly)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Staré kontroly (14 bodov) a protokoly s voľnými fotkami ostávajú v pôvodnom tvare — zobrazia sa, vytlačia a upravia ako doteraz." },
-    { roles: ["admin"], text: "Export fotiek (ZIP) sťahuje len fotky z úložiska platformy a mená súborov v ZIP sú bezpečné." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Esc v zväčšenej fotke zavrie len fotku, okno pod ňou ostane otvorené." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne"], text: "Fotky stroja sa ukladajú v pevnom poradí záberov (Ľavá strana … Zdvihnutý stav), fotky poškodení na konci. Portál zákazníka ukazuje pod fotkou názov záberu a fotku zväčší v okne (aj staršiu)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Karta zákazky → Kontroly: pri vykonanej kontrole je hneď vidieť klasifikáciu (napr. „C — Poškodenie / servisné posúdenie“)." },
-    { roles: ["admin"], text: "Audit log: fotky, zábery, palivo a klasifikácia slovenskými názvami; obnova zálohy nezapisuje protokoly bez zmeny." },
-  ] },
-  { v: "1.0.866", items: [
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Upraviť servisný protokol: „Vykonal“ a „Kontaktná osoba“ sú po uložení len na čítanie (zámok, „Uložené — meno sa nedá zmeniť“) — mení ich len administrátor." },
-    { roles: ["admin", "sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Podpis v protokole o odovzdaní, výdaji dielov a servisnom protokole platforma prijme len ako podpis nakreslený v platforme, aj pri prvom podpise." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Výdaj dielov: diely a odberateľ, ktoré odberateľ videl pri podpise, sa po odovzdaní nedajú zmeniť (len administrátor)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "obchodnik"], text: "Zmena IČO zákazníka zmení IČO aj v rámcovej zmluve naviazanej na tohto zákazníka." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Zrušené rezervácie sa automaticky zmažú 30 dní po zrušení (bez Koša)." },
-  ] },
-  { v: "1.0.865", items: [
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "obchodnik"], text: "Premenovanie alebo zmena IČO zákazníka už nemení záznam blacklistu inej firmy s rovnakým názvom ani rámcovú zmluvu firmy s iným IČO." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "technik", "veduci_technik_ba"], text: "Výdaj dielov: „Odovzdal“ zapíše platforma podľa prihláseného. Nový výdaj z kancelárie je bez podpisov (podpisuje sa pri odovzdaní) a zmazaný odovzdaný výdaj vie obnoviť len administrátor z Koša." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Výdaj dielov: „Opravené kanceláriou“ zapisuje len platforma pri zmene dielov alebo odberateľa — samotné doplnenie ceny pri kontrole už nie je oprava." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Okno Kontrola výdaja dielov sa pri zavretí bez zmeny už nepýta „Zavrieť okno?“." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Upraviť servisný protokol: „Uložené ✓“ sa ukáže až po skutočnom uložení; bez spojenia „Neuložené — skúste znova“ a úprava ostane otvorená." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Upraviť protokol: pri podpísanej fáze ani po potvrdení zákazníkom v portáli sa „Zákazník nebol prítomný“ a podpis nájomcu už nemenia; okno ukáže „Zákazník potvrdil v portáli: meno, dátum“ (alebo nesúhlas)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Poškodený dátum v protokole už nezhodí záložku Protokol (zobrazí sa „—“) a platforma ho uloží len ako dátum." },
-    { roles: ["admin"], text: "Importy (zákazky, zákazníci, poškodenia, externé zákazky, rámcové zmluvy, blacklist, diely) bez spojenia už nehlásia počet naimportovaných — ostane len hláška, že sa neuložili." },
-    { roles: ["admin"], text: "Audit log: polia výdaja dielov a servisného protokolu po slovensky, servisný protokol pomenovaný strojom a zákazníkom, obrázky (aj vnorené) len ako značka." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "technik", "veduci_technik_ba"], text: "Klik na upozornenie k zmazanému tiketu ukáže „Tento tiket už bol zmazaný.“" },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Upraviť protokol: bez doplneného podpisu sa meno nezapíše a pole nie je predvyplnené; po zrušení „Zákazník nebol prítomný“ poznámka hore povie, že podpis nájomcu je povinný (bez neho sa zrušenie neuloží)." },
-    { roles: ["admin"], text: "Audit log: zmazaná rezervácia so zákazníkom, strojom a termínom." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Upraviť protokol: meno pod uloženým podpisom má zámok a text „Podpísané — meno sa nedá zmeniť“, bez hviezdičky; v tmavom režime je odlíšené od upraviteľného poľa. Zamknutý podpis je zarovnaný so susedným." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Kontrola výdaja dielov: meno odovzdávajúceho je v páse len raz; pri neprítomnom odberateľovi pás nepíše „podpísaný“. Oprava sa zapíše ako „Opravené kanceláriou“ (aj na dodacom liste)." },
-    { text: "„Čo je nové“: aj najnovšia verzia má nadpis s číslom verzie; „Rozumiem“ je na mobile vždy viditeľné aj po rozbalení starších zmien." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Bez signálu sa fotky do protokolu pridajú hneď (platforma neskúša nahrávať opakovane) — protokol uložíte bez čakania." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Pri pomalom spojení pás píše „odosiela sa… (pomalé spojenie)“ namiesto „keď sa platforma pripojí“; pomaly sa nahrávajúci podpis sa neposiela viackrát naraz." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Hláška pri deaktivácii účtu spomína aj rozpísaný výdaj dielov." },
-  ] },
-  { v: "1.0.864", items: [
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Upraviť protokol: meno pod uloženým podpisom (za nájomcu aj za prenajímateľa) je len na čítanie — zmeniť sa dá len obnovou zálohy. Pri chýbajúcom podpise sa meno zapíše spolu s doplneným podpisom." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Upraviť protokol: chýbajúci podpis pri oprave doplniť môžete, ale nemusíte — „Uložiť opravu“ ho už nevyžaduje. Ak zrušíte „Zákazník nebol prítomný“, podpis nájomcu treba." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Kontrola výdaja dielov: kto prevzal (alebo že odberateľ nebol prítomný) a kto odovzdal sa len zobrazí — po odovzdaní sa nemení spolu s podpismi. Diely, počty a firmu odberateľa opravíte ako doteraz." },
-    { roles: ["admin"], text: "Audit log zaznamená aj zmeny podpisov vo výdaji dielov a v servisných protokoloch („podpis zákazníka/technika: zmenený“, bez obrázka); pribudol filter Servisné protokoly." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "admin"], text: "Premenovanie zákazníka (aj zmena IČO) už nemení „Upravil“ v rámcových zmluvách ani v blackliste — „Upravil“ ukazuje len toho, kto záznam priamo upravil." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Zrušená rezervácia: obnova zmazanej zákazky z nej prejde len s pôvodným strojom a termínom; zmazanú zrušenú rezerváciu nejde vložiť znova — vráti ju len administrátor z Koša." },
-    { roles: ["admin"], text: "Audit log zaznamenáva aj zmazanie rezervácie." },
-  ] },
-  { v: "1.0.863", items: [
-    { roles: ["technik", "veduci_technik_ba"], text: "Servisný protokol a výdaj dielov sa pri slabom signáli nestratia: sú uložené v zariadení ešte pred nahrávaním podpisu, takže obnovenie alebo zavretie platformy počas odosielania im neublíži." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Pomalé nahrávanie podpisu už nezdrží odosielanie ostatných zmien čakajúcich v zariadení." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Uzavretý protokol o odovzdaní (prevzatie alebo vrátenie) znovu otvorí len administrátor. Doplnený chýbajúci podpis musí byť podpis z platformy." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Upraviť protokol: uložený podpis je na sivom podklade so zámkom a textom „Podpísané — podpis sa nedá zmeniť“; zakázané „Zákazník nebol prítomný“ je sivé. Plátno podpisu drží fokus klávesnice (Tab neodíde na tlačidlá protokolu), po zavretí sa fokus vráti na pole podpisu." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Otvorená karta rezervácie sa obnoví, keď ju kolega premení alebo zruší (správny štítok, bez akcií); keď ju zmaže, karta sa zavrie s hláškou „Táto rezervácia už bola zmazaná.“ — rovnako po kliknutí na upozornenie k zmazanej rezervácii. Zmazanie zrušenej rezervácie obchodníkovi ďalšie upozornenie nepošle." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "obchodnik"], text: "Rámcové zmluvy a blacklist: „Upravil“ pri novom zázname už nejde podvrhnúť (zapisuje ho len server)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Kontrola výdaja dielov: jasnejší text — diely, počty a odberateľa opravíte priamo v okne; podpisy sa nemenia (ak podpísal nesprávny človek, výdaj zmažte a vypíšte nový); poznámka technika na samostatnom riadku. Cena dielu má popis „cena za kus v € bez DPH“ nad riadkami." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Prepravy na tablete: v paneli Osobný odber / vrátenie v depe ťuk na dátum trafí správny riadok." },
-    { roles: ["admin"], text: "Import zákaziek na mobile: hlavička prvého stĺpca náhľadu ostane pri posune viditeľná." },
-    { text: "Dátumy v textoch upozornení a v „Teraz treba“ na karte zákazky sa nezalomia v strede." },
-  ] },
-  { v: "1.0.862", items: [
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Upraviť protokol o odovzdaní: podpisy uloženej fázy sú len na čítanie (oprava ostatných údajov ostáva). Chýbajúci podpis sa dá doplniť." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Podpisy odovzdaného výdaja dielov a uloženého servisného protokolu sa už nemenia. Pri chybe vo výdaji ho zmažte a vypíšte nový." },
-    { roles: ["obchodnik"], text: "Keď sa zákazka z vašej rezervácie obnoví z Koša, dostanete upozornenie „Obnovená zákazka z rezervácie“ (stroj, zákazník, termín) — rezervácia je znova premenená." },
-    { roles: ["admin", "veduci_pozicovne"], text: "Štatistiky: rezervácia premenená na zákazku, ktorá sa nerealizovala, sa ráta ako nepremenená — v úspešnosti, pri obchodníkoch aj v „Kde chýbajú stroje“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Zrušenú rezerváciu už nie je možné zmeniť, schváliť ani premeniť na novú zákazku. Obnova jej pôvodnej zákazky z Koša funguje ako doteraz." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "obchodnik"], text: "Rámcové zmluvy a blacklist: „Upravil“ zapisuje server podľa prihláseného používateľa." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Pripomienka revízie/úradnej skúšky pri zákazke s vlastným odberom radí „Pred vydaním stroja zariaďte revíziu alebo iný stroj“." },
-  ] },
-  { v: "1.0.861", items: [
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "admin"], text: "Protokol o odovzdaní sa uloží do zariadenia ešte pred nahrávaním podpisu — ani pri slabom signáli sa po zavretí alebo obnovení platformy nestratí. Nahrávanie podpisu trvá najviac 15 s, potom protokol odošle fronta." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "fakturant_pozicovna"], text: "E-mail zákazníkovi z protokolu o odovzdaní („Poslať zákazníkovi“) už nemá na konci „S pozdravom, mateco Slovakia s.r.o.“ — pozdrav a podpis pridá poštový server." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Upozornenie „Zamietnutá zmena termínu“ uvádza kód stroja (napr. „S-106 · Žiadosť zákazníka …“)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Vymazanie zákazky upozorní, ak zákazník čaká na schválenie zmeny termínu. Zmazaním sa žiadosť zamietne a obchodník aj dispečer zákazky dostanú „Zamietnutá zmena termínu“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Klik na upozornenie k zmazanej zákazke ukáže „Táto zákazka už bola zmazaná.“" },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Pripomienka „Končí prenájom … predĺžiť alebo naplánovať zvoz?“ sa už neposiela pri zákazke, ktorej stroj ešte nebol vydaný." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Portál prijme hlásenie a meno len vtedy, keď obsahujú aspoň jedno písmeno alebo číslicu. Podpis na obrazovke portálu sa ukáže len z úložiska platformy, tak ako v tlači." },
-    { roles: ["admin", "veduci_pozicovne"], text: "Štatistiky: správne tvary počtov („4 rezervácie“, „2 vyvezené“, „z 1 vrátenia“, „2 čakajú na potvrdenie“)." },
-    { roles: ["admin"], text: "Audit log ukáže pri protokole o odovzdaní aj zmenu podpisu (napr. „podpis nájomcu pri vrátení: pridaný“)." },
-    { roles: ["admin"], text: "Obnova zálohy: keď databáza niektorý záznam odmietne, hláška vypíše skutočný dôvod (napr. spracovaný výdaj dielov), nie radu skontrolovať spojenie." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "„Presunúť do Koša“ pri krátkom výpadku servera: záznam sa zmaže až po uložení do Koša. Ak sa Kôš neuloží, záznam ostane a ukáže sa hláška „Server je dočasne nedostupný — táto zmena sa neuložila.“ (predtým sa záznam po návrate servera zmazal natrvalo bez Koša)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Kalendár: hľadanie podľa zákazníka už nenájde stroj podľa zrušenej alebo premenenej rezervácie (len podľa zákaziek a rezervácií, ktoré Kalendár ukazuje)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Ukončiť zákazku pri výpadku servera: okno sa otvorí znova s vyplnenými údajmi (koniec, zvoz, depo, šofér), ako pri úprave zákazky." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Výdaj dielov na PC: riadok dielu (cena, ×) sa zmestí do okna „Kontrola výdaja dielov“ aj „Nový výdaj dielov“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "sofer", "externy_sofer", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Podpis v protokole o odovzdaní a v dodacom liste (náhľad, tlač, PDF aj tlač z portálu) má pôvodný pomer strán — už nie je stlačený do šírky." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Upraviť protokol: ťuknutie na podpis a „Hotovo“ bez kreslenia ponechá pôvodný podpis bezo zmeny (od 1.0.862 sú uložené podpisy len na čítanie)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Plátno podpisu: Esc ho zavrie (ako Zrušiť), nie celý protokol; „Otočte telefón pre viac miesta“ sa ukáže len na telefóne na výšku." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zrušená rezervácia ukazuje aj dátum zrušenia („Rezervácia je zrušená 4. 11. 2026 — zákazka bola zmazaná.“); obdobie v súhrne karty sa nezalomí v strede dátumu." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Dlhé okná na PC (Import zákaziek, Nová zákazka): pod tlačidlami dole už nepresvitá obsah okna." },
-    { roles: ["admin"], text: "Hláška po importe zákaziek vypisuje preskočené riadky zoradené podľa čísla riadku." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "E-mail zákazníkovi (potvrdenie zákazky) a e-mail šoférovi (vývoz/zvoz) už nemajú na konci podpis „Dispečing“ — pozdrav a podpis odosielateľa pridá poštový server." },
-    { roles: ["admin", "veduci_pozicovne"], text: "Štatistiky: rezervácia zrušená zmazaním zákazky sa už neráta medzi rezerváciami za obdobie ani medzi nepremenenými." },
-  ] },
-  { v: "1.0.860", items: [
-    { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Podpisy v protokole o odovzdaní, vo výdaji dielov a v servisnom protokole sa ukladajú ako obrázok do úložiska (ako fotky) — platforma sa tak načíta rýchlejšie. Bez signálu ostane podpis v zariadení a odošle sa spolu s protokolom po návrate signálu." },
-  ] },
-  { v: "1.0.859", items: [
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Zmazanie tiketu nechá technikovi aj dnešnú hotovú úlohu (s protokolom) ako históriu — ostane v „Hotové dnes“ aj v Pláne. Nehotové úlohy bez protokolu odpadnú ako doteraz." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zmazaná zákazka, ktorá vznikla z rezervácie, rezerváciu zruší (štítok „Zrušená“, dôvod „Zákazka bola zmazaná“) a obchodník rezervácie dostane upozornenie „Zrušená rezervácia“. Obnova zákazky z Koša vráti rezerváciu na „Premenená“. Platí aj pre „Vymazať všetky zákazky“; nerealizovaná zákazka rezerváciu nemení." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "obchodnik"], text: "Rámcové zmluvy a blacklist: pri úprave sa zapíše, kto a kedy záznam upravil — v tabuľke aj na mobile je pod názvom „Upravil: meno, dátum“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Portál zákazníka: pri archivovanom obchodníkovi ukáže „Pridelený obchodník“ a jeho telefón (bez mena a e-mailu); bez telefónu ostáva linka servisu." },
-    { roles: ["obchodnik", "fakturant_pozicovna"], text: "Karta zákazky má záložku Zákazník: odkaz pre zákazníka, QR, Kopírovať a e-mail zákazníkovi — len na čítanie. Odkaz vydáva a zneplatňuje dispečer; kým ho nevydá, záložka to napíše." },
-    { roles: ["admin"], text: "Import strojov: prázdny Objekt už nezmení existujúci stroj (napr. Príslušenstvo) na Požičovňový stroj; Objekt sa porovnáva bez ohľadu na veľkosť písmen a diakritiku („príslušenstvo“ = Príslušenstvo), neznámu hodnotu import vypíše. Nové príslušenstvo nedostane model ani tikety revízií." },
-    { roles: ["admin"], text: "Import strojov: „Archivovaný = Áno“ nearchivuje stroj na bežiacej alebo budúcej zákazke ani stroj čakajúci na zvoz — riadok sa vypíše s dôvodom. Hláška o neplatnom dátume revízie hovorí, čo sa naozaj stane (doterajší dátum ostane / vznikne tiket „chýba dátum“)." },
-    { roles: ["admin"], text: "Import zákaziek: riadky, ktoré sa nenaimportujú (aj bez sériového čísla), vypíše hneď po výbere súboru s číslom riadku; po importe ostane hláška s dôvodmi. Meno obchodníka sa porovná so zamestnancami (bez ohľadu na diakritiku), neznáme sa vypíše." },
-    { roles: ["admin"], text: "Importy: poškodenia a externé zákazky priradia stĺpce zo šablóny samé; iný súbor s inou hlavičkou sa priradí znova; oddeľovač sa určí podľa hlavičky (riadok návodu s čiarkami nevadí); súbor „Text v kódovaní Unicode“ sa odmietne s vysvetlením." },
-    { roles: ["admin"], text: "Importy: chyba celého súboru (.xlsx, poškodená diakritika) je aj priamo v okne importu; po výbere súboru sa Esc nepýta „Zavrieť okno?“; po importe strojov a zákazníkov jedna hláška s počtami; tlačidlá všade „Import CSV“, import dielov má rovnaké okno ako ostatné." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna"], text: "Rámcové zmluvy a blacklist — Upraviť uloží len polia, ktoré ste v okne zmenili; súbežná úprava kolegu v inom poli sa už neprepíše." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna"], text: "Rámcové zmluvy a blacklist pri výpadku servera: okno Pridať/Upraviť ostane s vyplnenými údajmi — stačí kliknúť znova. Úprava záznamu, ktorý medzitým zmazal kolega, ukáže hlášku namiesto ticha." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Karta zákazníka: „Rámcová zmluva“ sa nájde aj podľa IČO a názvu bez ohľadu na medzery a veľké písmená. Pri uložení RZ a blacklistu sa orežú medzery, IČO sa uloží bez medzier." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Dokumenty: na mobile je názov firmy nadpisom karty (nie zlepený s popisom), na tablete sú zoznamy ako karty s ⋯ bez posúvania do strany." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Ukončiť zákazku upozorní, ak zákazník čaká na schválenie zmeny termínu — ukončením sa žiadosť zamietne." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "fakturant_pozicovna"], text: "Hláška o výpadku servera pri otvorenom okne je nad oknom — nezakryje polia ani tlačidlá okna (aj na mobile na šírku)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Premena rezervácie, ktorú medzitým premenil kolega: päta okna už nehlási „Ešte treba“ a „Otvoriť zákazku“ je na mobile na celú šírku." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "technik", "veduci_technik_ba", "sofer", "externy_sofer"], text: "„Zavrieť okno?“ → Zrušiť vráti kurzor do poľa, kde ste písali." },
-    { roles: ["admin", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Zmazaný tiket je v Koši hneď, bez obnovenia stránky (aj keď ho zmazal kolega)." },
-    { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne"], text: "Keď sa zákazka ukončí (alebo sa nerealizuje) a zákazník ešte čakal na odpoveď o zmene termínu, obchodník dostane upozornenie „Zamietnutá zmena termínu“ ako pri ručnom zamietnutí; dispečer zákazky tiež, ak zákazku neukončil sám." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Pripomienka revízie/úradnej skúšky pri ešte nevydanej zákazke radí „Pred vývozom zariaďte revíziu alebo iný stroj“; po konci nevydanej zákazky (stroj z depa neodišiel) sa už neposiela." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Upozornenie na problém so strojom a na žiadosť o zmenu termínu z portálu uvádza kód stroja (napr. „S-106 · Hala Invest s.r.o. …“)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Portál neprijme hlásenie ani meno pri potvrdení protokolu zložené len z ďalších neviditeľných znakov (napr. prázdny Braillov znak)." },
-    { roles: ["externy_sofer"], text: "Pri vlastnom nahlásení poškodenia sa nedá dodatočne zmeniť ani zákazka, miesto, obchodník a kontakt — pri inom prenájme nahláste nové poškodenie." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "technik", "veduci_technik_ba"], text: "Zmazanie tiketu (aj „Vymazať všetky…“) odoberie technikovi aj meškajúcu neodpracovanú úlohu (bez protokolu) s upozornením „Úloha vám bola odobratá“; obnova z Koša ju vráti. Odpracované úlohy ostávajú." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Zmazaný tiket je v Koši hneď, bez obnovenia stránky (F5)." },
-    { roles: ["dispecer_servisu", "veduci_servisu"], text: "Dnes pri zvolenom depe: „Nepridelené tikety“ rátajú aj externé zákazky bez depa — rovnako ako Plán servisu." },
-    { roles: ["sofer", "externy_sofer"], text: "Po obnovení prístupu (karta a rola) sa šofér vráti na Dnes a hláška „Protokol … sa NEULOŽIL“ zmizne, keď protokol zo zariadenia odíde." },
-    { roles: ["sofer", "externy_sofer"], text: "Pri výpadku servera okno po uložení protokolu nehlási „bol odoslaný“, kým ho server naozaj neprijme — protokol je uložený v zariadení a odošle sa automaticky." },
-    { roles: ["sofer", "externy_sofer"], text: "Hláška o neuloženom protokole pri odobratej role uvádza stroj a firmu zákazníka, nie meno podpisujúceho." },
-  ] },
-  { v: "1.0.858", items: [
-    { roles: ["admin"], text: "Import zo súborov CSV: platforma prečíta súbor uložený v Exceli v ľubovoľnom bežnom tvare (UTF-8 aj Windows-1250, bodkočiarka aj čiarka, riadky návodu nad hlavičkou) pri všetkých importoch. Poškodený súbor alebo zošit .xlsx odmietne s vysvetlením — diakritika sa už nerozbije." },
-    { roles: ["admin"], text: "Importy vopred vypíšu riadky, ktoré sa nenaimportujú (číslo riadku v súbore a dôvod), a po dokončení ukážu počet naimportovaných a preskočených. Neplatný dátum poškodenia sa už nenahradí dnešným — riadok sa preskočí." },
-    { roles: ["admin"], text: "Import zákaziek: zákazník, ktorý v platforme nie je a v súbore je viackrát, sa založí len raz. Zákazky s Dátumom do pred dneškom sa vypíšu a predvolene vynechajú (dajú sa naimportovať aj ony)." },
-    { roles: ["admin"], text: "Import strojov: model sa spáruje so zoznamom modelov aj pri inom zápise (medzery, pomlčky, veľké písmená) a uloží sa v tvare zo zoznamu. Neznáme modely platforma pred importom vypíše a založí ich len po potvrdení. Depo prijme aj s malými písmenami a ako skratku (BA, NR, ZV, ZA, PO); riadok s neznámym depom sa nenaimportuje." },
-    { roles: ["admin"], text: "Import externých zákaziek prijme depo aj ako skratku (BA, NR, ZV, ZA, PO); neznáme depo vypíše. Import dielov priradí stĺpce zo šablóny sám a vypíše neznámy stav." },
-    { roles: ["admin"], text: "Import rámcových zmlúv a blacklistu priradí stĺpce zo šablóny sám, vopred vypíše riadky bez povinného poľa a neplatné dátumy a po dokončení ukáže počet naimportovaných." },
-    { roles: ["fakturant_pozicovna", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Rámcové zmluvy a blacklist (Dokumenty): záznam sa dá upraviť (⋯ → Upraviť). Zadávať, upravovať a mazať ich môže aj fakturant požičovne. Hromadný import CSV je len pre administrátora." },
-  ] },
-  { v: "1.0.857", items: [
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Deaktivácia účtu počas vypĺňania protokolu (prevzatie/vrátenie, servisný protokol, kontrola stroja, výdaj dielov) už rozpísané údaje nezahodí: okno ostane otvorené s hláškou, protokol uložíte do zariadenia a odošle sa po obnovení prístupu." },
-    { roles: ["sofer", "externy_sofer"], text: "Hláška o protokole, ktorý sa neuložil pre deaktivovaný účet, uvádza stroj a zákazníka a radí obrátiť sa na administrátora." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Po prihlásení platforma ukazuje načítavanie, kým neprídu dáta — na pomalej sieti už neukáže „Na dnes žiadne prepravy“ ani „Nič nečaká“ predčasne." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "technik", "veduci_technik_ba"], text: "Zmazanie tiketu do Koša už technikovi neotvorí znova hotovú úlohu — protokol ostane pri úlohe a ukáže sa v „Ostatné protokoly“ na karte stroja." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "technik"], text: "Zmazanie tiketu, ktoré pri výpadku servera neprejde, už technikovi nepošle „Úloha vám bola odobratá“; po úspešnom zmazaní zmizne stará hláška o výpadku." },
-    { roles: ["externy_sofer"], text: "Pri vlastnom nahlásení poškodenia sa nedá zmeniť stroj ani dátum či zákazník — pri inom stroji nahláste nové poškodenie." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Zákazke sa nedá dodatočne zmeniť rezervácia, z ktorej vznikla, a z jednej rezervácie nemôžu byť dve zákazky (ani úpravou)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Telefónny zoznam na úzkom mobile: tlačidlo s číslom sa už nezúži." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Portál: ak obchodník zákazky nemá v platforme telefón ani e-mail, zákazník už pred dodaním vidí aspoň linku servisu." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Portál: oneskorený zvoz má oranžový štítok ako oneskorený vývoz." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "obchodnik"], text: "Portál: hlásenie problému ani meno pri potvrdení protokolu sa nedajú odoslať len z neviditeľných znakov." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "sofer", "externy_sofer"], text: "Zneplatnený odkaz pre zákazníka sa už neponúka na kopírovanie, QR ani e-mail (karta zákazky, Končiace prenájmy, QR po protokole) — najprv ho treba obnoviť." },
-    { roles: ["admin"], text: "„Vymazať všetky poškodenia / externé zákazky / revízie / ÚS“ presúva do Koša jedným potvrdením a každý tiket spracuje ako pri zmazaní jedného (žiadosti z portálu sa vrátia medzi nevybavené, obnova z Koša vráti aj väzby)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "fakturant_pozicovna"], text: "Hláška o výpadku servera pri otvorenom okne je vľavo dole — nezakryje × ani tlačidlá okna." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Premena rezervácie pri výpadku servera: zákazka sa po návrate servera neuloží sama, okno ostane s údajmi — stačí kliknúť znova." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Pri súbehu premeny rezervácie sa dispečerovi, ktorému sa zákazka nevytvorila, už neukáže „✓ Zákazka bola vytvorená“." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "sofer", "externy_sofer"], text: "Zmazanie prevozu: šofér nasledujúceho prevozu toho istého stroja dostane upozornenie, z ktorého depa stroj vyzdvihne." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "fakturant_pozicovna"], text: "Opravené texty: potvrdenie presunu do Koša a výzva na výber dispečera v poli Dnes rieši." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Nová zákazka a rezervácia po výpadku servera: znovu otvorené okno už nehlási, že stroj je obsadený touto istou neuloženou zákazkou." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Premena rezervácie: keď ju medzitým premení kolega, okno to hneď povie a ponúkne „Otvoriť zákazku“ (namiesto „Stroj nie je voľný“)." },
-    { roles: ["technik", "veduci_technik_ba", "sofer", "externy_sofer", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Výber stroja klávesnicou (Nahlásiť poruchu, meranie VTZ EZ, Doplniť sériové číslo): po Enter pokračuje fokus na ďalšie pole okna." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Dnes a Môj týždeň: „2 meškajú“ namiesto „2 mešká“." },
-    { roles: ["sofer"], text: "Externé zákazky servisu (firma, miesto, kontakt) sa šoférovi už nenačítajú — poškodenia vlastných strojov vidíte ako doteraz." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "obchodnik", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna"], text: "Nahlásená porucha je vždy v stave „Nové“ — stav (Závažná porucha, Čaká na diely…) nastavuje servis." },
-    { roles: ["admin"], text: "Deaktivovať účet: pri archivácii karty okno hovorí, že účet stratí rolu, kým kartu neobnovíte. Pri aktivácii sa platforma opýta „Obnoviť kartu zamestnanca … a vrátiť rolu …?“ (tlačidlo „Obnoviť kartu a rolu“)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zmazaná zákazka, ktorá vznikla z rezervácie, vráti rezerváciu na „Schválená“ — dá sa znova premeniť. Obnova zákazky z Koša ju znova označí ako premenenú." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Externá zákazka: „Rieši depo“ je nepovinné — zákazka bez depa sa ukáže v Pláne servisu pri každom depe." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Portál zákazníka: ak obchodník zákazky už nepracuje (archivovaná karta), portál namiesto jeho telefónu a e-mailu ukáže linku servisu." },
-    { roles: null, text: "Po odhlásení deaktivovaného účtu ostane na prihlásení vyplnený e-mail (heslo nie)." },
-    { roles: null, text: "Klik mimo okna s rozpísanými údajmi sa opýta „Zavrieť okno?“ rovnako ako Esc; okno bez rozpísaných údajov sa klikom mimo zavrie ako doteraz." },
-  ] },
-  { v: "1.0.856", items: [
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Kalendár: pri prejdení myšou po zákazke už pás neprekryje stĺpec so strojom — stroj sa dá vždy kliknúť a otvoriť jeho karta." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Servisný protokol na požičovňový stroj: zákazník je vždy mateco, firma, u ktorej stroj je, sa vypíše v adrese („u zákazníka …, stavenisko“). Pri externej zákazke ostáva zákazník ako doteraz." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "„Vyradiť zo zákazky“ vráti servisný protokol na kartu stroja do „Ostatné protokoly“, odkiaľ ho priradíte k inej zákazke. Úloha technika ostane hotová — na Dnes sa mu znova neotvorí." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Zákazka z importu (prevzaté mimo systému) nedostane odkaz pre zákazníka — nemá protokoly ani checklisty. Novo založené zákazky ho dostanú ako doteraz." },
-    { roles: ["sofer"], text: "Dnes: po prihlásení na pomalšej sieti sa prepravy ukážu hneď, ako sa načítajú — už neostane „Na dnes žiadne prepravy“." },
-    { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne"], text: "Zákazky (len moje) a Flotila na 14 dní (vlastné depo) sa predvolia aj vtedy, keď sa údaje načítajú neskôr." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Servisný protokol k úlohe bez tiketu na požičovňový stroj: zákazník je mateco, firma a umiestnenie z úlohy sú v adrese („u zákazníka X, miesto“). Stroj po termíne, ktorý ešte neodišiel z depa, má v adrese depo." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "sofer"], text: "Po zmazaní prevozu sa ďalší nepotvrdený prevoz toho istého stroja opraví, aby začínal v správnom depe." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Výpadok servera: nahlásená porucha, ktorá čaká v zariadení, ukáže len žltý pás „čaká na odoslanie“ a hlášku „Porucha je uložená v zariadení — odošle sa sama po pripojení.“ (nie červený pás)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Zákazka z importu už neponúka „Vydať nový odkaz“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Kalendár: ťahaním okraja zákazky alebo rezervácie sa opäť mení len začiatok/koniec (nie celý pás); poznámka „Prevoz“ pri posune neprekryje meno stroja." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Nová zákazka a nová rezervácia pri výpadku servera: okno sa otvorí znova s vyplnenými údajmi a hláška nezakrýva tlačidlá okna." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "technik"], text: "Po výpadku servera sa znova otvorí len okno toho záznamu, ktorý sa neuložil (nie už uložené nahlásenie poruchy)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Potvrdenie prevozu, ktorý kolega medzitým zmazal, ukáže hlášku namiesto ticha." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Upozornenie na termín pri vlastnom vrátení hovorí len o kontrole checkera (bez prepravy)." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "technik"], text: "Karta stroja → Servis: štítok „Pridelené“ je fialový ako v ostatných zoznamoch." },
-    { roles: ["technik", "dispecer_servisu", "veduci_servisu", "admin"], text: "Záznam z merania VTZ EZ a Doplniť sériové číslo: Tab prejde do zoznamu strojov a stroj sa dá vybrať klávesnicou (ako v Nahlásiť poruchu)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "fakturant_pozicovna"], text: "Dnes: text dlaždíc na tablete a mobile nesiaha pod šípku ›; dátumy v riadku „PO KONCI“ a v Dispečeroch sa nelámu." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Telefónny zoznam na úzkom mobile: ikona telefónu sa nestláča." },
-    { roles: ["admin"], text: "Server: pravidlá pre nové tikety, potvrdenie prevozu a model stroja už nejde obísť inou hodnotou (1, „TRUE“…); typ tiketu mení len servis; automatické revízie a úradné skúšky nemajú autora." },
-    { roles: ["sofer"], text: "Šofér už nevidí servisné protokoly (ani kontakty zákazníkov v nich) — na jeho prácu ich nepotrebuje." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Rezervácia sa premení na zákazku len raz — ak ju naraz premieňa aj kolega, druhému sa zákazka nevytvorí a uvidí hlášku „Rezerváciu už medzitým premenil na zákazku kolega“." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Servisný protokol: medzi technikmi ste predvyplnení vždy vy (kolegov pri spoločnom protokole pridáte ako doteraz). Protokol bez vás sa neodošle — „Medzi technikmi protokolu musíte byť aj vy“." },
-    { roles: ["fakturant_servis", "dispecer_servisu", "veduci_servisu", "admin"], text: "ERP → Servisné protokoly: nový stĺpec „Miesto“ (adresa z protokolu) — pri strojoch požičovne je tam firma, u ktorej sa servis robil." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Zákazka z importu (prevzaté mimo systému): pri protokole sa neponúka „Upraviť protokol“, kým stroj nie je vrátený (prevzatie nie je zdokumentované). Vrátenie vypĺňa šofér ako zvyčajne a potom sa dá opraviť." },
-    { roles: ["sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Dispečeri na mobile: každé depo je karta (kto dnes rieši, kontakt, dovolenky) — telefón je celý viditeľný a dá sa naň ťuknúť bez posúvania do boku." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Portál pre zákazníka: pri oneskorenom vývoze alebo vyzdvihnutí je štítok stavu oranžový ako „Po termíne“; pred dodaním stroja sa v Kontaktoch neukazuje linka Nahlasovanie porúch (zákazník rieši všetko s obchodníkom)." },
-    { roles: ["sofer", "externy_sofer", "dispecer_pozicovne", "veduci_pozicovne"], text: "Zmazanie prevozu medzi depami: pridelený šofér dostane upozornenie „Prevoz stroja zrušený“ (dá sa vypnúť v Nastavení upozornení)." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Dnes: pri servise je vedľa kódu stroja štítok, kde stroj je — „u zákazníka“, „čaká na zvoz“ alebo „v depe“ (rovnako ako adresa v servisnom protokole)." },
-    { roles: null, text: "Zabudnuté heslo: platforma upozorní, že e-mail príde v angličtine („Reset Your Password“) a v ňom treba kliknúť na odkaz „Reset Password“." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne"], text: "Tikety (poškodenia, revízie, úradné skúšky, externé zákazky) sa mažú vždy cez Kôš — aj pri vypnutí sledovania revízií/ÚS a upratovaní duplicít; obnovu z Koša robí administrátor." },
-    { roles: ["admin"], text: "„Vymazať všetky poškodenia / externé zákazky / revízie / úradné skúšky“ presunie záznamy do Koša (dajú sa obnoviť)." },
-    { roles: null, text: "Deaktivovaný účet sa odhlási na všetkých zariadeniach — prihlásenie ukáže „Váš účet bol deaktivovaný — obráťte sa na administrátora“. Neodoslané protokoly v zariadení sa nezahodia, odídu po opätovnom aktivovaní a prihlásení." },
-  ] },
-  { v: "1.0.855", items: [
-    { roles: ["fakturant_pozicovna", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "ERP podklady: poškodenie nahlásené počas prenájmu má štítok „Poškodenie počas prenájmu“, „Poškodenie po vrátení“ len to, ktoré bolo nahlásené po vrátení stroja." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu"], text: "Blacklist: ak je na blackliste firma s rovnakým názvom, ale iným IČO, Nová zákazka, rezervácia aj Zákazníci zobrazia mäkké upozornenie (nič neblokuje)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Upozornenie na víkend alebo sviatok sa zobrazí aj pri vlastnom vrátení stroja zákazníkom (zákazka aj schválenie zmeny termínu z portálu)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "veduci_servisu"], text: "Úprava stroja: dispečer požičovne model len vyberie zo zoznamu, nový model zakladá vedúci požičovne alebo vedúci servisu." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Potvrdenie prevozu zmení depo stroja a zapíše potvrdenie naraz — pri súbežnom potvrdení dvoma dispečermi už nemôže ostať zmenené depo bez potvrdenia." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Kalendár: dva prevozy toho istého stroja v jeden deň sa zobrazia oba (každý sa dá otvoriť zvlášť)." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "technik", "veduci_technik_ba"], text: "Servisný protokol k poruche, ktorú nahlásil zákazník cez portál, má predvyplneného zákazníka zo zákazky (nie mateco) a adresu staveniska." },
-    { roles: null, text: "Dátumy všade v jednom tvare „28. 10. 2026“ (s časom „28. 10. 2026 14:05“), aj v zákazníckom portáli. Exporty CSV ostávajú v tvare pre Excel." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "technik", "veduci_technik_ba"], text: "Štítok „Nové“ (poškodenie, revízia, úradná skúška) je všade rovnako modrý." },
-    { roles: ["dispecer_servisu", "veduci_servisu"], text: "Dnes: výber depa nad dlaždicami — filtruje dlaždice, zoznam „Na vybavenie“ aj technikov; výber sa pamätá ako na Pláne servisu." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Dnes: „Máte N úloh“ ráta len otvorené úlohy (rovnako ako Môj týždeň); výdaje dielov a EZ merania sa vypíšu zvlášť." },
-    { roles: null, text: "Nové heslo (registrácia aj obnova hesla) musí mať aspoň 10 znakov, malé aj veľké písmeno a číslicu; chyba o slabom hesle je po slovensky." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "sofer", "externy_sofer"], text: "Portál pre zákazníka: protokol na tlač sa na mobile zmestí na šírku displeja (tlač/PDF v plnej veľkosti A4); počas odosielania žiadosti, hlásenia aj potvrdenia protokolu je na tlačidle „Odosiela sa…“." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik", "fakturant_servis", "dispecer_pozicovne", "veduci_pozicovne"], text: "Servisné tikety na mobile (360 px): tlačidlá na karte aj ⋯ sú v jednom riadku." },
-    { roles: ["admin", "veduci_pozicovne", "dispecer_pozicovne", "externy_sofer"], text: "Výkaz prepráv externého šoféra na mobile: každá preprava ako karta, celá trasa je čitateľná." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dáta požičovne: „Filtre ▾“ sa zatvorí klávesom Esc (fokus sa vráti na tlačidlo)." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Dnes na tablete (aj na šírku) využije celú šírku obrazovky." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Rozpísaný protokol o odovzdaní sa už nezavrie, keď dispečer medzitým preradí prepravu inému šoférovi alebo presunie termín — vyplnené údaje ostanú a nad formulárom je jasné upozornenie, že protokol sa neuloží a treba zavolať dispečing." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "sofer", "externy_sofer"], text: "Dva prevozy toho istého stroja za sebou: druhý prevoz začína v cieľovom depe prvého (napr. Zvolen → Bratislava → Nitra) a šofér ich vidí v poradí podľa dňa a založenia." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Dnes: zajtrajší výdaj dielov je pod „Zajtra“, nie v „Ďalej dnes“." },
-    { roles: ["externy_sofer", "veduci_pozicovne", "admin"], text: "Výkaz prepráv: na mobile sa karty posúvajú s celým oknom (bez vnoreného posúvania), na počítači je okno širšie a číslo zmluvy ani kód stroja sa nelámu." },
-    { roles: null, text: "Registrácia a nové heslo: pravidlo hesla je napísané pod poľom vopred; heslo s medzerou na začiatku alebo konci sa neprijme; hláška pri diakritike povie, že znaky s diakritikou sa nerátajú ako písmená." },
-    { roles: ["fakturant_pozicovna", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "ERP podklady: „Poškodenie po vrátení“ sa už neukáže pri predošlom nájomcovi, ak stroj medzitým prevzal ďalší zákazník." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Ukončiť zákazku upozorní na zvoz alebo vlastné vrátenie cez víkend či sviatok ako ostatné formuláre." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Otvorený detail prevozu sa aktualizuje, keď ho medzitým potvrdí kolega — bez tlačidiel Potvrdiť/Zmazať, s informáciou, kto potvrdil, a s pôvodným depom." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Kalendár, presun ťahaním: pri osobnom odbere a vlastnom vrátení sa polia a upozornenia volajú „Dátum vyzdvihnutia v depe“ / „Dátum vrátenia do depa“ namiesto Vývoz/Zvoz." },
-    { roles: null, text: "Nahlásiť poruchu: keď je server nedostupný, okno sa znova otvorí aj s napísaným popisom a kontaktom, takže poruchu stačí nahlásiť znova." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu"], text: "Dnes servisu: dlaždica pri vybranom depe otvorí Servisné tikety, Revízie, Úradné skúšky aj Plán servisu na tom istom depe, takže číslo na dlaždici sedí so zoznamom." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "technik", "veduci_technik_ba"], text: "Plán servisu: na začiatku mesiaca lišta ukazuje správny mesiac. Šípky ‹ › posúvajú od práve zobrazeného mesiaca na jeho začiatok." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Náhradné diely: pri podržaní myši nad políčkom sa ukáže celý text (napr. dlhší popis dielu)." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Externá zákazka: v „Rieši depo“ sa už neponúka „Externé“, len depá s technikmi." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "technik", "veduci_technik_ba"], text: "Servisné tikety: štítok „⚠ Chýba sériové číslo“ má väčšie písmo." },
-    { roles: null, text: "Keď vám administrátor pridelí alebo zmení rolu, platforma hneď načíta dáta novej roly. Netreba ju obnovovať." },
-    { roles: null, text: "Obnova hesla: pri novom hesle je ikona oka na zobrazenie hesla, rovnako ako pri prihlásení." },
-    { roles: ["technik", "veduci_technik_ba", "sofer", "externy_sofer", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nahlásiť poruchu, Doplniť sériové číslo a Záznam z merania VTZ EZ: stroj sa dá vybrať aj klávesnicou (šípky, Enter, Tab do zoznamu, Esc zavrie zoznam) — rovnako ako v Novej zákazke." },
-    { roles: null, text: "Dispečeri na mobile: telefónne čísla v tabuľke depí majú vyšší riadok, ťuknutie už nevytočí číslo zo susedného riadku." },
-    { roles: null, text: "Dátum „28. 10. 2026“ sa už nezalomí na dva riadky (Dnes, Revízie/Úradné skúšky, Servisné tikety, ERP podklady)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes: popis v dlaždici už nesiaha pod šípku ›." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zákazky na tablete a v užšom okne: filtre sa zalomia do riadkov namiesto posúvania, vidno všetky." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Žlté upozornenia (víkend/sviatok, revízia počas prenájmu, čaká na schválenie, iný používateľ edituje…) majú rovnaký vzhľad ako ostatné upozornenia v platforme." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "sofer", "externy_sofer"], text: "Prepravy: štítok „Po termíne“ vyzerá rovnako ako inde v platforme." },
-    { roles: null, text: "Vyhľadávanie v hlavičke: zástupný text je lepšie čitateľný." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Prevoz sa potvrdzuje len tlačidlom v platforme (depo stroja aj potvrdenie naraz); prevoz bez cieľového depa sa nepotvrdí." },
-    { roles: null, text: "Upozornenia a hlášky zo servera majú dátum v rovnakom tvare ako platforma („1. 11. 2026“)." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "technik", "veduci_technik_ba"], text: "Štítok „Pridelené“ je fialový — na prvý pohľad sa líši od modrého „Nové“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Portál pre zákazníka: problém so strojom sa dá nahlásiť až po dodaní stroja; odkaz pri oneskorenom vývoze platí, kým zákazka nie je ukončená." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Servisný protokol, ktorý ide e-mailom a do SharePointu, má dátum v tvare „1. 11. 2026“." },
-  ] },
-  { v: "1.0.854", items: [
-    { roles: ["dispecer_servisu", "veduci_servisu"], text: "Záznam z merania VTZ EZ môžete založiť aj vy (＋ Nové, karta stroja, detail revízie EZ)." },
-    { roles: ["veduci_servisu"], text: "Depo stroja mení len požičovňa (prevoz, protokol o vrátení) — v úprave stroja je depo len na čítanie." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Zákazku s vývozom od dnes na stroj, ktorý ešte čaká na zvoz, nedovolí ani server." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba", "technik"], text: "Výber depa je priamo na obrazovke aj v Servisných tiketoch, Externých zákazkách a Dátach požičovne (nie v paneli Filtre)." },
-    { roles: ["sofer"], text: "Zoznam zákazníkov sa do vášho telefónu už nenačítava — kontakt a adresu máte priamo pri preprave." },
-  ] },
-  { v: "1.0.853", items: [
-    { roles: ["admin"], text: "Stroj s históriou (ukončené zákazky alebo protokoly) sa nedá zmazať ani mimo platformy — kontroluje to aj server. Pri inom administrátorovi sa „Zmazať“ už neponúka (server ho nezmaže)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Potvrdený prevoz sa už nedá posunúť, zmeniť ani zmazať — kontroluje to aj server." },
-    { roles: ["admin", "veduci_pozicovne"], text: "Archivácia stroja s budúcou zákazkou píše „má budúcu zákazku“ (nie „aktívnu“)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Premenovanie zákazníka: v otázke už nie je počet zákaziek dvakrát." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Dnes · Flotila na mobile: výber depa je na celú šírku ako na ostatných obrazovkách." },
-  ] },
-  { v: "1.0.852", items: [
-    { roles: ["admin"], text: "Dvaja administrátori sa už nemôžu naraz navzájom deaktivovať. Vždy ostane aspoň jeden aktívny administrátor." },
-    { roles: ["obchodnik", "fakturant_pozicovna", "dispecer_pozicovne", "veduci_pozicovne"], text: "Keď zmeníte IČO alebo názov zákazníka, server ho prepíše aj v jeho zázname na blackliste. Upozornenie na blacklist tak ostane platné." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Prevoz sa nedá potvrdiť a zároveň posunúť jeho dátum skôr ani ho zmazať. Nedá sa potvrdiť ani prevoz stroja, ktorý je na zákazke alebo čaká na zvoz (kontroluje to aj server)." },
-    { roles: ["veduci_pozicovne"], text: "Stroj na zákazke, čakajúci na zvoz alebo s budúcou zákazkou sa nedá archivovať (kontroluje to aj server)." },
-    { roles: ["fakturant_pozicovna", "dispecer_pozicovne", "veduci_pozicovne"], text: "Ak sa na už spracovanom protokole zmenia dátumy alebo motohodiny, protokol sa vráti medzi nespracované a číslo faktúry ostane. Fakturant dostane upozornenie s pôvodným číslom faktúry." },
-    { roles: ["externy_sofer"], text: "V protokole aj na Dnes uvidíte varovanie „Stroj má otvorené poškodenie“ aj pri poškodeniach, ktoré nahlásil niekto iný. Týka sa to len strojov vašich vývozov a zvozov." },
-    { roles: ["sofer", "externy_sofer", "technik"], text: "Pri nahlásení poškodenia sa ako autor vždy uloží meno z vášho účtu." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Portál zákazníka: pri ukončenom prenájme protokol (aj vytlačený) píše „Prenájom ukončený — stroj čaká na zvoz.“ namiesto „Stroj je v prenájme“; zvoz po termíne „Prenájom ukončený — zvoz sa oneskoruje, kontaktujte obchodníka“; vlastný odber po termíne „Vyzdvihnutie v depe … sa oneskoruje — kontaktujte obchodníka“; ukončená zákazka už nepíše „Vývoz sa oneskoruje“." },
-    { roles: ["sofer", "externy_sofer"], text: "Upozornenie o probléme z kontroly checkera neopakuje ten istý problém dvakrát; zbalený riadok na Dnes píše „otvorené poškodenie“ alebo „problém pri kontrole stroja“ podľa dôvodu." },
-    { roles: ["sofer", "externy_sofer"], text: "Dnes nepíše „Všetko na dnes je hotové.“, kým čaká prevoz stroja alebo výdaj dielov — píše „Vývozy a zvozy na dnes sú hotové.“" },
-    { roles: ["sofer", "externy_sofer"], text: "Problém s prepravou pri výpadku servera hlási „Problém je uložený v zariadení — dispečer ho dostane po pripojení.“ (rovnako ako bez signálu), nie „odoslaný“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Zelené potvrdenia „✓ …“ sú vpravo dole (na mobile nad spodnou lištou) ako ostatné hlášky — neprekryjú hlavičku." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne"], text: "Telefón na šírku: tlačidlá v pätke protokolu a formulárov už nie sú dole odrezané." },
-    { roles: ["technik", "veduci_technik_ba"], text: "„Hotové dnes“ ráta aj meškajúci servis, ktorého protokol ste odoslali dnes; keď je všetko hotové, počet hotových sa ukáže aj tak." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Náhľad protokolu o odovzdaní (napr. v ERP podkladoch) sa zavrie klávesom Esc aj po kliknutí do dokumentu." },
-    { roles: ["obchodnik", "fakturant_pozicovna", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Úprava názvu alebo IČO zákazníka: záznam v blackliste zosúladí databáza — obchodník ani fakturant už nedostanú hlášku „nemáte oprávnenie“ a zákazník ostane na blackliste." },
-    { roles: ["veduci_pozicovne", "admin"], text: "Štatistiky „Využitie flotily po strojoch“ a vyťaženosť flotily nerátajú dni pred pridaním stroja do platformy." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Panel rezervácie upozorní, keď je zákazník na blackliste (aj pred schválením), rovnako ako formulár." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Úprava vyvezenej alebo vrátenej zákazky neukazuje varovania k termínom, ktoré sa už nedajú zmeniť (vývoz/zvoz cez víkend, otvorená porucha, revízia po vrátení)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "dispecer_pozicovne"], text: "„Založiť ako poškodenie“ z problému zákazníka: ak je stroj už vrátený alebo v depe, miestom poškodenia je depo stroja, inak stavenisko zákazky." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Žiadosť o zmenu termínu pri ukončenej zákazke ponúka len „Zamietnuť“ (s predvyplneným dôvodom); schválenie platforma nedovolí." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "„Ukončiť zákazku“ uzavrie čakajúce žiadosti zákazníka o zmenu termínu („Prenájom bol ukončený.“); nahlásený problém so strojom ostáva otvorený." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Drobné texty: úvodzovky pri „ukončená“, jednotky (m, kg) v hláške pri existujúcom modeli, bez bodky za zoznamom polí v okne súbehu, bodka v odpovedi „Zákazka sa nerealizovala.“" },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik"], text: "Dovolenka alebo PN cez viac dní preskočí dni, ktoré už neprítomnosť majú — platforma ich vypíše a náhrada checkera vznikne len na nové dni. Upozornenie technikovi aj náhradníkovi uvádza presné dni." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Výdaj dielov: „odovzdal(a)“ a „vypracoval(a)“." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Zhrnutie poškodení: filter depa podľa depa stroja, nie podľa adresy staveniska." },
-    { roles: ["admin"], text: "Správa používateľov sa obnovuje priebežne: nový účet z upozornenia „Nový účet čaká na rolu“ sa nájde bez obnovenia stránky a zmena roly od kolegu sa hneď ukáže. Ak kolega medzitým zmenil rolu účtu, vaša zmena sa neuloží a platforma na to upozorní." },
-    { roles: ["admin"], text: "Import zákaziek: po importe hláška s počtom naimportovaných a vynechaných zákaziek." },
-    { roles: ["admin"], text: "Hláška po „Späť“ so zoznamom nastavení dispečera, ktoré treba nastaviť znova, ostane, kým ju nezavriete." },
-  ] },
-  { v: "1.0.851", items: [
-    { roles: ["admin"], text: "Deaktivovaný administrátor už nikoho nezmaže. Posledného aktívneho administrátora nemožno deaktivovať ani zmazať." },
-    { roles: ["fakturant_pozicovna"], text: "Zákazník nesúhlasí so spracovaným protokolom: číslo faktúry ostáva a upozornenie ho uvádza („…bol spracovaný pod číslom faktúry …“)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Údaje pre ERP v protokole mení len fakturant. Pri oprave sa protokol vráti medzi nespracované a číslo faktúry ostáva. Prevoz sa dá potvrdiť až v deň prevozu alebo neskôr (kontroluje to aj server)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Spracovaný výdaj dielov sa nedá zmazať. Upozornenie „Výdaj dielov na kontrolu“ má text „Odovzdal(a): …“ a nedostane ho ten, kto výdaj odovzdal." },
-    { roles: ["sofer", "externy_sofer"], text: "Pri probléme s prepravou sa ako autor uloží meno z vášho účtu." },
-    { text: "Hlášky platformy sú vpravo dole (na mobile nad spodnou lištou), majú tmavý režim, samé zmiznú po 8 s (chyby po 20 s), naraz svietia najviac dve a nikdy neprekryjú potvrdzovacie okno ani hlavičku." },
-    { text: "Mobil na šírku: menu účtu sa dá posúvať — všetky položky (aj Odhlásiť sa) sú dostupné." },
-    { text: "Panel Filtre sa na mobile aj tablete zmestí na obrazovku, všetky depá vrátane EXT sú viditeľné." },
-    { text: "Bez signálu na úzkom telefóne svieti v hlavičke len ⚠ — tlačidlo účtu ostane na obrazovke." },
-    { text: "Potvrdzovacie okná na mobile majú výšku podľa obsahu, tlačidlá sú hneď pod textom." },
-    { text: "Telefón na šírku: okná majú nižšiu hlavičku a pätku; iPhone na šírku má hlavičku, obsah a spodnú lištu mimo výrezu." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik", "fakturant_servis"], text: "Plán servisu na telefóne na šírku: depo sa vyberá zo zoznamu, ovládanie je v jednom riadku a plán ostane viditeľný." },
-    { roles: ["admin", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu"], text: "Servisný protokol na šírku: × a odznak sú nad protokolom, neprekrývajú jeho hlavičku. Po odoslaní sa okno zavrie (neostane prázdny formulár)." },
-    { roles: ["admin"], text: "maSKot na mobile: pole otázky je nad domovskou lištou iPhonu; úchytka maSKota sa skryje pri protokole a pri otvorenom zvončeku." },
-    { text: "Texty všade vykajú (maSKot, revízia, požiadavka na diely, výber stroja, servisný protokol)." },
-    { text: "Esc v hľadaní Telefónneho zoznamu a v ponuke našeptávača (napr. odberateľ vo Výdaji dielov) zavrie len ponuku, bez otázky na rozpísané údaje. Pri odhlásení s neodoslanou zmenou sa menu účtu zavrie hneď." },
-    { text: "Drobné texty a farby: „Outlook v počítači / v mobile“, v menu účtu „Upozornenia“, „Blacklist zákazníkov“, „Revízie po termíne“, „Tento mesiac / Všetko“, štítok „Vedúci dispečer“ rovnakej farby, na Dnes štítky „↑ Vývoz“ / „↓ Zvoz“, kontrola po termíne v karte zákazky jantárová, čitateľnejšie kódy strojov v Kalendári." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Karta stroja → Prenájmy: „Otvoriť“ protokol je obrysové tlačidlo, plné červené ostáva len „+ Zákazka“." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "technik", "veduci_technik_ba", "fakturant_servis"], text: "Výdaj dielov má jeden názov tlačidla: „+ Nový výdaj dielov“." },
-    { text: "Portál zákazníka: ukončený prenájom ukazuje „Prenájom ukončený — zvoz DD.MM.“ a už neponúka zmenu dátumu vrátenia; pri vlastnom odbere „Čaká na vyzdvihnutie“; meškajúci vývoz „Vývoz sa oneskoruje — kontaktujte obchodníka“; pri nerealizovanej zákazke sa protokol neukazuje; odkaz s bodkou či zátvorkou na konci funguje." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Schválenie zmeny termínu pri už ukončenej zákazke platforma nedovolí — žiadosť sa zamietne s vysvetlením pre zákazníka." },
-    { roles: ["sofer", "externy_sofer"], text: "Ak kontrola checkera pred vývozom našla problém alebo má stroj otvorené poškodenie, šofér vidí na Dnes aj v protokole červené upozornenie „… — pred odovzdaním zavolajte dispečerovi“." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Checklist: bod „Problém“ bez popisu sa nepočíta ako hotový; platforma napíše „popis problému pri bode N“." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Po návrate signálu pás „čaká na odoslanie“ nečaká na dohratie fotiek k už uloženému protokolu a nesvieti naraz s pásom „Záznam sa neuložil“." },
-    { roles: ["sofer", "externy_sofer"], text: "Problém s prepravou bez signálu: „Problém je uložený v zariadení — dispečer ho dostane po pripojení“. Pás chýb ukladania píše ľudské názvy (napr. „zákazky“)." },
-    { roles: ["sofer", "externy_sofer"], text: "Ten istý protokol uložený z iného telefónu: druhé zariadenie zavrie okno s hláškou „Protokol už bol uložený z iného zariadenia.“" },
-    { roles: ["technik", "veduci_technik_ba"], text: "„Hotové dnes“ ráta úlohy podľa dňa dokončenia (aj meškajúcu kontrolu urobenú dnes)." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu"], text: "Kontrola stroja: tlačidlo, potvrdenie aj hláška majú jeden názov „Nahlásiť poruchu“; upozornenie o poškodení z kontroly v depe nepíše „u zákazníka“; v riadku poškodenia nie je zákazník dvakrát." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nová zákazka na stroj, ktorý čaká na zvoz: „Odkiaľ (depo)“ sa predvyplní depom, kam sa stroj vráti (s nápovedou), a kontrolu pred vývozom dostane checker toho depa." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "technik", "veduci_technik_ba", "veduci_servisu", "dispecer_servisu"], text: "Po protokole o vrátení prejdú budúce nevyvezené zákazky stroja zo starého depa na nové depo stroja a ich kontrolu pred vývozom prevezme checker nového depa (dostane upozornenie)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Zákazka ukončená bez protokolu o prevzatí (papierový protokol) má stroj v stave „Čaká na zvoz“, kým nie je vrátený — nie „Voľný“." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "veduci_servisu", "dispecer_servisu"], text: "Blacklist páruje zákazníka aj podľa väzby na zákazníka; zmena IČO alebo názvu zákazníka sa prenesie aj do jeho záznamu v blackliste." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Dovolenka dispečera, ktorý je v tom čase zástupom za iného dispečera: platforma upozorní, ktoré depá by ostali bez dispečera, a ponúkne uložiť aj tak. Bez signálu okno dovolenky ostane otvorené s údajmi." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna"], text: "Oprava už spracovaného protokolu o vrátení nemaže číslo faktúry — protokol sa len vráti medzi nespracované a upozornenie uvádza pôvodné číslo." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "obchodnik"], text: "„Založiť ako poškodenie“ z problému zákazníka berie miesto, kontakt aj obchodníka zo zákazky žiadosti, aj keď je už ukončená." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Schválenie zmeny termínu z portálu upozorní na zvoz cez víkend alebo sviatok." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Zákazka ukončená ako nerealizovaná uzavrie čakajúce žiadosti zákazníka („Zákazka sa nerealizovala“); na Dnes sa nezobrazujú žiadosti zmazaných ani nerealizovaných zákaziek." },
-    { roles: ["admin"], text: "Import zákaziek: blacklist sa overí aj podľa IČO zo súboru, riadok s archivovaným strojom alebo strojom čakajúcim na zvoz sa nenaimportuje (s dôvodom)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Drobnosti: hláška „Koniec zákazky nemôže byť pred jej začiatkom.“, bez dvojitej bodky za názvom firmy, pri modeli s existujúcim názvom platforma povie, ktoré hodnoty ostali podľa existujúceho modelu, opravený text pri kolízii predĺženia s rezerváciou." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Rýchly prehľad: záznam sa dá otvoriť aj klávesnicou; zákazky po termíne sú jantárové ako v tabuľke." },
-    { roles: ["admin", "veduci_pozicovne", "dispecer_pozicovne"], text: "„Zrušiť ukončenie“ už nemení depo stroja (ukončenie ho tiež nemení)." },
-    { roles: ["veduci_pozicovne", "admin"], text: "Štatistiky „Stroje, ktoré stoja“ nerátajú stroje pridané pred menej dňami, ako je zvolený limit." },
-    { roles: ["fakturant_pozicovna"], text: "Dnes fakturanta požičovne bez pásu depa (dispečer, checker)." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Plán servisu: v jeden deň môže mať technik len jednu neprítomnosť — PN v deň dovolenky (aj naopak) platforma nezapíše a ohlási, čo už má zapísané; nevznikne druhá náhrada checkera ani druhé upozornenie." },
-    { roles: ["admin", "fakturant_servis", "dispecer_servisu", "veduci_servisu"], text: "ERP → Servisné protokoly: protokoly externých zákaziek (aj nepriradené) sa tu už neukazujú ani nerátajú (dlaždica na Dnes, číslo v menu) — riešia sa v Externých zákazkách." },
-    { roles: ["admin", "fakturant_servis", "dispecer_servisu", "veduci_servisu"], text: "ERP servis: po „Spracované“ hláška „Spracované — záznam nájdete v Histórii.“" },
-    { roles: ["admin", "fakturant_servis", "dispecer_servisu", "veduci_servisu"], text: "Výdaj dielov: „Vrátiť na fakturáciu“ sa najprv opýta; súčet v dodacom liste s desatinnou čiarkou (napr. „3,5 ks“)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Náhľad dokumentu (dodací list, protokoly) sa zavrie aj klávesom Esc." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Externé zákazky: okno Vyfakturovať uvádza sériové číslo (model) a presný názov filtra „Vyfakturované (história)“." },
-    { roles: ["veduci_pozicovne"], text: "Checkeri podľa depa: pri zobrazení len na čítanie už nie je výzva „Tu ho zmeňte…“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Karta stroja: záložka s meraniami VTZ EZ sa volá „Merania EZ“." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Náhradné diely: výzva „Pred označením „Objednané“ doplňte…“ po úspešnom objednaní zmizne. Okno Prideliť upozorní, keď je zvolený deň víkend alebo sviatok." },
-    { roles: ["admin"], text: "Obnova zálohy: ak server neodpovedá, obnova sa nespustí („nič sa nezmenilo“). Úspech platforma hlási až po uložení všetkých zápisov; pri chybe napíše, ktoré časti sa neobnovili." },
-    { roles: ["admin"], text: "Používatelia: „Späť“ po zmene roly dispečera povie, čo treba nastaviť znova (depá, zástupy, príznak Vedúci dispečer) — tie sa pri zmene roly zrušili." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba"], text: "Deaktivovaný účet: zmena sa už neukáže ako uložená len na obrazovke — vráti sa späť s hláškou „Váš účet je deaktivovaný“." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Karta zamestnanca prepojená s administrátorským účtom ukazuje prepojený účet (nie „nepriradený“) a hneď povie, že rola administrátora sa podľa karty nemení. Uloženie karty účet neodpojí." },
-    { roles: ["admin"], text: "Import zákazníkov: stĺpce Firma, IČO a Číslo odberateľa sa priradia samé, počet na tlačidle nepočíta riadky bez názvu a dole je „Ešte treba: …“." },
-    { roles: ["admin"], text: "Kôš: po obnove posledného záznamu vo filtri sa filter vráti na „Všetky typy“." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Modely strojov: číselné parametre nemôžu byť záporné." },
-    { roles: ["admin"], text: "Obrazovka „Váš účet je deaktivovaný“ má tlačidlo „Skontrolovať znova“." },
-    { roles: ["admin"], text: "„Vymazať všetky revízie / úradné skúšky / poškodenia / externé zákazky“: otázka povie, že sa záznamy nepresúvajú do Koša a nedajú sa vrátiť (revízie a úradné skúšky vzniknú znova podľa dátumov strojov)." },
-    { roles: ["admin"], text: "Audit log: stĺpec „Zmena“ ukazuje názvy polí slovami a dátumy v tvare 28. 10. 2026." },
-    { roles: ["admin"], text: "Upozornenie „Nový účet čaká na rolu“ otvorí Používateľov s vyhľadaným e-mailom nového účtu." },
-  ] },
-  { v: "1.0.850", items: [
-    { roles: ["sofer", "technik", "veduci_technik_ba"], text: "Rámcové zmluvy, blacklist a rezervácie vidí len kancelária." },
-    { roles: ["sofer", "externy_sofer"], text: "Na zákazke sa ukladá len „Problém s prepravou“ (a odkaz pre zákazníka) — ostatné údaje zákazky mení dispečer." },
-    { roles: ["dispecer_pozicovne", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Údaje stroja sa uložia len tie, ktoré vaša rola v platforme mení (napr. archivuje len vedúci požičovne, depo nemení servis)." },
-    { roles: ["fakturant_servis"], text: "Meranie VTZ EZ zakladajú technici, dispečer a vedúci servisu — fakturant ho len vidí." },
-    { roles: ["fakturant_pozicovna"], text: "Do ERP sa dá spracovať len protokol s dokončeným vrátením stroja. Keď zákazník v portáli nesúhlasí s už spracovaným protokolom, protokol sa vráti medzi nespracované a dostanete upozornenie." },
-    { roles: ["veduci_servisu"], text: "Upozornenie „Revízia/úradná skúška vyprší pred koncom prenájmu“ dostáva aj vedúci servisu." },
-    { roles: ["admin"], text: "Nový zaregistrovaný účet sa zapíše do audit logu a príde upozornenie „Nový účet čaká na rolu“." },
-    { roles: ["veduci_pozicovne", "dispecer_servisu"], text: "Checkerov podľa depa a dočasné náhrady checkera nastavuje vedúci a dispečer servisu, vedúci požičovne ich len vidí." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Kôš vidí a obnovuje len administrátor; pri mazaní platforma napíše, kto vie záznam obnoviť." },
-    { text: "Potvrdenia a otázky (zavretie rozpísaného okna, odhlásenie, presun prepravy, obnova zálohy, súbežná zmena kolegu a ďalšie) sú vo vlastnom okne platformy aj v tmavom režime — Esc alebo × = Zrušiť." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Zamietnutie žiadosti zákazníka: okno s povinným dôvodom (uvidí ho zákazník, najviac 500 znakov)." },
-    { text: "Telefón otočený na šírku má mobilné rozloženie (spodná lišta, bez ľavého menu); „+“ v lište na šírku už neprekrýva tlačidlá nad ňou. Nová obrazovka z menu sa otvorí od začiatku." },
-    { text: "Výber depa je všade rovnaký (rovnaké poradie, „Všetky“, druhý klik depo zruší) — aj vo Flotile na Dnes, Rýchlom prehľade, Zhrnutí poškodení, Externých zákazkách, Náhradných dieloch a Zamestnancoch. Kalendár, Zákazky a Prepravy si výber depa pamätajú." },
-    { text: "Náhľad protokolu na mobile sa zmestí na šírku displeja; dátum a čas v zvončeku, Audit logu, Stave platformy a zálohách v jednom tvare (27. 10. 2026 14:05)." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Bod checklistu s „Problém“ musí mať popis, inak sa protokol ani kontrola neuloží. „Navigovať“ je obrysové tlačidlo; Dnes na tablete na celú šírku." },
-    { text: "Texty vykajú (sprievodca, Kalendár, nový zákazník, hlášky); pripomienku pošlete cez menu → „Poslať pripomienku“. Všade „Ukončiť zákazku“ a „Nahlásiť poruchu“; v karte zákazky je červené len hlavné tlačidlo; „Filtre“ ako obrysové tlačidlo." },
-    { text: "Portál pre zákazníka: po odoslaní žiadosti „Odoslané ✓“ na mieste formulára (druhé ťuknutie nič nepošle); pred dodaním stroja „Čaká na dodanie stroja“ s plánovaným vývozom." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Blacklist má pole IČO; zákazník sa s blacklistom páruje podľa IČO (ak ho majú obe strany), inak podľa názvu — rovnako v zákazkách, rezerváciách, importe aj v Zákazníkoch." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Nezáväzná rezervácia: text okna hovorí, že stroj zablokuje až schválená rezervácia; dispečer/vedúci vidí, že jeho rezervácia je hneď schválená. Políčko „Ide o istotu…“ má len obchodník, schválená rezervácia má na karte štítok „Schválená“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Číslo pri Prepravách v menu ráta všetky prepravy bez šoféra ako obrazovka Prepravy (nie len vaše). Dlaždica na Dnes sa volá „Meškajú (šofér pridelený)“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "„Ukončiť zákazku“ už nemení depo stroja — stroj má stav „Čaká na zvoz“ (aj na karte stroja a v Dátach požičovne ako dlaždica a filter). Depo sa zmení až protokolom o vrátení. Kým stroj čaká na zvoz, nedá sa naň založiť prevoz ani zákazka s vývozom od dnes." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Prevoz sa dá potvrdiť až v deň prevozu a len keď stroj nie je na zákazke ani nečaká na zvoz. Bez signálu sa prevoz, ukončenie zákazky, zrušenie ukončenia, rezervácie ani zmazanie zákazky neuložia a okno ostane otvorené." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Archivovaný stroj sa neukazuje v Kalendári ani vo výbere stroja (Nová zákazka, Nová rezervácia)." },
-    { roles: ["admin", "veduci_pozicovne"], text: "Archivovať sa dá len stroj v depe bez aktívnej zákazky (platforma povie prečo nie); „Vrátiť z archívu“ sa pýta na potvrdenie." },
-    { roles: ["admin", "veduci_pozicovne"], text: "Pridať stroj: nepovinné pole „Výrobca“ s ponukou výrobcov; „Pripraviť do požičovne“ sa pri externom stroji neukazuje a pri príslušenstve je predvolene vypnuté. Nový model s názvom ako existujúci upozorní „Model X už existuje — použite ho“ a doplní mu chýbajúce parametre." },
-    { roles: ["admin", "fakturant_pozicovna"], text: "ERP podklady: počet nespracovaných pri položke v menu; „Spracovať všetky“ sa pred uložením spýta „Priradiť číslo faktúry X N záznamom?“; po „Spracované“ hláška „Spracované — záznam nájdete v Histórii.“; po „Vrátiť“ sa pri novom spracovaní predvyplní pôvodné číslo faktúry. Na Dnes sa nevypisuje depo." },
-    { roles: ["admin", "fakturant_pozicovna"], text: "Spracovaný protokol o vrátení sa vráti medzi nespracované len pri zmene dátumov alebo motohodín (nie pri podpise, čísle protokolu či fotkách); upozornenie „Opravil(a): meno“ povie, čo sa zmenilo. Fakturant už nemá v nastavení upozornenia na rezervácie a poškodenia." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Nová/Upraviť zákazku: varovania (revízia, víkend/sviatok, rezervácia, porucha) sú v pätičke nad tlačidlami, nezakryje ich. Zákazka pre zákazníka so schválenou rezerváciou na ten istý stroj sa založí ako jej premena." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Kalendár: popis pruhu, ktorý začal pred viditeľným oknom, začína na okraji okna; zákazka po termíne má jantárový rámik ako stav „po termíne“ inde (aj v legende). Kolízia pri schválení rezervácie sa ukáže priamo v paneli." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Dáta požičovne: súčet dlaždíc = Strojov celkom, archivované stroje sa nerátajú. Okno dovolenky má nadpis „Nová dovolenka“ a zástupom nemôže byť dispečer, ktorý má v tom čase sám dovolenku." },
-    { roles: ["admin", "veduci_pozicovne"], text: "Upozornenie „Prepravy bez šoféra“ dostane aj vedúca požičovne. Po archivácii dispečera s depami platforma povie, ktoré depá ostali bez dispečera. Štatistiky: „So zákazkou dnes“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Dokončená príprava do požičovne posiela „Stroj pripravený do požičovne“ namiesto „Stroj opravený“. Export fotiek v Dokumentoch vidí len administrátor." },
-    { roles: ["veduci_servisu", "dispecer_servisu", "veduci_pozicovne"], text: "Checkeri podľa depa: spravuje vedúci aj dispečer servisu (dispečer ich má v Servise), vedúci požičovne ich vidí len na čítanie. Upozornenia „Depo bez checkera“ a „Kontrola pre neprítomného checkera“ idú vedúcemu aj dispečerovi servisu. Pri dovolenke použite dočasnú náhradu v Pláne servisu." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Dnes: „Nepridelené tikety“ rátajú len tikety, nová dlaždica „Problémy od zákazníkov“ (z portálu). „Checker bez zástupu“ otvorí Plán servisu na daný deň, „Plán ›“ pri technikovi otvorí plán len s ním. Externá zákazka sa dá prideliť priamo z Dnes." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba"], text: "Technici dnes: rátajú sa len otvorené úlohy (bez vyriešených a „Čaká na diely“), rovnako ako na Dnes technika; meškajúce ako „N otvorené po termíne“." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Detail revízie a úradnej skúšky: tlačidlá Prideliť a „Revízia vykonaná“ / „Úradná skúška vykonaná“; „Aktuálne miesto“ namiesto „Aktuálne depo“." },
-    { roles: ["veduci_technik_ba"], text: "Detail revízie a úradnej skúšky: tlačidlo Prideliť; „Aktuálne miesto“ namiesto „Aktuálne depo“." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba", "technik"], text: "Servisné tikety a revízie: stav Pridelené aj pri tikete s viacerými technikmi. Externá zákazka bez sériového čísla ukazuje model („… · bez sér. čísla“). Model tiketu je bez výrobcu. Revízie na mobile: prázdna skupina sa nad plnou neukazuje." },
-    { roles: ["fakturant_servis"], text: "Dlaždica „Servisné protokoly do ERP“ otvorí servisné protokoly, „Výdaje dielov na fakturáciu“ otvorí výdaje Na fakturáciu. Podklady sa otvárajú na ERP. „Čo je nové“ ukazuje aj novinky dispečera servisu." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "ERP „Vrátiť“ a „Zrušiť vyfakturovanie“ sa opýtajú oknom platformy. Nepriradený externý protokol: tlačidlo „Vyfakturovať“ s číslom faktúry namiesto políčka." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Výdaj dielov: po uložení hláška, v akom stave výdaj je, s tlačidlom „Zobraziť“; tlačidlo „Poslať zákazníkovi“ zrušené (Dodací list ostáva)." },
-    { roles: ["veduci_servisu", "dispecer_servisu"], text: "Karta stroja: Sledovať/Nesledovať revíziu ZZ, EZ a úradné skúšky." },
-    { roles: ["veduci_servisu", "dispecer_servisu", "veduci_technik_ba"], text: "Plán servisu: tú istú dovolenku/PN nejde zapísať druhýkrát." },
-    { roles: ["veduci_servisu", "veduci_pozicovne"], text: "Po „Aktivovať“ zamestnanca hláška, že checkera, službu a úlohy treba nastaviť znova." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu"], text: "Meranie VTZ EZ: upozornenie, ak už stroj v ten deň meranie má." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba", "technik"], text: "Náhradné diely: kratší text v poli hľadania (už sa neoreže)." },
-    { roles: ["nezaradeny"], text: "Registrácia: „Rolu vám pridelí administrátor alebo váš vedúci.“" },
-    { roles: ["admin"], text: "Zmazanie používateľa: jedno okno s napísaním mena a pravdivým textom (zmaže sa aj prihlasovací účet, nedá sa vrátiť); archivácia karty zamestnanca sa volí v tom istom okne." },
-    { roles: ["admin"], text: "Deaktivácia účtu: potvrdenie oknom platformy, archivácia karty zamestnanca v tom istom okne." },
-    { roles: ["admin"], text: "Rola Administrátor cez kartu zamestnanca: pred uložením potvrdenie ako v Správe používateľov; pri karte prepojenej s administrátorským účtom platforma povie, že sa rola účtu nemení." },
-    { roles: ["admin"], text: "„Vymazať všetky stroje / zákazky“ sa zablokuje, kým na ne odkazujú iné záznamy (protokoly, kontroly, rezervácie…) — hláška vymenuje, čo." },
-    { roles: ["admin"], text: "Stroj s históriou (ukončené zákazky alebo protokoly) sa nedá zmazať — v menu ostáva len Archivovať." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Autá: dve autá s rovnakou ŠPZ sa nedajú uložiť; priradená osoba je povinná." },
-    { roles: ["admin"], text: "„Upratať duplicitné tikety“ sa najprv opýta s počtom tiketov." },
-    { roles: ["admin"], text: "Import zákaziek: dispečer zákazky sa nastaví sám (ako pri ručnom založení, inak dispečer depa); varovania sa po zmene stĺpcov vynulujú; opravená poznámka o IČO." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Modely strojov: kategória mimo zoznamu sa zobrazí svojím názvom (nie „— vybrať —“)." },
-    { roles: ["veduci_pozicovne", "veduci_servisu", "admin"], text: "Zamestnanci: upozornenie na duplicitu ráta len karty, ktoré vidíte; vedúci ho nahlásia administrátorovi. Telefón sa nezalamuje." },
-    { roles: ["admin"], text: "Audit log: filter Tabuľka hľadá v celej databáze, počet zodpovedá zobrazeným zmenám, zlúčené „N záznamov“ sa dajú rozbaliť, automatické tikety majú autora „automaticky“ a stavy sú slovami." },
-    { roles: ["admin"], text: "Import strojov: hláška „pridané / aktualizované“, rovnaký kód v súbore nezaloží druhý stroj, stĺpce sa priradia samé a súbor z Excelu (Windows-1250) sa načíta správne. Import zákazníkov: hláška s počtom, opravený text o IČO." },
-    { roles: ["admin"], text: "Export fotiek: na konci počet súborov aj tých, ktoré sa nepodarilo stiahnuť; prázdny export neuloží čas „posledného exportu“." },
-    { roles: ["admin"], text: "Zobraziť ako: tlačidlo ukazuje len „zobrazujem ako: rola“, zvonček ukazuje upozornenia simulovanej roly a v menu je upozornenie, že dáta nie sú obmedzené ako u skutočnej roly." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu", "dispecer_pozicovne", "dispecer_servisu", "obchodnik", "fakturant_pozicovna", "fakturant_servis"], text: "Deaktivovaný účet pri ukladaní dostane len hlášku o oprávnení (nie „záznam niekto zmazal“)." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Výpadok servera pri ukladaní nastavení (napr. Checkeri podľa depa): hneď „Ukladám…“ a hláška o výpadku do pár sekúnd." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu", "dispecer_pozicovne", "dispecer_servisu", "obchodnik", "fakturant_pozicovna", "fakturant_servis", "sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Poslať pripomienku: predmet „Pripomienky k platforme mateco“." },
-  ] },
-  { v: "1.0.849", items: [
-    { roles: ["sofer", "externy_sofer"], text: "Protokol uložený bez signálu už nepíše „odoslaný“, ale „uložený v zariadení — odošle sa po pripojení“. Okno po uložení protokolu sa zavrie bez otázky na rozpísané údaje." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Servisný protokol: pri otvorení sa namiesto interných kódov ukáže len „Údaje stroja a úlohy predvyplnené“." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Poškodenie zo žiadosti zákazníka presunuté do Koša vráti žiadosť medzi nevybavené (zákazník môže nahlásiť ďalší problém); obnova z Koša ju znova prepojí." },
-    { roles: ["fakturant_servis"], text: "Kôš ukazuje zmazané tikety ako dispečerovi servisu." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba"], text: "Náhradné diely na počítači: dátum objednania sa už neoreže." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Prepravy: „✓ Odoslané“ sa zapíše až po výbere e-mailového programu — zavretie okna výberu nič nezapíše." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna"], text: "Štítok „↓ Zvoz“ je neutrálny (nie jantárový ako po termíne), dovolenka „prebieha“ je modrá ako ostatné prebiehajúce stavy." },
-    { text: "Portál zákazníka: odkaz funguje aj vtedy, keď ho e-mail či SMS prepíše na veľké písmená; potvrdenie protokolu sa už nezasekne." },
-  ] },
-  { v: "1.0.848", items: [
-    { text: "Jeden stav = jedna farba v celej platforme: červená = akútne (porucha, nové poškodenie, bez šoféra, preprava mešká), jantárová = po termíne alebo čaká (zákazka, revízia či kontrola po termíne, čaká na diely, v príprave), modrá = prebieha, zelená = hotovo, sivá = naplánované. „Nové“ poškodenie má v zozname aj v detaile rovnakú farbu." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin", "obchodnik", "fakturant_pozicovna"], text: "Zákazka po termíne je všade jantárová (štítok aj riadok v Zákazkách a Dátach požičovne). Preprava po termíne sa volá „Mešká“ a je červená ako na Dnes." },
-    { text: "Štítky stavov sú väčšie (12–13 px, nie drobné veľké písmená), hlavičky tabuliek čitateľnejšie a najmenšie písmo na počítači má 12 px. Gantt v Kalendári a Pláne servisu ostáva kompaktný." },
-    { text: "Ikony namiesto farebných emoji (menu účtu, Dnes, Prepravy, Kalendár, portál zákazníka) — na každom telefóne a v tmavom režime vyzerajú rovnako." },
-    { text: "Výber depa má všade rovnakú podobu: pás skratiek BA · NR · ZV · ZA · PO · EXT s „Všetky“ (aj v Zákazkách, Prepravách, Servisných tiketoch a Pláne servisu), na mobile jeden posuvný riadok." },
-    { text: "Dlaždice s číslom vyzerajú všade rovnako (Dnes, Dáta požičovne, Štatistiky, Stav platformy): klikateľná má rám a ›, neklikateľná je bez rámu." },
-    { text: "Tlačidlá: vedľajšie tlačidlá majú sivý rám (hlavné červené vynikne), neaktívne hlavné tlačidlo má rám. Jednotné zaoblenie tlačidiel, polí a kariet." },
-    { text: "Hlavička na počítači: ＋ Nové, zvonček, účet aj hľadanie rovnako vysoké, meno účtu väčším písmom." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zákazky na mobile a tablete: kompaktná karta v 3 riadkoch (stroj a stav, zákazník a Kam, obdobie a šofér) bez popiskov — ťuk na kartu otvorí zákazku, na obrazovku sa zmestí asi 5 zákaziek. Filtre (stav, depo, rýchle filtre) sú v jednom posuvnom riadku vedľa lupy." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Prepravy: druh prepravy je štítok „↑ Vývoz“ / „↓ Zvoz“ pred kódom stroja (bez samostatného stĺpca), na mobile karta bez vnoreného boxu a výber šoféra cez celú šírku. V sekcii „Po termíne“ už karta nemá druhý štítok „Po termíne“. Prázdny deň je len jeden riadok „— žiadne prepravy“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Prepravy na PC: klik na číslo v Rýchlom prehľade znova otvorí okno so zoznamom prepráv šoféra na ten deň a tlačidlom „Odoslať email“. Na mobile dlaždice ďalej posúvajú na karty." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Nová zákazka: „Vytvoriť zákazku“ je jasne hlavné tlačidlo (na mobile cez celú šírku), „Zrušiť“ je stlmené. „Mateco doprava / Vlastná doprava“ sa na PC nezalamuje." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Dáta požičovne: „Na zákazke“ ráta len stroje naozaj u zákazníka (s protokolom o prevzatí); „Čaká na vývoz“ je samostatná dlaždica — klik vyfiltruje stroje (aj vo Filtroch stavu)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Dnes · Flotila na 14 dní: stroje, ktoré mali odísť, ale nemajú protokol o prevzatí, majú vlastnú časť stĺpca „Čaká na vývoz“ (nie „Vonku“)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "sofer", "externy_sofer"], text: "Náhľad odovzdávacieho protokolu na mobile: „QR“ pre zákazníka je hneď vedľa Tlačiť, nie skryté pod ⋯." },
-    { roles: ["admin"], text: "Import zákazníkov (CSV): zákazník sa páruje aj podľa IČO, nielen podľa názvu — iný zápis názvu firmy s rovnakým IČO nezaloží duplikát. IČO sa ukladá bez medzier." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "dispecer_servisu", "veduci_servisu"], text: "Portál pre zákazníka: keď je zákazka po termíne, ale zvoz je už naplánovaný (dnes alebo neskôr), portál napíše „zvoz je naplánovaný na DD.MM.“ namiesto výzvy dohodnúť vrátenie a „Zmeniť dátum vrátenia“ už nie je hlavné tlačidlo." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "fakturant_servis"], text: "Dnes: v zoznamoch je tlačidlo na mobile vždy vpravo vedľa textu (riadok je nižší), na počítači majú štítky rovnakú šírku a názvy začínajú pod sebou. Červený trojuholník ⚠ je už len pri akútnych veciach (preprava mešká alebo je dnes bez šoféra, problém s prepravou, po konci bez šoféra na zvoz, porucha, kontrola po termíne)." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Revízie a úradné skúšky na počítači: keď je jedna skupina prázdna, ukáže sa len ako riadok a karty druhej sú na celú šírku po dve vedľa seba." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik", "fakturant_servis"], text: "Detail tiketu: údaje z horného pásu (nahlásené, miesto, technik, dátum pridelenia, stav) sa už pod ním neopakujú, prázdne polia sú v jednom riadku „Doplniť“ (kontakt, poznámka sa dajú doplniť priamo odtiaľ)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Kalendár a Plán servisu na mobile na výšku: ikony (v pláne „+ Udalosť“) a mesiac sú v jednom riadku — viac miesta pre kalendár." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Servisné tikety, Revízie a Úradné skúšky na mobile: zaškrtávacie políčko má väčšiu dotykovú plochu a ďalej od čísla stroja, ťuk vedľa už neotvorí detail." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Náhradné diely na počítači: tabuľky Čaká na schválenie, Objednané a Čaká na objednanie majú stĺpce rovnako široké pod sebou a hlavičky v jednom riadku; ikona kopírovania stĺpca ⧉ sa ukáže pri prechode myšou." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Štatistiky: v grafe Vyťaženosť flotily je cieľ 60 % čiarkovaná čiara s popisom a je v legende; predchádzajúce obdobie je tenká sivá čiara." },
-    { roles: ["admin"], text: "Audit log: stĺpec „Zmena“ ukazuje namiesto interných ID mená, kódy strojov a tiketov a zákazníka zákazky; úloha v pláne a odkaz pre zákazníka len ako „pridaná/odobraná“, „vydaný/zrušený“, zmazaný záznam ako „(zmazaný záznam)“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Zvonček na PC: širší panel upozornení a väčšie, čitateľnejšie písmo." },
-  ] },
-  { v: "1.0.847", items: [
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Revízie a úradné skúšky: karty sa dajú zaškrtnúť ako v Servisných tiketoch a „Prideliť vybrané“ pridelí technika na viac tiketov naraz. „Prideliť technikovi“ je plné červené len pri tiketoch po termíne." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Plán servisu: štítok úlohy ukazuje aj krátky popis (napr. „S-115 · Nefunguje…“), riadky sú vyššie a pod plánom je zoznam nepridelených tiketov (najstaršie navrchu) s tlačidlom „Prideliť“." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik"], text: "Plán servisu: hotová servisná úloha (s protokolom) má ✓ a je stlmená; úloha v deň PN alebo dovolenky technika je orámovaná červeno s ⚠." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Okno Prideliť: „už má N úloh“ ráta len nehotové úlohy technika." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Servisné tikety: tiket prípravy do požičovne má oranžový štítok „V príprave do požičovne“ namiesto červeného „Nové“; dlhý popis tiketu sa skráti na 2 riadky (celý je v detaile)." },
-    { roles: ["veduci_technik_ba"], text: "„Prideliť technikovi“ / „Zmeniť pridelenie“ sa pri tiketoch mimo Bratislavy a Nitry už neukazuje." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Revízie na mobile: depá v jednom posuvnom riadku (aj „Všetky“), hľadanie v riadku so stavom — prvá karta je vyššie." },
-    { roles: ["dispecer_servisu", "veduci_servisu"], text: "Dnes – Technici dnes: tlačidlo „Plán ›“ je vždy vpravo, ukazovateľ vyťaženosti je pod menom." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Podklady – Servisné protokoly: km s desatinnou čiarkou a jednotky ani čísla dielov sa už nelámu na dva riadky." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Náhradné diely: tabuľky Objednané a Čaká na objednanie sa zmestia na obrazovku bez posúvania do strany." },
-    { roles: ["admin"], text: "Používatelia: hľadanie, nové účty bez roly navrchu so štítkom „čaká na rolu“, po zmene roly „Späť“. Rola Administrátor (pridanie aj odobratie) sa najprv opýta." },
-    { roles: ["admin"], text: "Používatelia: pri prvej role nového účtu platforma ponúkne založiť kartu zamestnanca s predvyplneným menom, rolou a prepojeným účtom." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Zamestnanci: filtre „Všetky roly“ a „Všetky depá“; stĺpec Stav len pri „Zobraziť archivovaných“." },
-    { roles: ["admin"], text: "Zamestnanci: klik na prepojený účet otvorí Používateľov rovno na ňom; oranžový štítok „rola účtu: …“, keď sa rola účtu líši od karty." },
-    { roles: ["admin"], text: "Audit log: „Skryť systémové“ (zapnuté), automatické tikety revízií v jednom riadku, stĺpec „Zmena“ (napr. stav: Nové → Pridelené), filtre Kto a Od–do, klik na kód otvorí kartu. Zapisujú sa aj zmeny zamestnancov a rola/prístup účtov." },
-    { roles: ["admin"], text: "Stav platformy: dlaždica s číslom otvorí príslušný zoznam, nuly sú sivé; nový prehľad účtov, ktorých rola sa líši od karty zamestnanca." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu", "dispecer_servisu"], text: "Kôš: pod kódom krátky popis (stroj · zákazník · popis), posledné 3 dni oranžovo." },
-    { roles: ["dispecer_servisu"], text: "Kôš v menu Servis — zmazané tikety (poškodenia, externé zákazky, revízie) si viete sami obnoviť." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Checkeri podľa depa: „Uložiť“ až po zmene, pri zmenenom depe „● neuložené“, odchod s neuloženou zmenou sa opýta." },
-    { roles: ["admin"], text: "Export dát: upozornenie, že záloha neobsahuje používateľov (účty a roly) ani audit log." },
-    { roles: ["sofer", "externy_sofer", "technik"], text: "Karta zákazky už neukazuje požiadavky zákazníka z portálu (predĺženie, nahlásený problém) — rieši ich kancelária." },
-    { roles: ["sofer", "externy_sofer"], text: "Prepravy: hotový vývoz s protokolom je jeden riadok „✓ Vývoz S-… · zákazník — protokol / QR“ na konci dňa, bez tlačidla Navigovať." },
-    { roles: ["sofer", "externy_sofer"], text: "Problém s prepravou: rýchle dôvody jedným ťuknutím (Zákazník neprítomný, Meškám, Nedá sa prísť ku stroju, Porucha stroja), text sa dá dopísať; počítadlo znakov do 300." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne"], text: "Protokol o prevzatí/vrátení: po „✓ Všetko v poriadku“ sa checklist zbalí na jeden riadok (ťuk = upraviť) a obrazovka prejde na fotky. Zásady prenájmu sú rozbaľovacie; pri podpise je napísané, že ich nájomca podpisom potvrdzuje. V tlači a PDF ostávajú celé." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Neuložené — v zariadení: pri každom zázname je dôvod (napr. „Zákazka je pridelená inému šoférovi“), čas uloženia a tlačidlo 📞 Dispečer / 📞 Servis. Kým čaká neuložený protokol, Dnes píše „Čaká 1 neuložený protokol“ namiesto „Všetko na dnes je hotové“." },
-    { roles: ["sofer", "externy_sofer"], text: "Keď ten istý protokol uloží skôr iný telefón, okno sa zavrie — už neukazuje „✓ Protokol bol odoslaný“." },
-    { roles: ["externy_sofer", "veduci_pozicovne", "dispecer_pozicovne", "admin"], text: "Výkaz prepráv externého šoféra sa otvorí na „Tento mesiac“ a v nadpise je obdobie (napr. „Október 2026“)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Prepravy: dátum vývozu/zvozu je text s ✎ — mení sa až po ťuknutí, pri posúvaní sa nezmení omylom." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Prepravy na mobile: Rýchly prehľad sú 3 dlaždice (↑ vývozy, ↓ zvozy, počet bez šoféra červeno); ťuk posunie na karty bez šoféra alebo na daný deň." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Prepravy: klik na číslo v Rýchlom prehľade posunie na príslušné karty a zvýrazní ich (namiesto okna). Na kartách bez šoféra je výber „Prideliť šoféra…“ výrazný." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zákazky a Dáta požičovne: zákazka, ktorá podľa dátumu už beží, ale stroj ešte neodišiel (bez protokolu o prevzatí), má sivomodrý stav „Čaká na vývoz“ namiesto „Na zákazke“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Nová zákazka: upozornenie „Stroj na tento termín nie je voľný“ je hneď pod poľom Stroj." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Karta zákazky: Kam a Obchodník sú navrchu. Ak zákazka nemá vlastný kontakt, ukáže sa telefón a email firmy (dajú sa ťuknúť). Prázdne polia sú v jednom riadku „Doplniť“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Dnes: pri zákazkách „PO KONCI“ vidno, kto a kedy robí zvoz, alebo červené „zvoz bez šoféra“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Dáta požičovne: klik na dlaždicu (Na zákazke, Voľné, V poruche, V príprave, Po termíne) vyfiltruje stroje, druhý klik filter zruší. Filter stavu má aj „V poruche“ a „V príprave“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Výber stroja: pri veľkom počte strojov zoznam povie, koľko ďalších nezobrazil — spresnite hľadanie." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Nezáväzná rezervácia upozorní na stroj v poruche alebo v príprave." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "„Ukončiť zákazku“ po termíne predvolí zvoz na dnešný deň." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "IČO zákazníka sa ukladá bez medzier; import zákaziek nájde zákazníka podľa IČO aj vtedy, keď je zapísané s medzerami, a zákazke dá jeho meno." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Tablet: Zákazky, Dáta požičovne a ERP podklady sa pod 900 px šírky zobrazia ako karty — tlačidlá sú vždy na obrazovke." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Kalendár na mobile otočenom na šírku: lišta je v jednom riadku (depá ako výber), kalendár má viac miesta." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Tmavý režim: „V príprave“ vo Flotile má tmavšiu farbu." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Odkaz pre zákazníka: pod odkazom je, odkedy a dokedy platí. „Zneplatniť odkaz“ a „Vydať nový odkaz“ sú v menu ⋯ („Odkaz unikol alebo ho treba vypnúť?“). Výmena, zneplatnenie aj obnovenie odkazu sa zapíše do „História odkazu“ (kto a kedy)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Schválenie zmeny termínu z portálu ukáže doterajší aj nový koniec a o koľko dní sa prenájom skráti alebo predĺži. Keď dátum už prešiel, platforma upozorní a zvoz predvyplní na dnes." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu"], text: "Dnes: dlhé hlásenie zákazníka z portálu sa v zozname skráti na 2 riadky, celé je na karte zákazky." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "dispecer_servisu", "veduci_servisu"], text: "Portál pre zákazníka: zákazka po termíne má štítok „Po termíne“ a výzvu dohodnúť vrátenie alebo predĺženie. Pri zmene dátumu vrátenia vidno súčasný koniec. Pri žiadostiach je dátum odoslania a odpoveď mateco je zvýraznená. Bez signálu portál napíše, že sa stav načíta po pripojení." },
-    { text: "Prihlásenie: heslo sa dá zobraziť (👁) a pribudol odkaz „Zabudnuté heslo“ — na email príde odkaz na nastavenie nového hesla." },
-    { text: "Upozornenia (zvonček) na mobile sú na celú obrazovku s tlačidlom ×; neprečítané označuje bodka, skupinu označíte ako prečítanú ikonou ✓." },
-    { roles: ["admin", "veduci_pozicovne", "veduci_servisu"], text: "Štatistiky na mobile: obdobie sa vyberá z jedného zoznamu („Tento mesiac ▾“)." },
-  ] },
-  { v: "1.0.846", items: [
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Zmazanie tiketu odstráni všetky jeho dnešné úlohy, aj keď už niekto vypísal protokol (protokol ostane medzi nepriradenými) — nikomu neostane „Vypísať protokol“ k neexistujúcemu tiketu. Obnova z Koša ich vráti." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Import zákaziek spáruje zákazníka podľa IČO aj keď je zapísané s medzerami — nevznikne druhý zákazník s tým istým IČO." },
-    { roles: ["admin"], text: "Kto má archivovanú starú kartu zamestnanca a aktívnu novú, platforma berie vždy tú aktívnu (depo, prepravy, zmena roly). Načítanie cudzieho súboru ako zálohy nič nezmení a povie to." },
-    { text: "iPhone: hlavička a nadpisy okien sú nižšie od stavovej lišty (iOS 26 tam rozmazáva obsah) a počet upozornení je vo zvončeku vpravo dole." },
-    { roles: ["sofer", "externy_sofer"], text: "Problém s prepravou: popis do 300 znakov." },
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Podklady: km s desatinnou čiarkou." },
-  ] },
-  { v: "1.0.845", items: [
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Flotila: „V príprave“ má vlastnú farbu (vo svetlom režime tmavohnedú) — už sa nepletie s poruchou ani rezerváciami." },
-  ] },
-  { v: "1.0.844", items: [
-    { roles: ["admin", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Tiket obnovený z Koša má späť aj pridelenie technikovi a prepojené protokoly — hotová úloha sa nevráti ako otvorená." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "veduci_technik_ba"], text: "Stroj s otvorenou kontrolou pred vydaním je v Dátach požičovne, v kalendári, na karte stroja, vo Flotile aj pri výbere stroja „V príprave“ (oranžovo) — už sa neráta medzi stroje v poruche." },
-    { roles: ["technik"], text: "Kontrolu stroja dokončí len technik, ktorému je pridelená; kontrolu bez technika dokončí servis." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zákazníci: pri rovnakom IČO ako má iný zákazník sa zobrazí upozornenie (uložiť sa dá aj tak). Zoznam sa načítava po 200 — ďalšie cez „Zobraziť ďalších“." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Odkaz pre zákazníka: „Zneplatniť odkaz“ sa pýta na potvrdenie. Nové tlačidlo „Vydať nový odkaz“ — starý odkaz prestane platiť." },
-    { roles: ["admin"], text: "Jeden prihlasovací účet môže byť len na jednej karte zamestnanca." },
-    { roles: null, text: "„Čo je nové“ ukazuje len najnovšiu verziu; staršie zmeny sú pod tlačidlom „Staršie zmeny“." },
-  ] },
-  { v: "1.0.843", items: [
-    { roles: null, text: "Rýchlejšie načítanie dát po prihlásení (najmä pri veľa strojoch a tiketoch)." },
-  ] },
-  { v: "1.0.842", items: [
-    { roles: ["sofer", "externy_sofer"], text: "Keď ten istý protokol uložíte z dvoch zariadení, druhé už nehlási chybu — napíše, že protokol bol uložený z iného zariadenia." },
-    { roles: ["technik", "veduci_technik_ba"], text: "„Môj týždeň“ ukazuje cez víkend aj dnešný deň a meškajúce úlohy." },
-    { roles: null, text: "Hláška „Kolega práve ukladá…“ a „Server je dočasne nedostupný“ ostanú, kým sa záznam naozaj neuloží, a potom samé zmiznú. Dlhé texty (napr. odkazy) už nerozťahujú zoznam na mobile." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Odkaz pre zákazníka sa po vydaní už nedá zmeniť ani zmazať — zákazníkovi vždy funguje; zneplatniť ho ide ako doteraz." },
-  ] },
-  { v: "1.0.841", items: [
-    { roles: null, text: "Kalendár: Normálny/Kompaktný a zoradenie sú pod ozubeným kolieskom ⚙, legenda pod ikonou ⓘ. Kalendár siaha až po spodok obrazovky; na užšej obrazovke je vyhľadávanie len lupa." },
-    { roles: ["admin"], text: "maSKot je úchytka na pravom okraji obrazovky — klik ho vysunie sprava na celú výšku, ďalší klik zasunie. Už nezakrýva spodok stránok." },
-  ] },
-  { v: "1.0.840", items: [
-    { roles: null, text: "Kalendár: legenda aj farby obchodníkov sa otvárajú tlačidlom „ⓘ Legenda“ v hornej lište (na mobile pod ozubeným kolieskom) — kalendár vyplní celú obrazovku." },
-    { roles: null, text: "Karta stroja: revízia ZZ, revízia EZ a úradná skúška sú pokope pod Prehľadom. Keď je termín po lehote alebo do 30 dní, kliknutím prejdete na jeho tiket." },
-  ] },
-  { v: "1.0.839", items: [
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu"], text: "Prehľadnejší vzhľad na mobile: dlaždice Dnes sú v dvoch stĺpcoch (prázdne na konci) a filtre v jednom posuvnom riadku." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "„Na vybavenie“: kliknutím na riadok sa otvorí, vpravo je jedno hlavné tlačidlo. Červenou je zvýraznené len to, čo naozaj horí." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Spodné menu na mobile má priamo Zákazky." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Hromadné mazanie je schované v menu ⋯ pri importe. Tlačidlo maSKot na konci zoznamu už nezakrýva posledné tlačidlo." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady sú hustejšie a prehľadnejšie, „Spracovať všetky“ už nie je hlavné červené tlačidlo." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Servisné tikety: popis poruchy je hneď navrchu karty, tlačidlá sú vždy na rovnakom mieste." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Počet úloh je všade rovnaký (Dnes, Môj týždeň aj odznak). Keď kancelária zmení pridelenie meškajúceho tiketu, úloha sa presunie — už ju nevidíte dvakrát." },
-    { roles: ["dispecer_servisu", "veduci_servisu"], text: "„Zmeniť pridelenie“ pri meškajúcom tikete presunie aj starú úlohu bez protokolu — technik ju už nevidí dvakrát." },
-    { roles: ["sofer", "externy_sofer"], text: "Karta prepravy vyzerá v Prepravách rovnako ako na Dnes. Varovania pre vedenie (napr. depo bez dispečera) sa vám už nezobrazujú." },
-  ] },
-  { v: "1.0.838", items: [
-    { roles: ["technik", "veduci_technik_ba", "sofer", "externy_sofer"], text: "Záznam, ktorý sa nedá uložiť, vidíte na Dnes v časti „Neuložené — v zariadení“ s tlačidlom „Skúsiť odoslať znova“. Odošle sa aj sám, keď kancelária upraví pridelenie." },
-    { roles: null, text: "Keď kolega práve ukladá ten istý záznam, platforma vašu zmenu neprepíše cez jeho — povie vám to a formulár nechá otvorený, stačí uložiť znova." },
-  ] },
-  { v: "1.0.837", items: [
-    { roles: ["technik", "veduci_technik_ba"], text: "Servisný protokol, kontrola stroja, meranie EZ ani odovzdanie dielov sa už nestratia, keď sa nedajú uložiť (napr. prácu medzitým preradili). Ostanú v telefóne a kancelária dostane upozornenie." },
-    { roles: ["sofer", "externy_sofer"], text: "Protokol, ktorý sa nedá uložiť, ostane v telefóne a dispečing dostane upozornenie. K jednej zákazke sa už nedajú omylom uložiť dva protokoly o odovzdaní." },
-    { roles: null, text: "Keď dvaja uložia to isté naraz, zmena kolegu sa už neprepíše. Platforma ponúkne novú verziu aj vtedy, keď je otvorená celý deň. Pri veľa dátach je rýchlejšia." },
-    { roles: ["admin", "fakturant_pozicovna", "dispecer_servisu", "veduci_servisu"], text: "Tabuľky CSV sa v Exceli otvoria bezpečne (text sa nezmení na vzorec). V tlači protokolov sa zobrazí aj nula." },
-  ] },
-  { v: "1.0.836", items: [
-    { roles: null, text: "Klávesnica: šípky v záložkách a v menu „＋ Nové“; v Kalendári sa dá na stroj dostať Tabom a Enter otvorí kartu. Kalendár má v legende aj prúžok revízie." },
-    { roles: null, text: "Drobnosti: lepší kontrast grafov, väčšie popisy dlaždíc, záložky karty sa zmestia na mobil, pri výpadku servera už nesvieti „Ukladám…“ spolu s hláškou." },
-  ] },
-  { v: "1.0.835", items: [
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nová zákazka: keď na stroj a zákazníka čaká rezervácia, formulár ponúkne založiť zákazku ako jej premenu." },
-    { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne"], text: "Upozornenie, keď servis zamietne problém, ktorý zákazník nahlásil cez portál." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Karta zákazníka: dni prenájmu sa rátajú podľa skutočného vývozu a vrátenia (protokoly)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Náhradné diely: „Objednané“ sa dá nastaviť až s dodávateľom a číslom objednávky. Ukončenie tiketu, ktorý čaká na diely, ponechá stav „Čaká na diely“." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Technik — kontrolu stroja dokončí len ten, komu je pridelená (aj zástup)." },
-    { roles: ["admin"], text: "Zmazanie používateľa zmaže aj prihlasovací účet. Vedúci neprepojí kartu na účet z inej oblasti." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis"], text: "Ukončenie tiketu: text pre zákazníka sa už nepredvypĺňa z protokolu — napíšte, čo sa robilo." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Technik — úloha k tiketu, ktorý čaká na diely, sa na Dnes neukazuje ako meškajúca." },
-    { roles: ["sofer", "externy_sofer"], text: "Šofér — zvoz pridelený vopred: keď sa zákazka ukončí, príde upozornenie s dátumom zvozu." },
-  ] },
-  { v: "1.0.834", items: [
-    { roles: null, text: "Platforma ráta s časom servera — zle nastavené hodiny v telefóne už neodhlasujú; ak idú hodiny zle, ukáže sa lišta. Pri výpadku servera sa formulár vráti aj s napísaným textom." },
-    { roles: null, text: "Súbežná úprava: keď kolega zmení iné pole tej istej zákazky alebo karty, zmeny sa zlúčia; pri tom istom poli sa platforma opýta. Uložený riadok v zozname krátko zazelená." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Dnes: Flotila na 14 dní, „Prepravy meškajú“ (so šoférom, bez protokolu). Kalendár: farebný prúžok revízie pri stroji. Karta stroja: Časová os. Karta zákazníka: súhrn za 12 mesiacov." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nová zákazka: výber stroja ukazuje stav na zvolený termín (voľný, obsadený, porucha, príprava, revízia počas prenájmu), varuje pri stroji po termíne ešte u zákazníka, pri čakajúcej rezervácii obchodníka a pri víkende/sviatku." },
-    { roles: ["admin"], text: "Import zákaziek (CSV): rovnaké varovania ako formulár; koniec pred začiatkom a stroj v príprave sa nenaimportujú." },
-    { roles: ["obchodnik"], text: "Obchodník — nové upozornenia: zákazka založená na vaše meno, stroj z vašej čakajúcej rezervácie je na inej zákazke, predčasne ukončená/nerealizovaná zákazka, problém aj nesúhlas zákazníka v portáli a jeho vybavenie." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady: obdobie podľa protokolov, motohodiny z kontroly checkera a upozornenia (po termíne, nesúhlas, čaká na potvrdenie zákazníka, poškodenie po vrátení)." },
-    { roles: ["sofer", "externy_sofer"], text: "Šofér — Dnes: po pridelení prepravy hneď vidíte stroj aj kontrolu checkera. Pri zmene stroja vám príde aj depo, kde sa nakladá." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Technik — Dnes: „Môj týždeň“; osobný odber ostáva na Dnes, kým neodovzdáte stroj protokolom. Servisný protokol: čas cesty sa vypočíta z km a dá sa prepísať skutočným (0–24 h)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba", "admin"], text: "PN/dovolenka checkera: aj meškajúce kontroly prejdú na zástup. Nový checker depa dostane upozornenie. Náhradné diely sa v tabuľke ukladajú až po opustení poľa. Revízneho technika EZ nastavuje admin a vedúci servisu." },
-    { roles: ["admin"], text: "Stav platformy: stĺpec „Odmietnuté upozornenia“. Zvonček ukazuje prvých 100 upozornení, staršie po kliknutí." },
-  ] },
-  { v: "1.0.816", items: [
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Dnes: v pravom stĺpci „Revízia/ÚS pred koncom prenájmu“ — stroje v prenájme, ktorým do 14 dní (alebo už po termíne) vyprší revízia alebo úradná skúška pred koncom zákazky." },
-    { roles: null, text: "Nové načítavacie okno: realistickejšia nožnicová plošina, ktorá vyjde hore, a prúžok priebehu." },
-    { roles: null, text: "Mobil: lupa, zvonček a účet v hlavičke sú biele kolieska s červenou ikonou — lepšie viditeľné na červenom páse. Prázdne zoznamy majú malú siluetu plošiny namiesto holého textu. „Po termíne“ je jantárové (nie červené), červená ostáva hlavnej akcii." },
-  ] },
-  { v: "1.0.815", items: [
-    { roles: null, text: "Väčšie drobné písmo (11 px) a jednotné zaoblenie kariet. Na mobile Esc zavrie ponuku ＋ / Viac." },
-    { roles: ["veduci_servisu", "admin"], text: "„Stroj sa často kazí“ nepočíta prípravu do požičovne ani poškodenie s budúcim dátumom." },
-  ] },
-  { v: "1.0.813", items: [
-    { roles: null, text: "Okná a menu sa na počítači jemne otvárajú a zatvárajú, uložená zákazka sa v zozname na chvíľu podfarbí, prázdny zoznam zákaziek má „Zrušiť filter“." },
-  ] },
-  { v: "1.0.812", items: [
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "admin"], text: "Upozornenie, keď revízia alebo úradná skúška stroja vyprší počas prenájmu (14 dní vopred). Na karte zákazky je aj v „Teraz treba“." },
-    { roles: ["veduci_servisu", "admin"], text: "Upozornenie „Stroj sa často kazí“ pri 3. poruche za 90 dní; na karte stroja štítok." },
-  ] },
-  { v: "1.0.811", items: [
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu"], text: "Pod podpisom zákazníka je odkaz na Ochranu osobných údajov, v tlači protokolov a dodacích listov je v pätičke." },
-  ] },
-  { v: "1.0.810", items: [
-    { roles: ["veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Vedúci technik BA je v zozname technikov: dá sa prideliť, predvyplní sa v protokole a dostáva upozornenia ako technik." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "„Vybavené“ pri nesúhlase zákazníka už neprepíše vrátenie stroja uložené z iného zariadenia. Karta otvorená z upozornenia na záložke Zákazník hneď vytvorí odkaz." },
-    { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne"], text: "Žiadosť zákazníka o predĺženie po vrátení stroja sa zamietne s upozornením obchodníkovi." },
-    { roles: null, text: "Písmo Barlow aj na tlačidlách a poliach, aj pri prvom spustení bez signálu. Kurzor sa po zatvorení okien a ponuky Viac vracia na správne miesto." },
-  ] },
-  { v: "1.0.809", items: [
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Nesúhlas zákazníka s protokolom sa dá v „Teraz treba“ označiť ako Vybavené (v protokole aj v tlači ostane). Upozornenie „pošlite mu odkaz“ a „Zákazník nepotvrdil protokol“ otvorí kartu zákazky rovno na záložke Zákazník (odkaz, QR, email)." },
-    { roles: ["veduci_technik_ba"], text: "Upozornenie na dnešnú úlohu otvorí „Dnes“ (budúcu ako doteraz Plán servisu)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Karta zákazky: kto protokol neupravuje (fakturant, obchodník), ho na záložke Protokol vidí cez „Zobraziť protokol“. Klik na upozornenie k už otvorenej zákazke prepne záložku." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Dnes: výdaj dielov z upozornenia sa orámuje aj vtedy, keď je hlavnou úlohou navrchu." },
-    { roles: null, text: "Okná: po zatvorení sa kurzor vráti na tlačidlo, ktoré okno otvorilo, aj pri oknách s poľom, ktoré si berie kurzor samo (napr. Nahlásiť poruchu), aj z „＋“ na mobile." },
-  ] },
-  { v: "1.0.808", items: [
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Protokol spísaný bez zákazníka („Zákazník nebol prítomný“): zákazník ho v portáli potvrdí podpisom, alebo napíše, s čím nesúhlasí — dostanete upozornenie. Ak do 24 h nereaguje, tiež. Stav potvrdenia (aj nesúhlas) je na karte zákazky pri protokole a v tlači. Zákazníkovi pošlite odkaz na portál (záložka Zákazník)." },
-    { roles: ["sofer", "externy_sofer"], text: "Protokol bez zákazníka: zákazník ho dodatočne potvrdí v portáli — nič navyše nerobíte, fotky stroja sú preto dôležité." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Číslo pri „Dnes“ v menu ráta len dnešné úlohy — výdaj dielov na zajtra je v zozname označený „zajtra“." },
-    { roles: ["sofer", "externy_sofer"], text: "Dnes: „Hotové dnes“ ráta aj dnešné hotové zvozy (len počtom, bez karty)." },
-    { roles: null, text: "Upozornenia vedú presnejšie: protokol a potvrdenie zákazníka rovno na záložku Protokol, nález checkera na Kontroly, poškodenie rovno do detailu tiketu, výdaj a náhradný diel sa v zozname zvýraznia. Technikovi dnešná úloha otvorí „Dnes“." },
-  ] },
-  { v: "1.0.807", items: [
-    { roles: null, text: "Platforma sa načíta rýchlejšie — knižnice sa pri novej verzii znova nesťahujú. Okná: klávesnicou sa kurzor dostane do okna a po zatvorení sa vráti na tlačidlo. Výber zo zoznamu (napr. stroj) sa zavrie klikom mimo a klik rovno prejde ďalej." },
-    { roles: ["veduci_servisu", "dispecer_servisu", "fakturant_servis", "technik", "veduci_technik_ba"], text: "Servisné tikety: technici na tikete sa sami zosúladia s pridelením. „Upraviť stav zákazky“ po novom protokole predvyplní stav z protokolu. Dnes: Otvoriť pri EZ meraniach ukáže všetky na spracovanie. Plán servisu: hotové kontroly čitateľnejšie." },
-    { roles: ["admin"], text: "Import zákazníkov upozorní na podobných existujúcich zákazníkov. „Zobraziť ako → Nezaradený“ ukáže to, čo skutočne vidí nezaradený. Checkeri podľa depa a zoznam používateľov sa obnovia bez F5." },
-  ] },
-  { v: "1.0.806", items: [
-    { roles: null, text: "Formuláre: Enter pri neúplnom formulári ukáže, čo chýba, a prázdne povinné polia sa zvýraznia. Menu „＋ Nové“, zvonček aj menu účtu zavrie Esc." },
-    { roles: ["sofer", "externy_sofer"], text: "Dnes: hotový vývoz už nie je „Ďalšia“ úloha — je dole v „Hotové dnes“. „Prevezené“ sa dá stlačiť aj klávesnicou." },
-    { roles: ["technik", "veduci_technik_ba", "veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Servisný protokol: ✕ sa pred zatvorením opýta. Kontrola stroja: Enter pri úprave uloží úpravu (neotvorí protokol), počas nahrávania fotky ukáže „počkať, kým sa nahrajú fotky“. Externá zákazka: upozornenie na podobného zákazníka." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Rezervácia: upozornenie na podobného zákazníka ako pri zákazke. Nová zákazka bez signálu neuloží ani zákazníka." },
-    { roles: ["technik", "veduci_technik_ba"], text: "Dnes: „Máte N úloh“ ráta len dnešné úlohy (výdaj dielov na zajtra už nie)." },
-    { roles: null, text: "Karty šoféra, stroja a zákazníka: každý údaj len raz — hlavné údaje v súhrne hore, pod ním len ostatné." },
-    { roles: ["veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Externé zákazky: filter stavu ako čipy so ✓, rovnako ako v Servisných tiketoch." },
-  ] },
-  { v: "1.0.805", items: [
-    { roles: null, text: "Formuláre: kým neskúsite uložiť, dole je len sivé „Ešte treba: …“ — žlté „Chýba“ a zvýraznenie polí až po kliknutí na uloženie. Tlačidlá majú jednotné čiarové ikony a pri ovládaní klávesnicou je vidieť, kde ste." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Protokol a kontrola stroja: bod a V poriadku/Problém v jednom riadku, dole priebeh (Checklist 14/14 · Fotky…). Uložiť sa dá stlačiť vždy — pri neúplnom formulári nič neuloží, len posunie na to, čo chýba. Šofér má na Dnes pod hlavnou úlohou aj „Ďalej dnes“." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Zákazky: kliknutím na riadok sa otvorí karta, obdobie bez dvojitého roku, filtre stavu ako čipy so ✓. Prepravy: dátum len raz, prehľad šoférov s výraznejšími počtami. Karta zákazky: šoféri a dispečer v sekcii „Upraviť priamo“." },
-    { roles: ["veduci_servisu", "dispecer_servisu", "fakturant_servis"], text: "Servisné tikety: filtre stavu ako čipy so ✓. Plán servisu: výber technika v jednom riadku s depami. Dlaždice na Dnes majú šípku — dajú sa otvoriť." },
-  ] },
-  { v: "1.0.804", items: [
-    { roles: null, text: "Ovládanie klávesnicou: Tab v otvorenom okne prechádza len po jeho políčkach a tlačidlách, neodchádza na stránku pod oknom." },
-  ] },
-  { v: "1.0.803", items: [
-    { roles: ["veduci_servisu", "dispecer_servisu", "fakturant_servis", "technik", "veduci_technik_ba"], text: "Plán servisu: kontrola po vrátení má tmavšiu tyrkysovú a hotové kontroly sú menej zosvetlené — text je lepšie čitateľný. Servisné tikety: krok sa všade volá „Ukončiť zákazku“ (po ukončení „Upraviť stav zákazky“)." },
-  ] },
-  { v: "1.0.802", items: [
-    { roles: null, text: "Menu ⋯ má v tmavom režime tmavé farby, na mobile väčšie položky a už nepresahuje okraj obrazovky. Dá sa ovládať aj klávesnicou (šípky, Esc zavrie len menu)." },
-    { roles: ["technik", "veduci_technik_ba", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol: obnovenie alebo zatvorenie stránky sa najprv opýta — rozpísané údaje sa nestratia omylom." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Nová zákazka: pri zákazníkovi podobnom už existujúcemu (napr. „sro“ vs „s.r.o.“) sa ukáže upozornenie a tlačidlo „Použiť ho“." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Po návrate signálu už pri protokole s fotkami nechodí falošná hláška, že údaje medzitým zmenil niekto iný." },
-  ] },
-  { v: "1.0.800", items: [
-    { roles: null, text: "Úvodná obrazovka „Načítavam dáta…“ sa na iPhone už neukáže bez farieb a písma." },
-  ] },
-  { v: "1.0.799", items: [
-    { roles: null, text: "Menu ⋯ sa otvára priamo pri tlačidle (aj na mobile a v kartách), nie hore na obrazovke." },
-  ] },
-  { v: "1.0.798", items: [
-    { roles: null, text: "Zbalené ľavé menu: po prejdení myšou na ikonku sa hneď ukáže, čo to je. Hlavičky tabuliek už neprekrývajú riadky." },
-  ] },
-  { v: "1.0.797", items: [
-    { roles: null, text: "Obnovenie stránky alebo zatvorenie platformy počas rozpísaného formulára (protokol, zákazka…) sa najprv opýta — fotky, podpisy ani text sa nestratia omylom." },
-    { roles: ["veduci_servisu", "dispecer_servisu", "fakturant_servis", "technik", "veduci_technik_ba"], text: "Plán servisu: kontrola checkera pred vývozom má tmavšiu fialovú, text je lepšie čitateľný." },
-  ] },
-  { v: "1.0.796", items: [
-    { roles: null, text: "Opravy: Prepravy na mobile – rýchly prehľad sa dá posunúť do strany (aj tlačidlo Odoslať), karta zákazky sa po zmene priamo na nej zavrie klikom mimo, obnova zamestnanca z Koša vždy ponúkne vrátiť účtu rolu, „Čo je nové“ sa na zdieľanom zariadení ukáže každému používateľovi. Na mobile kompaktnejšia lišta detailu poškodenia, prepínač stavu externých zákaziek bez orezania a pole pri písaní už nezakrýva spodná lišta. Pri vypnutých animáciách v systéme sa platforma nehýbe." },
-  ] },
-  { v: "1.0.795", items: [
-    { roles: null, text: "Nový vzhľad ďalších okien – ukončenie zákazky, pridelenie technikovi, problém s prepravou, výdaj dielov, telefónny zoznam, výkaz šoféra, zhrnutie poškodení a ďalšie: väčšie polia, dole lišta Zrušiť + hlavné tlačidlo, menej červenej. Tmavý režim je čitateľný všade (hlavička, tlačidlá, štítky, polia, podpis) a na mobile sú tlačidlá väčšie, písmo min. 13 px a prepínače sa už nelámu na osamotený riadok. Okraje polí sú výraznejšie aj vo svetlom režime." },
-  ] },
-  { v: "1.0.794", items: [
-    { roles: null, text: "Nový vzhľad formulárov: väčšie polia a popisky, dole lišta s tlačidlami (Zrušiť a hlavné uloženie) a s tým, čo ešte chýba." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "dispecer_pozicovne", "veduci_pozicovne"], text: "Preberací protokol a kontrola checkera: očíslované kroky a pri každom bode veľké tlačidlá V poriadku / Problém." },
-    { roles: ["technik", "veduci_technik_ba", "veduci_servisu", "dispecer_servisu"], text: "Servisný protokol ostáva bez zmeny." },
-  ] },
-  { v: "1.0.793", items: [
-    { roles: null, text: "Nový vzhľad ostatných obrazoviek (dáta požičovne, ERP podklady, náhradné diely, revízie, administratíva, prihlásenie…): prehľadné tabuľky, prepínače namiesto červených tlačidiel, menej časté akcie v ⋯." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Kalendár: lišta s filtrami a mesiacom v jednom riadku." },
-  ] },
-  { v: "1.0.792", items: [
-    { roles: null, text: "Karty strojov, zákazníkov, šoférov, technikov, áut, poškodení, servisných pridelení, prevozov, výdaja dielov a rezervácií sa otvárajú ako panel z pravej strany — rovnako ako karta zákazky. Menej časté akcie sú v ⋯." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Kalendár: zrušený pohľad Zoznam, ostáva Gantt." },
-  ] },
-  { v: "1.0.791", items: [
-    { roles: null, text: "Nový vzhľad: správne písmo, väčšie tlačidlá, červená len pre hlavnú akciu a problémy, čísla a telefóny čiernou." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "fakturant_pozicovna"], text: "Karta zákazky sa otvára ako panel sprava; Zákazky ako tabuľka (Upraviť/Ukončiť v ⋯); Prepravy podľa dní; formulár zákazky v dvoch stĺpcoch." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Dispečeri: riadok = depo, kto ho dnes rieši; dovolenky a zástupy pod tabuľkou." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Dnes: ďalšia úloha navrchu s veľkými tlačidlami; pás „Bez signálu“, keď niečo čaká na odoslanie." },
-  ] },
-  { v: "1.0.790", items: [
-    { roles: ["veduci_pozicovne", "veduci_servisu"], text: "Každý pondelok ráno príde týždenný súhrn (vyťaženosť a stojace stroje, zákazky po termíne, poškodenia, revízie po termíne, neurobené kontroly) s odkazom na Štatistiky." },
-    { roles: ["admin"], text: "Automatická záloha každú noc (14 dní) — stiahnuť ju ide v Administratíva → Stav platformy, obnoviť cez Import dát." },
-  ] },
-  { v: "1.0.789", items: [
-    { roles: null, text: "Nový sprievodca platformou — ukáže sa pri otvorení, kým nezaškrtnete „Už nezobrazovať“; znova ho otvoríte v menu účtu → 🧭 Sprievodca platformou." },
-  ] },
-  { v: "1.0.788", items: [
-    { roles: ["sofer", "externy_sofer"], text: "„Prevezené“ funguje aj bez signálu — odošle sa samo, keď bude signál. Zoznam prevozov ostane aj po obnovení stránky." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Nové upozornenie „Končí prenájom“ — 2 pracovné dni pred koncom zákazky, kým nemá zvoz šoféra: predĺžiť alebo naplánovať zvoz." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne"], text: "Dispečeri: zástup sa dá vybrať už pri zadaní dovolenky (aj neskôr tlačidlom „Zástupy“ pri plánovanej dovolenke)." },
-    { roles: null, text: "Pri pridávaní zákazníka platforma upozorní na podobného zákazníka (rovnaké IČO alebo podobný názov)." },
-    { roles: ["veduci_servisu", "dispecer_servisu"], text: "Štatistiky servisu rátajú aj vedúceho technika BA." },
   ] },
 ];
 const _verNum = (v) => String(v || "0").split(".").reduce((n, x) => n * 10000 + (Number(x) || 0), 0);
@@ -1962,7 +708,7 @@ function openPrintableHandoverProtocol(job, machine, p, opts = {}) {
   // Papierový protokol: veta s menami z papiera namiesto prázdneho checklistu a „bez podpisu“ (k65 požičovňa D3).
   const paperBlock = (ret, en) => `<div style="font-size:11px;padding:8px 0;">${esc(paperProtocolLine(ret, ret ? p.returnDate : p.handoverDate, ret ? p.returnCustomerName : p.handoverDriverName, ret ? p.returnDriverName : p.handoverCustomerName, en))}</div>`;
   // Nafta od checkera po vrátení (1.1.24) — obyčajná poznámka pod checklistom vrátenia, nad podpismi.
-  const checkerRefuelHtml = (en) => { const a = jobReturnInspection(p.jobId || job?.id); const t = checkerRefuelLine(a?.refuelL, a?.checkerDate, en); return t ? `<div class="dnote">${esc(t)}</div>` : ""; };
+  const checkerRefuelHtml = (en) => { const a = jobCheckerRefuel(p.jobId || job?.id); const t = checkerRefuelLine(a?.refuelL, a?.checkerDate, en); return t ? `<div class="dnote">${esc(t)}</div>` : ""; };
   // Poznámka šoféra k fáze (1.1.1) — sivý rámik pod checklistom, nad podpismi; bez poznámky nič.
   const driverNoteBlock = (t, en) => (t && String(t).trim() ? `<div class="dnote"><div class="dnote-l">${en ? "Note" : "Poznámka"}</div>${esc(String(t).trim())}</div>` : "");
   function checklistCol(phaseKey, noteKey, en) {
@@ -3018,8 +1764,9 @@ function PhotoDutyInfo({ checker }) {
 }
 // Fotodokumentácia zákazky do tlače protokolu a kontroly: kto fotil stroj pri odchode a pri návrate (k60 B).
 let _photoDocSrc = { assignments: [], handoverProtocols: [], jobs: [] };
-// Vykonaná kontrola checkera po vrátení k zákazke (tlač protokolu: nafta dotankovaná v depe, 1.1.24).
-const jobReturnInspection = (jobId) => (jobId ? _photoDocSrc.assignments.find((a) => isJobInspection(a, jobId, "vratenie") && a.resolved && !a.skipped) : null);
+// Nafta checkera na protokole: najnovšia vykonaná kontrola po vrátení s dotankovaním (rovnako ako portál, get_portal_job step169).
+const jobCheckerRefuel = (jobId) => (jobId ? _photoDocSrc.assignments.filter((a) => isJobInspection(a, jobId, "vratenie") && a.resolved && !a.skipped && typeof a.refuelL === "number" && a.refuelL > 0)
+  .sort((x, y) => String(y.checkerDate || "").localeCompare(String(x.checkerDate || "")) || String(y.checkerAt || "").localeCompare(String(x.checkerAt || "")) || String(x.id).localeCompare(String(y.id)))[0] : null);
 function photoDocLine(jobId) {
   if (!jobId) return "";
   const { assignments, handoverProtocols, jobs } = _photoDocSrc;
@@ -3551,7 +2298,7 @@ function SortSelect({ ls, cols, when = "cards" }) {
 function useObchFilter(user, myEmployee) {
   const uid = user?.id || "anon", key = `mateco_obch_filter_${uid}`;
   const me = myEmployee?.name || user?.name || "";
-  const [sel, setSelState] = useState(() => { try { return localStorage.getItem(key) ?? (localStorage.getItem(`zakazky_moje_${uid}`) === "0" ? "*" : null); } catch { return null; } }); // staré „Všetky“ ostáva
+  const [sel, setSelState] = useState(() => { try { return localStorage.getItem(key) ?? ([`zakazky_moje_${uid}`, `tikety_moje_${uid}`].some((k) => localStorage.getItem(k) === "0") ? "*" : null); } catch { return null; } }); // staré „Všetky“ (Zákazky aj Servisné tikety) ostáva
   const setSel = (v) => { setSelState(v || "*"); try { localStorage.setItem(key, v || "*"); } catch { /* súkromné okno */ } };
   return [sel === "*" ? "" : sel || me, setSel, me]; // bez voľby = ja (karta zamestnanca môže prísť až po prvom vykreslení)
 }
@@ -4259,6 +3006,7 @@ const FIELD_LABELS = {
 };
 // Šofér/externý šofér (nastavuje App pri každom vykreslení).
 let _fieldRole = false;
+let _myEmpIds = new Set(); // karty zamestnanca prihláseného (fronta bez signálu — kontrola mu už môže byť pridelená)
 // Bez signálu ukladá (offline fronta) len terén — šofér, externý šofér, technik/checker,
 // vedúci technik BA (protokoly a čo k nim patrí). Kancelária pracuje len online:
 // zmena bez spojenia sa neuloží a platforma to povie (nič sa nezlúči neskôr naslepo).
@@ -4466,7 +3214,8 @@ async function flushOutboxOnce() {
         } else {
           toWrite = mergeOnFresh(fresh ? { ...fresh.data, id: fresh.id } : null, sent, it.base, (fields) => _mergeConflictListener?.(table, item, fields));
           // Kontrola urobená bez signálu ostáva pripísaná tomu, kto ju urobil (medzitým ju mohol dostať zástupca).
-          if (toWrite && table === "assignments" && toWrite.kind === "kontrolaStroja" && toWrite.resolved && !it.base?.resolved && item.technicianId) {
+          // Ak ju medzitým kancelária pridelila práve mne, technik sa nemení (inak DB: „Kontrolu stroja preraďuje…“; BESTRENT 10. 12., 1.1.27).
+          if (toWrite && table === "assignments" && toWrite.kind === "kontrolaStroja" && toWrite.resolved && !it.base?.resolved && item.technicianId && !_myEmpIds.has(fresh?.data?.technicianId)) {
             toWrite = { ...toWrite, technicianId: item.technicianId, technicianIds: item.technicianIds, _dbTechnicianId: fresh?.data?.technicianId || null };
           }
           if (!fresh && it.base) _mergeConflictListener?.(table, item, null, "deleted");
@@ -4493,6 +3242,8 @@ async function flushOutboxOnce() {
           return;
         }
         if (keepOnDeny(table, item)) {
+          // Opakovaný pokus s iným dôvodom odmietnutia — v „Neuložené“ ukázať aktuálny dôvod, nie prvý (1.1.27).
+          if (it.rejectedNotified && _deniedMsg.get(qKey) && _deniedMsg.get(qKey) !== it.rejectedMsg) await idbPut("outbox", qKey, { ...it, rejectedMsg: _deniedMsg.get(qKey) });
           if (!it.rejectedNotified && !_rejectedNotified.has(qKey)) {
             _rejectedNotified.add(qKey);
             await idbPut("outbox", qKey, { ...it, rejectedNotified: true, rejectedMsg: _deniedMsg.get(qKey) });
@@ -5178,6 +3929,9 @@ async function flushTransportDone() {
 // Prevoz medzi depami: „Pripravené na nakládku“ / „Prevzaté v depe“ checkera (1.1.26, step168) — fotky (dátové URL) sa nahrajú
 // do úložiska kontrol až pri odoslaní, bez signálu celé do fronty ako „Prevezené“ šoféra.
 const TRANSPORT_CHECK_LABEL = { out: "Pripravené na nakládku", in: "Prevzaté v depe" };
+const TRANSPORT_CHECK_MAX_PHOTOS = 12; // ako step168
+// Strana už zapísaná iným checkerom depa (step169: already) — kto a kedy.
+const transportCheckAlready = (side, data) => `„${TRANSPORT_CHECK_LABEL[side]}“ už potvrdil: ${transportCheckText(side, data?.[side === "out" ? "sent" : "received"]).replace(/^.*? · (POŠKODENÉ · )?/, "") || "iný checker"}.`;
 async function sendTransportCheck(it) {
   const photos = [];
   for (const [i, u] of (it.photos || []).entries()) {
@@ -5186,20 +3940,26 @@ async function sendTransportCheck(it) {
     await uploadToStorageWithRetry("inspections", path, await dataUrlToBlob(u), "image/jpeg");
     photos.push(supabase.storage.from("inspections").getPublicUrl(path).data.publicUrl);
   }
-  return supabase.rpc("mark_transport_note_checker", { p_id: it.id, p_side: it.side, p_note: it.note || null, p_photos: photos, p_damaged: !!it.damaged, p_damage_id: it.damageId || null, p_at: it.at });
+  // server prijme najviac 12 (staršia fronta mohla mať viac) — nahrajú sa všetky, tiket na ne odkazuje
+  return supabase.rpc("mark_transport_note_checker", { p_id: it.id, p_side: it.side, p_note: it.note || null, p_photos: photos.slice(0, TRANSPORT_CHECK_MAX_PHOTOS), p_damaged: !!it.damaged, p_damage_id: it.damageId || null, p_at: it.at });
 }
 // Chyba bez kódu (a nie odmietnutie úložiska 4xx) = bez signálu, skúsi sa znova.
 const transportCheckOffline = (e) => !!e && !e.code && !(+(e.statusCode || e.status || 0) >= 400 && +(e.statusCode || e.status || 0) < 500);
 async function flushTransportCheck() {
   const items = (await idbGetAll("outbox")).filter((x) => x?.kind === "transportCheck");
+  let sent = false;
   for (const it of items) {
     let res;
     try { res = await sendTransportCheck(it); } catch (e) { res = { error: e }; }
     if (transportCheckOffline(res.error)) continue;
-    if (res.error) showNotice(`„${TRANSPORT_CHECK_LABEL[it.side]}“ sa neuložilo: ${res.error.message}`);
+    const tiket = it.damageId ? " Servisný tiket poškodenia z tohto zariadenia už vznikol — skontrolujte ho v Servisných tiketoch." : "";
+    if (res.error) showNotice(`„${TRANSPORT_CHECK_LABEL[it.side]}“ sa do prevozu neuložilo: ${res.error.message}.${tiket} Zavolajte dispečing.`);
+    else if (res.data?.already) showNotice(`${transportCheckAlready(it.side, res.data)}${tiket}`);
     await idbDelete("outbox", `transportCheck:${it.id}:${it.side}`);
+    sent = true;
   }
   if (items.length) refreshOutboxCount();
+  if (sent) window.dispatchEvent(new Event("mateco-transport-checks")); // riadok checkera bez „čaká na signál“ (1.1.27)
 }
 async function flushPublicTokenClaims() {
   const items = await idbGetAll("outbox");
@@ -8643,6 +7403,8 @@ function DispatcherApp() {
   // simulovanej role cez "Zobraziť ako") — používa sa na prednastavenie filtra "len moje".
   // Pri zmene práce ostáva stará karta archivovaná — prednosť má aktívna.
   const myEmployee = useMemo(() => { const mine = currentUser?.id ? employees.filter((e) => e.linkedUserId === currentUser.id) : []; return mine.find((e) => !e.archived) || mine[0] || null; }, [employees, currentUser]);
+  // Prevozy medzi depami checkera (step168/169) — Dnes aj číslo v menu (hook pred podmienenými návratmi App).
+  const checkerTransports = useCheckerTransports(["technik", "veduci_technik_ba"].includes(effectiveUser?.role) && !!myEmployee?.id);
   useEffect(() => { _protocolMe = ["technik", "veduci_technik_ba"].includes(currentUser?.role) ? myEmployee?.name || null : null; }, [currentUser?.role, myEmployee?.name]);
   // Externý šofér číta stroje a kontroly len k svojim zákazkám (RLS) — po novom pridelení ich realtime nepošle, dočítať.
   const extResyncedRef = useRef(new Set());
@@ -8739,6 +7501,7 @@ function DispatcherApp() {
   // Deaktivácia (aj s rolou Nezaradený) protokol terénu nezahodí — odmietnutý ostane vo fronte ako pri preradení (podľa poslednej roly).
   const queueRole = ((liveBlocked && usableUserRef.current) || currentUser)?.role;
   _fieldRole = ["sofer", "externy_sofer"].includes(queueRole);
+  _myEmpIds = new Set(currentUser?.id ? employees.filter((e) => e.linkedUserId === currentUser.id).map((e) => e.id) : []);
   _dropLocalNotifs = (list) => { const ids = new Set(list.map((n) => n.id)); setNotifications((prev) => prev.filter((n) => !ids.has(n.id))); };
   _offlineQueueAllowed = ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "obchodnik_predaja"].includes(queueRole); // obchodník predaja: nová príprava aj bez signálu
 
@@ -11715,6 +10478,7 @@ function DispatcherApp() {
       id: opts?.id || uid(),
       // Tiket z kontroly checkera odíde z fronty až po uložení kontroly — odmietnutá kontrola tiket nezaloží (1.1.0, T2-01).
       ...(opts?.after ? { afterProtocol: opts.after } : {}),
+      ...(opts?.photos?.length ? { photos: opts.photos } : {}), // fotky z prevozu medzi depami (1.1.27)
       type: "poskodenie",
       machineId: machine.id,
       code: machine.code,
@@ -12297,7 +11061,7 @@ function DispatcherApp() {
                 // Zapamätať aj pri čiastočnom splnení — "Otvoriť znova" vie vrátiť dátum na stroji.
                 ...(doneZZ ? { previousRevizia: machine?.revizia ?? null, vykonanaDatumZZ: performedDate, setZZ: nextDue } : {}),
                 ...(doneEZ ? { previousReviziaEZ: machine?.reviziaEZ ?? null, vykonanaDatumEZ: performedDate, setEZ: nextDue } : {}),
-                // Zvyšok robí iný technik — tiket sa vráti medzi nepridelené revízie a z Na uzavretie ho vráti až nový protokol (1.1.8, Rado 4. 12.: 2b).
+                // Zvyšok robí iný technik — tiket sa vráti medzi nepridelené revízie a z Na uzavretie ho vráti až nový protokol (1.1.8, Rado 4. 12.: 2b; ostáva aj v 1.1.27).
                 revPartialAt: new Date(serverNowMs()).toISOString(),
                 ...(assignments.some((a) => !a.kind && a.damageId === x.id && (a.date || "") >= todayISO() && !hasServiceProtocol(a)) ? {} : { technicianId: null, technicianIds: [], assignedDate: null, assignmentId: null }),
               };
@@ -13381,7 +12145,9 @@ function DispatcherApp() {
     const depo = side === "out" ? t.fromDepo : t.targetDepo;
     const it = { kind: "transportCheck", id: t.id, side, note: (note || "").trim(), photos, damaged: !!damaged, damageId: damaged && machine ? `${t.id}-${side}-tiket` : null,
       at: new Date(serverNowMs()).toISOString(), pathPrefix: photoFolder(machine || { code: t.machineCode }, null) };
-    const ticket = () => it.damageId && reportDamage({ ...machine, depo }, `Prevoz ${t.fromDepo || "—"} → ${t.targetDepo || "—"}: poškodené pri ${side === "out" ? `nakládke v depe ${depo}` : `prevzatí v depe ${depo}`}${it.note ? ` — ${it.note}` : ""} (fotky pri prevoze v Prepravách).`, undefined, { silent: true, atDepo: true, job: null, id: it.damageId });
+    // Fotky k tiketu: rovnaká pevná cesta ako v sendTransportCheck (bez signálu sa nahrajú neskôr, adresa sa nemení; 1.1.27).
+    const ticketPhotos = (photos || []).map((u, i) => (String(u).startsWith("data:") ? supabase.storage.from("inspections").getPublicUrl(`${it.pathPrefix}/prevoz-${it.id}-${side}-${i}.jpg`).data.publicUrl : u));
+    const ticket = () => it.damageId && reportDamage({ ...machine, depo }, `Prevoz ${t.fromDepo || "—"} → ${t.targetDepo || "—"}: poškodené pri ${side === "out" ? `nakládke v depe ${depo}` : `prevzatí v depe ${depo}`}${it.note ? ` — ${it.note}` : ""} (fotky aj v detaile prevozu v Kalendári).`, undefined, { silent: true, atDepo: true, job: null, id: it.damageId, photos: ticketPhotos });
     let res;
     try { res = navigator.onLine === false ? { error: {} } : await sendTransportCheck(it); } catch (e) { res = { error: e }; }
     if (transportCheckOffline(res.error)) {
@@ -13392,6 +12158,7 @@ function DispatcherApp() {
       return { ...t, [side === "out" ? "sent" : "received"]: { by: currentUser?.name || "", at: it.at, note: it.note, photos, damaged: it.damaged, queued: true } };
     }
     if (res.error) { showNotice(`„${TRANSPORT_CHECK_LABEL[side]}“ sa neuložilo: ${res.error.message}`); return null; }
+    if (res.data?.already) { showNotice(transportCheckAlready(side, res.data)); return { ...t, ...res.data }; } // iný checker depa bol rýchlejší — bez druhého tiketu
     ticket();
     showToast(`${TRANSPORT_CHECK_LABEL[side]} — uložené.`);
     return { ...t, ...res.data };
@@ -13822,7 +12589,7 @@ function DispatcherApp() {
       link: { module: "administrativa", view: "checkeri" },
     });
   }
-  function ensureCheckerAssignment(job, dc = depoCheckers, subs = checkerSubstitutions, jobsList = jobs, notifyNoChecker = false) {
+  function ensureCheckerAssignment(job, dc = depoCheckers, subs = checkerSubstitutions, jobsList = jobs, notifyNoChecker = false, prevJob = null) {
     // Stroj už odišiel (podpísané prevzatie, alebo pri zadaní so vývozom v minulosti „Stroj už odišiel? Áno“, A7) — kontrola pred vývozom už nemá zmysel.
     if (handoverProtocolsRef.current.some((h) => h.jobId === job.id && h.handoverDone)) return;
     // Vývoz zabezpečuje dodávateľ (externý stroj) — kontrola pred vývozom netreba (1.0.876).
@@ -13849,6 +12616,10 @@ function DispatcherApp() {
     const existing = assignments.find((a) => isJobInspection(a, job.id, "vyvoz") && !a.cancelledAt && (a.jobId === job.id || a.machineId === job.machineId));
     // Servis kontrolu preradil ručne — ostáva vybranému technikovi, kým sa nezmení depo ani stroj.
     if (existing && !existing.resolved && existing.reassignedDepo && existing.reassignedDepo === job.fromDepo && existing.machineId === job.machineId) checkerId = existing.technicianId;
+    // Úprava zákazky bez zmeny depa, stroja a dňa kontroly — otvorená kontrola ostáva technikovi, ktorý ju má (aj ručne pridelenej,
+    // zástupu, ďalšiemu checkerovi). Inak by sa potichu prehodila a hotová kontrola z terénu by sa odmietla (1.1.27, BESTRENT 10. 12.).
+    if (prevJob && existing && !existing.resolved && existing.technicianId && existing.machineId === job.machineId
+      && (prevJob.fromDepo || "") === (job.fromDepo || "") && existing.date === inspectionDate) checkerId = existing.technicianId;
     // Zmenený stroj na zákazke — kontrola pôvodného stroja sa zruší (dôvod, kto, kedy; aj vykonaná ostane
     // so svojím výsledkom) a nový stroj dostane novú kontrolu (k61 A6).
     const machineChanged = !!existing && existing.machineId !== job.machineId;
@@ -13980,6 +12751,8 @@ function DispatcherApp() {
     const assignments = assignmentsRef.current;
     const existing = assignments.find((a) => a.jobId === job.id && a.kind === "kontrolaStroja" && a.phase === "vratenie" && !a.cancelledAt);
     if (existing && !existing.resolved && existing.reassignedDepo && existing.reassignedDepo === depo) checkerId = existing.technicianId; // ručne preradená (servis)
+    // Znova uložený protokol o vrátení (úprava šoférom) nemení checkera, ktorý kontrolu už má (1.1.27).
+    if (afterProtocolId && existing && !existing.resolved && existing.technicianId && existing.date === date) checkerId = existing.technicianId;
     if (!checkerId) {
       // Depo bez checkera — nevykonaná úloha pôvodného checkera neplatí a vedúci servisu musí kontrolu zariadiť.
       const code = machineById[job.machineId]?.code || "—";
@@ -14102,13 +12875,13 @@ function DispatcherApp() {
       if (jobErpOnJob(before) !== jobErpOnJob(merged) && (erpMonthlyList(before).some((e) => !e.skip) || erpMonthlyList(handoverProtocols.find((h) => h.jobId === id)).some((e) => !e.skip)))
         showNotice("Zákazka už má mesačnú fakturáciu — vyfakturované mesiace ostávajú, fakturant v ERP podkladoch uvidí len nevyfakturovaný zvyšok.");
       // Kontrolu pred vývozom riešiť len pri SKUTOČNEJ zmene (formulár posiela všetky polia).
-      const changed = (k) => patch[k] !== undefined && patch[k] !== before[k];
+      const changed = (k) => patch[k] !== undefined && patch[k] !== before[k] && !(!patch[k] && !before[k]); // false/""/chýba = bez zmeny (1.1.27: checker sa neprehadzoval pri bežnej úprave)
       // Zmenené číslo rezervácie/protokolu z ERP prejde do protokolu o odovzdaní aj keď už číslo má (1.1.19, Rado 7. 12.: b — predtým len do prázdneho).
       const newPn = String(merged.erpProtocolNumber || "").trim();
       if (changed("erpProtocolNumber") && newPn && handoverProtocols.some((h) => h.jobId === id && h.protocolNumber !== newPn))
         persistHandoverProtocols((list) => list.map((h) => (h.jobId === id && h.protocolNumber !== newPn ? { ...h, protocolNumber: newPn } : h)));
       if (merged.status !== "completed" && (changed("fromDepo") || changed("startDate") || changed("selfPickup") || changed("supplierPickup") || changed("departureDate") || changed("machineId"))) {
-        ensureCheckerAssignment(merged, depoCheckers, checkerSubstitutions, jobs.map((j) => (j.id === id ? merged : j)), changed("machineId") || changed("fromDepo"));
+        ensureCheckerAssignment(merged, depoCheckers, checkerSubstitutions, jobs.map((j) => (j.id === id ? merged : j)), changed("machineId") || changed("fromDepo"), before);
       }
       // Zmenený koniec/zvoz/stav — nadväzujúca zákazka toho istého stroja môže mať kontrolu v iný deň.
       if (changed("endDate") || changed("pickupDate") || changed("status") || changed("notRealized") || changed("machineId")) {
@@ -14351,6 +13124,7 @@ function DispatcherApp() {
       const conflict = await freshMachineConflict(data) || awaitingPickupMsg(data.machineId, data.departureDate || data.startDate);
       if (conflict) { showNotice(`Zákazku nie je možné uložiť — ${conflict}`); return; }
       // Viac strojov: všetky musia byť voľné ešte pred založením prvej zákazky — inak sa nezaloží nič.
+      if ([data.machineId, ...(data._extraMachineIds || [])].some((id) => id && saleBlockNotice(id, "na prenájom sa nedá použiť, vyberte iný stroj"))) return;
       for (const xid of data._extraMachineIds || []) {
         const c = await freshMachineConflict({ ...data, machineId: xid }) || awaitingPickupMsg(xid, data.departureDate || data.startDate);
         if (c) { showNotice(`Zákazky nie je možné uložiť — stroj ${machineById[xid]?.code || ""}: ${c}`); return; }
@@ -14898,7 +13672,8 @@ function DispatcherApp() {
       && !(a.damageId && blocked.has(a.damageId))).length
       // všetko, čo čaká na Dnes technika: úlohy + výdaje dielov na odovzdanie + EZ merania (jedna položka)
       + phMineWaiting(partHandovers, myEmployee, today).length
-      + (ezMeasurements.some((m) => m.assignedTechnicianId === me && !m.processed && m.assignedDate && m.assignedDate <= today) ? 1 : 0); }
+      + (ezMeasurements.some((m) => m.assignedTechnicianId === me && !m.processed && m.assignedDate && m.assignedDate <= today) ? 1 : 0)
+      + checkerTransportsOpen(checkerTransports[0], today); } // prevozy checkera ako na Dnes (1.1.27)
     const monthAgo = addDaysISO(today, -30);
     const prepravy = !can(effectiveUser, "transport_assign_driver") ? 0 : jobs.filter((j) => !j.notRealized).reduce((n, j) => { // všetky depá — ako obrazovka Prepravy
       const hp = hpByJobMap.get(j.id);
@@ -15187,6 +13962,7 @@ function DispatcherApp() {
             onProtocol={(a) => openProtocol(protocolParamsForAssignment(a))}
             onInspection={(a) => setCheckerInspectionTarget(a)}
             onTransportCheck={checkTransportNote}
+            checkerTransports={checkerTransports}
             onConfirmPair={confirmPairedInspection}
             onSplitPair={splitPairedInspection}
             onEzDay={(date) => myEmployee && setEzDayTarget({ technicianId: myEmployee.id, date })}
@@ -15618,6 +14394,7 @@ function DispatcherApp() {
                 assignments={assignments}
                 today={today}
                 onImport={() => setShowImportDamages(true)}
+                myEmployee={myEmployee}
               />
             )}
             {view === "predaj" && (
@@ -16279,6 +15056,7 @@ function DispatcherApp() {
       {showAddJob && (
         <AddJobModal
           depoCheckers={depoCheckers}
+          saleBlockedIds={saleBlockedIds}
           machines={enrichedMachines}
           drivers={drivers}
           customers={customers}
@@ -16325,6 +15103,7 @@ function DispatcherApp() {
           onAddNewContact={addCustomerContact}
           prefillMachineId={showAddReservation.machineId}
           prefillStart={showAddReservation.startDate}
+          saleBlockedIds={saleBlockedIds}
           existing={showAddReservation.existing}
           draft={showAddReservation.draft}
           currentUser={currentUser}
@@ -16335,6 +15114,8 @@ function DispatcherApp() {
               if (Object.keys(patch).length && updateReservation(showAddReservation.existing.id, patch) === false) return; // bez signálu — formulár ostane otvorený
             } else {
               const { _extraMachineIds, ...base } = data;
+              // všetky stroje vopred — inak nič (žiadne polovičné uloženie), okno ostane otvorené (1.1.27)
+              if ([base.machineId, ...(_extraMachineIds || [])].some((id) => id && saleBlockNotice(id, "na prenájom sa nedá rezervovať, vyberte iný stroj"))) return;
               const rec = addReservation(base);
               if (rec === false) return; // bez signálu — formulár ostane otvorený
               (_extraMachineIds || []).forEach((xid) => addReservation({ ...base, machineId: xid })); // viac strojov = samostatné rezervácie (1.1.20)
@@ -17096,7 +15877,6 @@ function DispatcherApp() {
           label={archiveTarget.label}
           warning={archiveTarget.warning}
           reasons={archiveTarget.reasons}
-          warning={archiveTarget.warning}
           initialReason={archiveTarget.initialReason}
           initialNote={archiveTarget.initialNote}
           onClose={() => setArchiveTarget(null)}
@@ -17770,7 +16550,8 @@ function useDepoWeather(depo) {
   const key = `mateco_pocasie_${depo}`;
   const [w, setW] = useState(() => { try { const x = JSON.parse(localStorage.getItem(key) || "null"); return x?.json ? parseMetForecast(x.json) : null; } catch { return null; } });
   useEffect(() => {
-    if (!c) { setW(null); return; }
+    setW(null); // iné depo — predpoveď predchádzajúceho nesmie ostať pod novým názvom
+    if (!c) return;
     let dead = false;
     const load = async () => {
       let cached = null;
@@ -17781,7 +16562,7 @@ function useDepoWeather(depo) {
         const r = await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${c[0]}&lon=${c[1]}`);
         if (!r.ok) return;
         const json = await r.json();
-        try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), json })); } catch { /* plná pamäť */ }
+        try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), json: slimMetForecast(json) })); } catch { /* plná pamäť */ }
         if (!dead) setW(parseMetForecast(json));
       } catch { /* bez signálu — ostáva posledná predpoveď */ }
     };
@@ -18321,6 +17102,14 @@ function NotificationBell({ notifications: allNotifications, unreadCount, curren
   const side = pinned && wide;
   useBackClose(open && !side, () => setOpen(false));
   const sideRef = useRef(null);
+  // Klik mimo panela ho zavrie a zároveň prejde (menu, zoznam) — predtým ho zachytila priesvitná vrstva a prvý klik „prepadol“ (1.1.27).
+  const bellBtnRef = useRef(null);
+  useEffect(() => {
+    if (!open || side) return;
+    const onDown = (e) => { if (!sideRef.current?.contains(e.target) && !bellBtnRef.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [open, side]);
   const [pinToast, setPinToast] = useState(false);
   const nudgeT = useRef([]);
   useEffect(() => () => nudgeT.current.forEach(clearTimeout), []);
@@ -18385,6 +17174,7 @@ function NotificationBell({ notifications: allNotifications, unreadCount, curren
   return (
     <div style={{ position: "relative" }}>
       <button
+        ref={bellBtnRef}
         onClick={() => (side ? nudgeSide() : setOpen((v) => !v))}
         aria-expanded={side ? undefined : !!open}
         className="header-icon-btn"
@@ -18437,7 +17227,6 @@ function NotificationBell({ notifications: allNotifications, unreadCount, curren
       {pinToast && <div className="bell-pin-toast" role="status">Upozornenia sú pripnuté vpravo →</div>}
       {(open || side) && (
         <>
-          {!side && <div style={{ position: "fixed", inset: 0, zIndex: 200 }} onClick={() => setOpen(false)} />}
           <div
             ref={sideRef}
             tabIndex={-1}
@@ -21684,6 +20473,7 @@ function DriverTransportsList({ dnes, unsavedProtocols = 0, otherOpen = 0, items
                 {t.date && <div className="tnum" style={{ fontWeight: 700, marginBottom: 4 }}>{t.date === today ? "Dnes" : t.date === tomorrow ? "Zajtra" : fmtDate(t.date)}</div>}
                 Previezť stroj <strong>{m?.code || t.machineCode || "—"}</strong> z depa <strong>{before?.targetDepo || t.fromDepo || m?.depo || "—"}</strong> do depa <strong>{t.targetDepo}</strong>
                 {t.note && t.note.trim() !== "Prevoz" ? ` — ${t.note}` : ""}
+                {t.sent && <div style={{ fontSize: 13, marginTop: 6 }}><TransportCheckInfo note={{ sent: t.sent }} compact /></div>}{/* checker depa odkiaľ: pripravené na nakládku (1.1.27) */}
               </div>
               <button className="btn btn-accent" style={{ minHeight: 48, width: "100%" }} onClick={() => setConfirmDoneNote(t)}>
                 ✓ Prevezené
@@ -28120,7 +26910,7 @@ function JobDetailModal({ onStockMark, onCancelPaperProtocol, onFixMachine, priv
    Nezáväzná rezervácia stroja — pre obchodníkov (aj dispečera/vedúceho
    požičovne, ktorí si ju vedia rovno aj sami schváliť).
 --------------------------------------------------------- */
-function AddReservationModal({ machines, jobs, reservations, damages, salespeople, customers, blacklist, onSaveCustomer, onAddNewContact, prefillMachineId, prefillStart, existing, draft, currentUser, onClose, onSave }) {
+function AddReservationModal({ machines, jobs, reservations, damages, salespeople, customers, blacklist, onSaveCustomer, onAddNewContact, prefillMachineId, prefillStart, existing, draft, currentUser, onClose, onSave, saleBlockedIds }) {
   const src = existing || draft; // draft: nová rezervácia po výpadku servera — okno sa otvorí znova s rozpísanými údajmi
   const [machineId, setMachineId] = useState(src?.machineId || prefillMachineId || "");
   const [customer, setCustomer] = useState(src?.customer || "");
@@ -28157,7 +26947,7 @@ function AddReservationModal({ machines, jobs, reservations, damages, salespeopl
   };
   const itemsOk = depo && items.every((it) => it.model && Number(it.qty) >= 1);
 
-  const machineOptions = machines.filter((m) => !m.archived || m.id === existing?.machineId).map((m) => ({ value: m.id, label: `${m.code}${m.type ? " — " + m.type : ""}`, badge: machineStateBadge(m, { jobs, reservations, damages, excludeResId: existing?.id, from: expectedStart, to: expectedEnd || null }) })).sort((a, b) => a.label.localeCompare(b.label, "sk", { numeric: true }));
+  const machineOptions = machines.filter((m) => !m.archived || m.id === existing?.machineId).map((m) => ({ value: m.id, label: `${m.code}${m.type ? " — " + m.type : ""}`, badge: machineStateBadge(m, { jobs, reservations, damages, excludeResId: existing?.id, from: expectedStart, to: expectedEnd || null, saleBlockedIds }) })).sort((a, b) => a.label.localeCompare(b.label, "sk", { numeric: true }));
 
   // Skontroluje, či na zvolenom stroji a termíne nie je už zákazka alebo iná
   // (schválená) rezervácia — platforma to nedovolí odoslať, kým sa to nevyrieši.
@@ -28178,6 +26968,7 @@ function AddReservationModal({ machines, jobs, reservations, damages, salespeopl
   const extraProblems = multiOk ? extraIds.map((xid, i) => {
     if (!xid) return null;
     if (xid === machineId || extraIds.indexOf(xid) !== i) return "stroj je vybraný dvakrát";
+    if (saleBlockedIds?.has(xid)) return "je určený na predaj — na prenájom sa nedá rezervovať";
     const c = conflictOf(xid);
     return c ? `na tento termín nie je voľný — ${c.type === "job" ? "má zákazku" : "má schválenú rezerváciu"} (${c.label})` : null;
   }) : [];
@@ -28274,7 +27065,7 @@ function AddReservationModal({ machines, jobs, reservations, damages, salespeopl
             </Field>
           ))}
           {machineId && <button type="button" className="btn btn-outline" style={{ marginBottom: 12 }} onClick={() => setExtraIds((a) => [...a, ""])}>＋ Pridať ďalší stroj</button>}{/* aj z bunky kalendára (1.1.24, Rado 9. 12.) */}
-          {extraIds.length > 0 && <div className="fhint" style={{ marginTop: -6, marginBottom: 12 }}>Vznikne {extraIds.length + 1} samostatných rezervácií s rovnakými údajmi — každá sa schvaľuje a upravuje zvlášť.</div>}
+          {extraIds.length > 0 && <div className="fhint" style={{ marginTop: -6, marginBottom: 12 }}>{extraIds.length + 1 < 5 ? "Vzniknú" : "Vznikne"} {plural(extraIds.length + 1, "samostatná rezervácia", "samostatné rezervácie", "samostatných rezervácií")} s rovnakými údajmi — každá sa schvaľuje a upravuje zvlášť.</div>}
         </>)}
         </>)}
         <Field label="Zákazník *">
@@ -28588,7 +27379,7 @@ function SubstPick({ value, onChange, machines, excludeType, label, prefer = "" 
     </div>
   );
 }
-function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jobs, damages, reservations, salespeople, onSaveCustomer, onAddNewContact, prefillMachineId, prefillStartDate, prefillReservation, existing, draft, onClose, onSave, onDelete, onOpenJob, isDeparted, isReturned, recordLocks, currentUser, focusField}) {
+function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jobs, damages, reservations, salespeople, onSaveCustomer, onAddNewContact, prefillMachineId, prefillStartDate, prefillReservation, existing, draft, onClose, onSave, onDelete, onOpenJob, isDeparted, isReturned, recordLocks, currentUser, focusField, saleBlockedIds}) {
   // Po výpadku servera sa okno otvorí znova s rozpísanými údajmi (draft) — porovnáva sa stále s uloženou zákazkou (existing).
   const init = draft ? { ...existing, ...draft } : existing;
   // „Doplniť“ na karte zákazky (1.1.22): po otvorení posunie a zameria prvé chýbajúce pole (podľa popisu poľa).
@@ -28711,7 +27502,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
     if (m) setFromDepo(m.objekt === "Externý stroj" ? "Externé" : m.awaitingPickup?.returnDepo || m.depo || "");
   }, [machineId]);
 
-  const badgeRange = { jobs, reservations, damages, excludeJobId: existing?.id, from: jobFrom({ startDate, departureDate, endDate, pickupDate }), to: jobTo({ startDate, departureDate, endDate, pickupDate }) };
+  const badgeRange = { jobs, reservations, damages, saleBlockedIds, excludeJobId: existing?.id, from: jobFrom({ startDate, departureDate, endDate, pickupDate }), to: jobTo({ startDate, departureDate, endDate, pickupDate }) };
   // Depo v ponuke (1.1.22) — pri výmene stroja vidieť, odkiaľ by išiel.
   const machineOptions = machines.filter((m) => !m.archived || m.id === existing?.machineId).map((m) => ({ value: m.id, label: `${m.code}${m.type ? " — " + m.type : ""}${m.depo ? ` · ${m.depo}` : ""}`, badge: machineStateBadge(m, badgeRange) })).sort((a, b) => a.label.localeCompare(b.label, "sk", { numeric: true }));
 
@@ -28753,6 +27544,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
     if (xid === machineId || extraIds.indexOf(xid) !== i) return "stroj je vybraný dvakrát";
     const xm = machines.find((m) => m.id === xid);
     if (xm?.objekt === "Externý stroj") return "externý stroj zakladajte samostatne (názov stroja)";
+    if (saleBlockedIds?.has(xid)) return "je určený na predaj — na prenájom sa nedá použiť";
     if ((damages || []).some((d) => d.machineId === xid && d.prepCheck && !d.resolved)) return "stroj je v príprave do požičovne";
     if (!startDate) return null;
     const range = [jobFrom({ startDate, endDate, departureDate, pickupDate }), jobTo({ startDate, endDate, departureDate, pickupDate })];
@@ -28850,7 +27642,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
               </Field>
             ))}
             {machineId && <button type="button" className="btn btn-outline" style={{ marginBottom: 12 }} onClick={() => { setExtraSubst((a) => [...extraIds.map((_, k) => a[k] ?? null), null]); setExtraIds((a) => [...a, ""]); }}>＋ Pridať ďalší stroj</button>}
-            {extraIds.length > 0 && <div className="fhint" style={{ marginTop: -6, marginBottom: 12 }}>Vznikne {extraIds.length + 1} samostatných zákaziek s rovnakými údajmi — každú potom môžete upraviť zvlášť.</div>}
+            {extraIds.length > 0 && <div className="fhint" style={{ marginTop: -6, marginBottom: 12 }}>{extraIds.length + 1 < 5 ? "Vzniknú" : "Vznikne"} {plural(extraIds.length + 1, "samostatná zákazka", "samostatné zákazky", "samostatných zákaziek")} s rovnakými údajmi — každú potom môžete upraviť zvlášť.</div>}
           </>)}
           {isExt && (
             <div><Field label="Názov stroja pre túto zákazku *">
@@ -30473,7 +29265,7 @@ function TransportNoteDetailModal({ note, machine, driver, onClose, onConfirm, o
           <div><span>{note.confirmed ? "Pôvodné depo" : "Súčasné depo"}</span><b>{(note.confirmed ? note.fromDepo : machine?.depo) || "—"}</b></div>
           <div><span>Cieľové depo</span><b>{note.targetDepo || "—"}</b></div>
           <div><span>Dátum</span><b className="tnum">{fmtDate(note.date)}</b></div>
-          <div><span>Šofér</span><b>{driver?.name || "—"}</b></div>
+          {!driver && <div><span>Šofér</span><b>—</b></div>}{/* so šoférom je v tele aj so stavom (bez duplicity, 1.1.27) */}
         </div>
       }
       footer={
@@ -30506,9 +29298,8 @@ function TransportNoteDetailModal({ note, machine, driver, onClose, onConfirm, o
       )}
       <dl className="side-dl">
         <dt>Stroj</dt><dd><b>{machine?.code}</b>{machine?.type ? ` · ${machine.type}` : ""}</dd>
-        <dt>Dátum</dt><dd className="tnum">{fmtDate(note.date)}</dd>
-        <dt>{note.confirmed ? "Pôvodné depo" : "Súčasné depo"}</dt><dd>{(note.confirmed ? note.fromDepo : machine?.depo) || "—"}</dd>
-        <dt>Cieľové depo</dt><dd><b>{note.targetDepo}</b>{note.depoUnchanged && <div style={{ fontSize: 13, color: "var(--text-dim)" }}>Depo stroja sa pri potvrdení nezmenilo — {note.depoUnchanged}.</div>}</dd>
+        {/* depá a dátum sú v hlavičke (1.1.27) */}
+        {note.depoUnchanged && <><dt>Depo</dt><dd style={{ color: "var(--text-dim)" }}>Depo stroja sa pri potvrdení nezmenilo — {note.depoUnchanged}.</dd></>}
         {driver && (
           <>
             <dt>Šofér</dt>
@@ -31558,7 +30349,10 @@ function CalPreviewSheet({ pv, onClose, machineById, driverById, salespeople }) 
   } else {
     eyebrow = "Stroj"; title = m?.type || m?.code || "Stroj"; go = "Otvoriť kartu stroja";
     rows.push(["Číslo", <><b className="mono" style={{ color: "var(--accent-dark)" }}>{m?.code}</b>{m?.depo ? ` · depo ${m.depo}` : ""}</>]);
-    const rs = machineRevState(m); if (rs) rows.push(["Stav", rs.text]);
+    // Stav ako na karte stroja: porucha / príprava pred revíziou (1.1.27); revízia v samostatnom riadku.
+    const rs = machineRevState(m), st = m?.forSale ? "Určený na predaj" : m?.hasOpenDamage ? `V poruche${m.openDamage?.dateReported ? ` od ${fmtDate(m.openDamage.dateReported)}` : ""}` : m?.inPrep ? "V príprave do požičovne" : null;
+    if (st) rows.push(["Stav", st]);
+    if (rs) rows.push([st ? "Revízia" : "Stav", rs.text]);
     if (m?.note) rows.push(["Poznámka", m.note]);
   }
   return (
@@ -32279,7 +31073,8 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
    Machine card modal (karta stroja)
 --------------------------------------------------------- */
 // Výber stroja vo formulári (návrh 10): stav stroja na zvolený termín — voľný / obsadený / rezervácia / porucha / revízia po termíne.
-function machineStateBadge(m, { jobs, reservations, damages, excludeJobId, excludeResId, from, to }) {
+function machineStateBadge(m, { jobs, reservations, damages, excludeJobId, excludeResId, from, to, saleBlockedIds }) {
+  if (m && saleBlockedIds?.has(m.id)) return { text: "Určený na predaj", cls: "spill-problem" }; // ako pri ukladaní (saleBlockNotice), 1.1.27
   if (!m || !isRealISODate(from)) return null;
   const job = (jobs || []).find((x) => x.machineId === m.id && x.id !== excludeJobId && !x.notRealized && rangesOverlap(from, to || null, jobFrom(x), jobToBusy(x)));
   if (job) return { text: jobStillOut(job) ? "Po termíne, nevrátený" : jobToBusy(job) ? `Obsadený do ${fmtDate(jobToBusy(job))}` : "Obsadený", cls: jobStillOut(job) ? STATUS_CLS.overdue : "" };
@@ -32347,7 +31142,9 @@ function MachineTimeline({ machineId, jobs, history, sales, handoverProtocols, a
   (transportNotes || []).forEach((t) => {
     if (t.machineId !== machineId || !isRealISODate(t.date)) return;
     const who = [t.received && `prevzal: ${t.received.by || "—"}, ${fmtDate(t.received.at)}${t.received.damaged ? " (poškodené)" : ""}`, !t.received && t.sent && `pripravil: ${t.sent.by || "—"}, ${fmtDate(t.sent.at)}`].filter(Boolean).join(" · ");
-    ev.push({ d: t.date, kind: "tr", color: "var(--c2)", title: `Prevoz ${t.fromDepo || "—"} → ${t.targetDepo || "—"}${who ? ` · ${who}` : ""}`, sub: t.confirmed ? "potvrdený" : t.driverDone ? "šofér previezol" : "plánovaný" });
+    const trPhotos = [...(t.sent?.photos || []), ...(t.received?.photos || [])].filter(safeImgUrl); // náhľad fotiek checkera, klik ich otvorí (1.1.27)
+    ev.push({ d: t.date, kind: "tr", color: "var(--c2)", title: `Prevoz ${t.fromDepo || "—"} → ${t.targetDepo || "—"}${who ? ` · ${who}` : ""}`, sub: t.confirmed ? "potvrdený" : t.driverDone ? "šofér previezol" : "plánovaný",
+      photos: trPhotos, open: trPhotos.length ? () => openPhotoLightbox(trPhotos[0], trPhotos) : undefined });
   });
   ev.sort((a, b) => b.d.localeCompare(a.d));
   const pct = (x) => Math.max(0, Math.min(100, (daysBetween(from, x) / 182) * 100));
@@ -32380,6 +31177,7 @@ function MachineTimeline({ machineId, jobs, history, sales, handoverProtocols, a
               <span style={{ display: "block", fontWeight: 600, fontSize: 14 }}>{e.title}</span>
               {e.sub && <span style={{ display: "block", fontSize: 13, color: "var(--text-dim)" }}>{e.sub}</span>}
               {e.flag && <span className="spill spill-problem" style={{ marginTop: 3, display: "inline-block" }}>{e.flag}</span>}
+              {e.photos?.length > 0 && <span style={{ display: "flex", gap: 4, marginTop: 4, flexWrap: "wrap" }}>{e.photos.slice(0, 6).map((u, j) => <img key={j} src={u} alt={`Fotka z prevozu ${j + 1}`} style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 4, border: "1px solid var(--border)" }} />)}</span>}
             </span>
             {e.open && <span aria-hidden="true" style={{ fontSize: 20, lineHeight: 1, color: "var(--text-dim)", alignSelf: "center" }}>›</span>}
           </button>
@@ -33360,6 +32158,7 @@ function ServiceEventDetailModal({ closeReady, d, damages, portalRequests, onMer
           return ct && (ct.meno || ct.telefon) ? <><dt>{ct.rola ? "Obchodník predaja" : atDepo ? "Kontakt pri nahlásení" : "Kontakt"}</dt><dd style={atDepo ? { color: "var(--text-dim)" } : undefined}>{[ct.rola || (ct.firma === d.customer && !atDepo) ? "" : ct.firma || (atDepo ? d.customer : ""), ct.meno].filter(Boolean).join(" · ")}{ct.telefon && <>{ct.meno || (!ct.rola && ct.firma && ct.firma !== d.customer) ? " · " : ""}<TelText t={ct.telefon} /></>}</dd></> : null; })()}
         {locationChanged && d.type !== "predaj" && <><dt>Miesto pri nahlásení</dt><dd>{d.location}</dd></>}
         {d.popis && <><dt>{isSimple ? "Poznámka" : d.type === "predaj" ? "Čo pripraviť" : "Popis poruchy / zákazky"}</dt><dd style={{ whiteSpace: "pre-wrap" }}>{d.popis}</dd></>}
+        {(d.photos || []).filter(safeImgUrl).length > 0 && <><dt>Fotky</dt><dd><div className="merge-photos">{d.photos.filter(safeImgUrl).map((u, i, all) => <button type="button" key={i} onClick={() => openPhotoLightbox(u, all)} aria-label={`Fotka poškodenia ${i + 1}`}><img src={u} alt="" /></button>)}</div></dd></>}{/* fotky z prevozu medzi depami (1.1.27) */}
         <DamageWaitingParts d={d} spareParts={spareParts} protocolLogs={protocolLogs} onOpen={onOpenSpareParts} />
         {missing.some((m) => m.onClick) && <><dt>Doplniť</dt><dd>{missing.map((m, i) => <React.Fragment key={m.label}>{i > 0 && ", "}{m.onClick
           ? <button type="button" className="fill-link" onClick={m.onClick} style={{ background: "none", border: 0, padding: 0, font: "inherit", color: "var(--text)", textDecoration: "underline", cursor: "pointer", textAlign: "left" }}>{m.label}</button>
@@ -33695,8 +32494,8 @@ function ServiceEventCard({ closeReady, faults, d, doneProtocol, technicianById,
       ref={cardRef}
       id={"dmg-row-" + d.id}
       className={`panel${onOpenDetail ? " dmg-tap" : ""}`}
-      // Telefón: ťuk kamkoľvek na kartu otvorí detail ako ťuk na kód stroja (audit M4); tlačidlá a výber v karte ostávajú samostatné.
-      onClick={onOpenDetail ? (e) => { if (!e.target.closest("button, a, input, label, select, textarea, summary, [role=button]") && window.matchMedia("(max-width: 720px)").matches) onOpenDetail(d); } : undefined}
+      // Ťuk / klik kamkoľvek na kartu otvorí detail ako kód stroja (audit M4; od 1.1.27 aj PC); tlačidlá a výber v karte ostávajú samostatné, označený text nie.
+      onClick={onOpenDetail ? (e) => { if (!e.target.closest("button, a, input, label, select, textarea, summary, [role=button]") && !String(window.getSelection?.() || "")) onOpenDetail(d); } : undefined}
       style={{
         position: "relative",
         padding: "14px 18px",
@@ -33890,7 +32689,7 @@ function ServiceEventCard({ closeReady, faults, d, doneProtocol, technicianById,
   );
 }
 
-function DamagesView({ jobs, salespeople, saleTickets = [], damages, protocolLogs, technicians, assignments, machineById, user, onAssign, onDelete, onOpenDetail, onComplete, onProtocol, onAttachMachine, onAssignProtocol, highlightDamageId, onClearAll, onOpenSummary, onBulkAssign, today, onImport, targetDepo, onTargetDepoConsumed }) {
+function DamagesView({ jobs, salespeople, saleTickets = [], damages, protocolLogs, technicians, assignments, machineById, user, onAssign, onDelete, onOpenDetail, onComplete, onProtocol, onAttachMachine, onAssignProtocol, highlightDamageId, onClearAll, onOpenSummary, onBulkAssign, today, onImport, targetDepo, onTargetDepoConsumed, myEmployee }) {
   const [activeFilters, setActiveFilters] = useState(() => new Set(["new", "assigned"]));
   const [depoFilter, setDepoFilter] = useState(targetDepo || null);
   const [whereFilter, setWhereFilter] = useState(null); // V depe / U zákazníka (878)
@@ -33902,7 +32701,7 @@ function DamagesView({ jobs, salespeople, saleTickets = [], damages, protocolLog
   // Obchodník: predvolene len tikety strojov z jeho zákaziek, prepínač Moje / Všetky (1.1.4, Rado 3. 12.).
   // 1.1.24 (Rado 9. 12.): namiesto Moje / Všetky výber obchodníka, spoločný so Zákazkami (useObchFilter).
   const isSales = user?.role === "obchodnik";
-  const [obchSel, setObchSelSaved, obchMe] = useObchFilter(user);
+  const [obchSel, setObchSelSaved, obchMe] = useObchFilter(user, myEmployee);
   const [obchTmp, setObchTmp] = useState(null); // tiket z upozornenia mimo vybraného obchodníka → dočasne Všetci (neukladá sa)
   const obchName = obchTmp ?? obchSel;
   const setObchSel = (v) => { setObchTmp(null); setObchSelSaved(v); };
@@ -36458,16 +35257,19 @@ function ErpSupplierInfo({ job }) {
     </div>
   );
 }
+// Číslo zmluvy v ERP riadku: časti nezalamovať, ak sa nezmestí, zlom len za „/“ (1.1.27, NZ-2026/K113 sa lámalo uprostred).
+const erpCode = (v) => String(v).split("/").map((x, i, a) => <React.Fragment key={i}><span style={{ whiteSpace: "nowrap" }}>{x}{i < a.length - 1 ? "/" : ""}</span>{i < a.length - 1 && <wbr />}</React.Fragment>);
 // Hlavička tabuľky ERP ukotvená pod lištou s hľadaním (1.1.24, Rado 9. 12.) — výška lišty sa meria, mení sa so šírkou okna.
+// Callback ref (1.1.27): lišta sa pri prepnutí Ukončené ↔ Mesačná vykreslí nanovo — meria sa vždy tá, ktorá je na stránke.
 function useErpStickyHeight() {
-  const ref = useRef(null);
-  useEffect(() => {
-    const el = ref.current; if (!el || typeof ResizeObserver === "undefined") return;
+  const ro = useRef(null);
+  return useCallback((el) => {
+    ro.current?.disconnect(); ro.current = null;
+    if (!el) { document.documentElement.style.removeProperty("--erp-sticky-h"); return; }
+    if (typeof ResizeObserver === "undefined") return;
     const set = () => document.documentElement.style.setProperty("--erp-sticky-h", `${el.offsetHeight}px`);
-    const ro = new ResizeObserver(set); ro.observe(el); set();
-    return () => { ro.disconnect(); document.documentElement.style.removeProperty("--erp-sticky-h"); };
+    ro.current = new ResizeObserver(set); ro.current.observe(el); set();
   }, []);
-  return ref;
 }
 function ErpMonthlyView({ handoverProtocols, jobById, machineById, onMonthly, onOpenProtocol, tabs }) {
   const erpStickyRef = useErpStickyHeight();
@@ -36571,7 +35373,7 @@ function ErpMonthlyView({ handoverProtocols, jobById, machineById, onMonthly, on
                     </div>
                   </td>
                   <td data-label="Zákazník"><div>{job?.customer || "—"}{(job?.supplierPickup || job?.supplierReturn) && <ErpSupplierInfo job={job} />}</div></td>
-                  <td data-label="Číslo zmluvy" className="tnum" style={{ whiteSpace: "nowrap" }}>{job?.cisloZmluvy || <span style={{ color: "var(--text-dim)" }}>—</span>}</td>
+                  <td data-label="Číslo zmluvy" className="tnum" style={{ whiteSpace: "nowrap" }}>{job?.cisloZmluvy || <span style={{ color: "var(--text-dim)" }}>—</span>}</td>{/* Mesačná: číslo zmluvy sa nezalamuje (stĺpec má miesto) */}
                   <td data-label="Číslo protokolu" className="tnum" style={{ whiteSpace: "nowrap" }}>{h.protocolNumber || <span style={{ color: "var(--text-dim)" }}>—</span>}</td>
                   <td data-label="Obdobie" className="tnum"><div>{/* obdobie a poznámky pod ním ako jeden celok — v karte vedľa popisu, nie v úzkom stĺpci (1.1.0, D-15) */}
                     {nbDates(`${fmtDate(p.from)} – ${fmtDate(p.to)}`)}
@@ -36774,7 +35576,7 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
                   )}
                   {(job?.supplierPickup || job?.supplierReturn) && <ErpSupplierInfo job={job} />}
                 </td>
-                <td data-label="Číslo zmluvy" className="tnum">{job?.cisloZmluvy || (onSetContract && job ? <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: "0 10px" }} onClick={() => setContractPrompt(job)}>Doplniť</button> : <span style={{ color: "var(--text-dim)" }}>—</span>)}</td>
+                <td data-label="Číslo zmluvy" className="tnum">{job?.cisloZmluvy ? erpCode(job.cisloZmluvy) : (onSetContract && job ? <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: "0 10px" }} onClick={() => setContractPrompt(job)}>Doplniť</button> : <span style={{ color: "var(--text-dim)" }}>—</span>)}</td>
                 <td data-label="Číslo protokolu" className="tnum" style={{ whiteSpace: "nowrap" }}>{h.protocolNumber || "—"}</td>
                 {(() => {
                   // Návrh 11: obdobie podľa protokolov, motohodiny a upozornenia — fakturant nemusí otvárať protokol.
@@ -37276,8 +36078,11 @@ function MissingProtocolBanner({ damage, protocolLogs, assignments, onAssignProt
 function CompleteRevisionModal({ damage, today, protocolLogs, assignments, onAssignProtocol, onClose, onSave }) {
   const [date, setDate] = useState(today);
   const isMerged = damage.revizeType === "ZZ+EZ";
-  const [doneZZ, setDoneZZ] = useState(true);
-  const [doneEZ, setDoneEZ] = useState(true);
+  // Predvoľba podľa prác v protokoloch tiketu (Revízia ZZ / Revízia EZ, 1.1.27); obe alebo žiadna v prácach → obe.
+  const [did] = useState(() => { const w = (protocolLogs || []).filter((p) => p.damageId === damage.id).flatMap((p) => (p.workItems || []).map((x) => x?.work || "")).join("\n");
+    const zz = /\bZZ\b/i.test(w), ez = /\bEZ\b/i.test(w); return zz !== ez ? { zz, ez } : { zz: true, ez: true }; });
+  const [doneZZ, setDoneZZ] = useState(did.zz);
+  const [doneEZ, setDoneEZ] = useState(did.ez);
   const canSave = okDay(date) && (!isMerged || doneZZ || doneEZ);
   return (
     <Modal eyebrow="Revízia vykonaná" title={damage.code} onClose={onClose}>
@@ -39394,7 +38199,7 @@ const jobMthPair = (assignments, jobId, h) => {
 // Dotankovaná nafta z kontroly po vrátení do ERP podkladov — fakturuje sa (1.0.879; palivo / batéria pred a po sa už nesleduje).
 const jobFuelLines = (assignments, jobId) => {
   const a = (assignments || []).find((x) => isJobInspection(x, jobId, "vratenie") && x.resolved && !x.skipped);
-  return a?.refuelL != null ? [`Dotankovaná nafta ${fmtMth(a.refuelL)} L`] : [];
+  return a?.refuelL != null ? [`Dotankovaná nafta ${fmtMth(a.refuelL)}\u00a0L`] : []; // číslo a L sa nerozdelia (1.1.27)
 };
 const numMth = (v) => { const n = Number(String(v ?? "").replace(",", ".").trim()); return v === "" || v == null || !Number.isFinite(n) ? null : n; };
 const MONTHS_SK = ["jan", "feb", "mar", "apr", "máj", "jún", "júl", "aug", "sep", "okt", "nov", "dec"];
@@ -41228,8 +40033,8 @@ function WorkHistoryModal({ items, isDriver, today, onOpen, onClose }) {
     </Modal>
   );
 }
-// Prevozy medzi depami pre checkera (1.1.26, step168): odchádzajúce zo svojho depa a prichádzajúce do neho, kým ich šofér
-// nepotvrdí / dispečer nepotvrdí alebo nezruší. Tabuľka je zamknutá na dispečing — číta sa cez RPC (ako prevozy šoféra),
+// Prevozy medzi depami pre checkera (1.1.26, step168/169): odchádzajúce zo svojho depa (kým ich šofér nepotvrdí) a prichádzajúce do neho (aj po „Prevezené“, kým checker
+// nezapíše prevzatie, najviac 2 prac. dni), kým ich dispečer nepotvrdí alebo nezruší. Tabuľka je zamknutá na dispečing — číta sa cez RPC (ako prevozy šoféra),
 // bez signálu posledný stiahnutý zoznam; odoslané z fronty sú hneď ako hotové.
 function useCheckerTransports(enabled) {
   const [rows, setRows] = useState([]);
@@ -41246,11 +40051,18 @@ function useCheckerTransports(enabled) {
     load();
     const onVis = () => { if (document.visibilityState === "visible") load(); };
     document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("mateco-transport-checks", load);
     const iv = setInterval(() => { if (document.visibilityState === "visible") load(); }, 120000);
-    return () => { document.removeEventListener("visibilitychange", onVis); clearInterval(iv); };
+    return () => { document.removeEventListener("visibilitychange", onVis); window.removeEventListener("mateco-transport-checks", load); clearInterval(iv); };
   }, [load]);
   return [rows, setRows];
 }
+// „z Bratislavy“, „zo Zvolena“ — 2. pád depa (1.1.27); neznáme depo „z depa X“.
+const Z_DEPA = { Bratislava: "z Bratislavy", Zvolen: "zo Zvolena", Prešov: "z Prešova", Nitra: "z Nitry", Žilina: "zo Žiliny" };
+const zDepa = (d) => Z_DEPA[d] || `z depa ${d || "—"}`;
+// Otvorené prevozy checkera na dnes a meškajúce (bez zápisu svojej strany) — hlavička Dnes, Môj týždeň aj menu.
+const checkerTransportsOpen = (rows, today) => (rows || []).filter((t) => !t.date || t.date <= today)
+  .reduce((n, t) => n + (t.side === "both" ? ["out", "in"] : [t.side]).filter((side) => !(side === "out" ? t.sent : t.received)).length, 0);
 // Odoslal / prevzal pri prevoze — karta prevozu (Prepravy, kalendár) a riadok checkera.
 function transportCheckText(side, r) {
   if (!r) return "";
@@ -41277,7 +40089,9 @@ function TransportCheckModal({ note: t, side, machine, onClose, onSave }) {
   const [busy, setBusy] = useState(0);
   const [saving, setSaving] = useState(false);
   async function addPhotos(files) {
-    for (const f of Array.from(files || [])) {
+    const all = Array.from(files || []), room = Math.max(0, TRANSPORT_CHECK_MAX_PHOTOS - photos.length - busy);
+    if (all.length > room) showNotice(`Najviac ${TRANSPORT_CHECK_MAX_PHOTOS} fotiek — ${room ? `pridalo sa ${room}, ` : ""}ďalšie sa nepridali.`);
+    for (const f of all.slice(0, room)) {
       setBusy((n) => n + 1);
       try { const u = await blobToDataUrl(await compressImageToBlob(f)); setPhotos((p) => [...p, u]); } catch (e) { console.error("Fotka prevozu", e); showNotice("Fotku sa nepodarilo načítať, skúste znova."); }
       finally { setBusy((n) => n - 1); }
@@ -41294,7 +40108,7 @@ function TransportCheckModal({ note: t, side, machine, onClose, onSave }) {
         <input type="checkbox" checked={damaged} onChange={(e) => setDamaged(e.target.checked)} style={{ width: 20, height: 20 }} /> Poškodené (vznikne servisný tiket, fotka povinná)
       </label>
       <div data-miss={(damaged && !photos.length) || undefined}>
-        <div style={{ fontSize: 13, color: "var(--text-dim)", marginBottom: 4 }}>Fotky {damaged ? "(aspoň jedna)" : "(nepovinné)"}</div>
+        <div style={{ fontSize: 13, color: "var(--text-dim)", marginBottom: 4 }}>Fotky {damaged ? "(aspoň jedna" : "(nepovinné"}, najviac {TRANSPORT_CHECK_MAX_PHOTOS})</div>
         <PhotoPickButtons onFiles={addPhotos} />
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{photos.map((p, i) => (
           <span key={i} style={{ position: "relative" }}><img src={p} alt={`Fotka ${i + 1}`} style={{ height: 64, borderRadius: 4, display: "block" }} />
@@ -41307,11 +40121,11 @@ function TransportCheckModal({ note: t, side, machine, onClose, onSave }) {
   );
 }
 function TodayView({ onAssignDamage, onHistory, onEventHours, saleTickets, blockedItems, hpDrafts, draftsOnCards, onOpenHpDraft, allAssignments, onDiscardBlocked, onRetryBlocked, jobDispatcher, user, myEmployee, today, tomorrow, assignments, handoverProtocols, damages, jobs, machineById, partHandovers, ezMeasurements, weeklyDuty, hasServiceProtocol,
-  onProtocol, onInspection, onConfirmPair, onSplitPair, onEzDay, onPartHandover, onOpenDamage, whoPanel, transportsPanel, onAskDaily, employees, depoCheckers, checkerSubstitutions, onGo, onDriverReport, leadUnassigned, onTransportCheck }) {
+  onProtocol, onInspection, onConfirmPair, onSplitPair, onEzDay, onPartHandover, onOpenDamage, whoPanel, transportsPanel, onAskDaily, employees, depoCheckers, checkerSubstitutions, onGo, onDriverReport, leadUnassigned, onTransportCheck, checkerTransports }) {
   const role = user?.role;
   const isDriver = role === "sofer" || role === "externy_sofer";
   const myId = myEmployee?.id;
-  const [trNotes, setTrNotes] = useCheckerTransports(!!onTransportCheck && (role === "technik" || role === "veduci_technik_ba"));
+  const [trNotes, setTrNotes] = checkerTransports || [[], () => {}]; // načítava App (počet aj v menu, 1.1.27)
   const [trCheck, setTrCheck] = useState(null); // { note, side }
   const weekday = new Date(today + "T00:00:00").toLocaleDateString("sk-SK", { weekday: "long" });
   // v1.0.805: podnadpis bez mena (je v hlavičke); technik tu má aj „Máte N úloh“ namiesto samostatného boxu.
@@ -41326,7 +40140,7 @@ function TodayView({ onAssignDamage, onHistory, onEventHours, saleTickets, block
         {onDriverReport && <button className="btn btn-ghost dnes-report" onClick={onDriverReport}><NavIcon id="dokumenty" size={16} /> Výkaz mojich prepráv</button>}
       </div>
       <div className="dnes-sub" style={{ fontSize: 13, color: "var(--text-dim)" }}>{weekday.charAt(0).toUpperCase() + weekday.slice(1)} {fmtDate(today)}{myEmployee?.depo ? ` · depo ${myEmployee.depo}` : ""}{subExtra}</div>
-      {!isDriver || role === "sofer" ? <DepoWeather depo={myEmployee?.depo} /> : null}
+      <DepoWeather depo={myEmployee?.depo} />{/* aj externý šofér (1.1.27, Rado) */}
       </div>
       <InstallBand />
     </div>
@@ -41338,7 +40152,7 @@ function TodayView({ onAssignDamage, onHistory, onEventHours, saleTickets, block
     return { key: p.id, domId: "ph-" + p.id, later: !!p.date && p.date > today, tag: `VÝDAJ DIELOV${p.date && p.date > today ? " · ZAJTRA" : ""}`, ...TODAY_TAG.part, title, sub, head: p.customer, heroSub: sub, rowTitle: `Výdaj dielov${p.date && p.date > today ? " · zajtra" : ""} · ${p.customer}`,
       actions: [{ label: "Odovzdať", onClick: () => onPartHandover(p) }, p.method === "delivery" && p.deliveryAddress && { label: "Navigovať", href: mapsUrl(p.deliveryAddress) }] };
   });
-  const asCard = (it) => <TodayCard key={it.key} id={it.domId} tag={it.tag} tagColor={it.tagColor} tagBg={it.tagBg} title={it.title} sub={it.sub} problem={it.problem} actions={it.actions} />;
+  const asCard = (it) => <TodayCard key={it.key} id={it.domId} tag={it.tag} tagColor={it.tagColor} tagBg={it.tagBg} title={it.title} sub={it.sub} problem={it.problem} actions={it.actions}>{it.extra}</TodayCard>;
   const asRow = (it) => <TodayCompactRow key={it.key} id={it.domId} title={it.rowTitle || it.title} sub={it.rowSub ?? it.sub} sub2={it.rowSub2} problem={it.problem}>{asCard(it)}</TodayCompactRow>;
   const partCards = partItems.map(asCard);
   // Zrušenie (dôvod, kto, kedy) zo servera — lokálny stav má ešte kópiu z fronty bez cancelledAt (k62 terén S1).
@@ -41497,13 +40311,14 @@ function TodayView({ onAssignDamage, onHistory, onEventHours, saleTickets, block
     const phase = a.phase === "vratenie" ? "PO VRÁTENÍ" : "PRED VÝVOZOM";
     const dep = j ? j.departureDate || j.startDate : null;
     const tag = inspectionPhotoTag(a, j, (handoverProtocols || []).find((h) => h.jobId === a.jobId)); // „Fotky len u vás“ (A2, A9)
-    const sub = [j?.customer, a.phase === "vratenie" ? "" : dep ? `${a.self ? "vyzdvihnutie" : "vývoz"} ${fmtDate(dep)}` : "", tag.startsWith("Fotky len") ? tag : ""].filter(Boolean).join(" · ");
+    const closes = a.phase === "vratenie" && !late && a.date ? `Uzavrie sa ako nevykonaná po ${fmtDate(lehotaEnd(a)).replace(/ \d{4}$/, "")}` : "";
+    const sub = [j?.customer, a.phase === "vratenie" ? closes : dep ? `${a.self ? "vyzdvihnutie" : "vývoz"} ${fmtDate(dep)}` : "", tag.startsWith("Fotky len") ? tag : ""].filter(Boolean).join(" · ");
     return { key: a.id, tag: `KONTROLA ${phase}${late ? ` · ${fmtDate(a.date)}` : ""}`, ...(late ? TODAY_TAG.late : TODAY_TAG.chk), problem: late,
       title: `${m ? (jobExtName(m, j) ? `${jobExtName(m, j)} · ${m.code}` : `${m.code}${m.type ? ` · ${m.type}` : ""}`) : "Kontrola stroja"}${a.self ? " · osobný odber/vrátenie v depe" : ""}`, sub,
       head: jobExtName(m, j) || m?.code || "Kontrola stroja", headSmall: jobExtName(m, j) ? m.code : m?.type, heroSub: [a.self ? "osobný odber/vrátenie v depe" : "", sub].filter(Boolean).join(" · "),
       // „Fotky len u vás“ ako štítok v riadku, nie sivý text (k65 dizajn D4).
       rowTitle: <><span>{`Kontrola ${a.phase === "vratenie" ? "po vrátení" : "pred vývozom"} · ${jobMachineName(m, j)}`}</span>{tag.startsWith("Fotky len") && <span className="badge badge-warn" style={{ marginLeft: 8, verticalAlign: "middle", whiteSpace: "nowrap" }}>{tag}</span>}</>,
-      rowSub: [j?.customer, a.phase === "vratenie" ? "" : dep ? `${a.self ? "vyzdvihnutie" : "vývoz"} ${fmtDate(dep)}` : "", late ? `od ${fmtDate(a.date)}` : ""].filter(Boolean).join(" · "),
+      rowSub: [j?.customer, a.phase === "vratenie" ? closes : dep ? `${a.self ? "vyzdvihnutie" : "vývoz"} ${fmtDate(dep)}` : "", late ? `od ${fmtDate(a.date)}` : ""].filter(Boolean).join(" · "),
       ...(selfAwaiting(a) ? { tag: "OSOBNÝ ODBER · ODOVZDAŤ", rowTitle: `Osobný odber · ${jobMachineName(m, j)} — odovzdať zákazníkovi` } : {}),
       actions: [{ label: selfAwaiting(a) ? "Odovzdať zákazníkovi" : "Skontrolovať", onClick: () => onInspection(a) }] };
   };
@@ -41525,8 +40340,11 @@ function TodayView({ onAssignDamage, onHistory, onEventHours, saleTickets, block
   // Úloha k už vyriešenému tiketu (kolega ho opravil skôr) nie je „mešká“.
   // Jedna definícia „úlohy“ pre text, Môj týždeň aj odznak: otvorená, tiket nie je vyriešený ani nečaká na diely (technik nemôže nič, dispečer ju naplánuje znova).
   const isWork = (a) => (a.kind === "kontrolaStroja" || !a.kind) && open(a) && !pairDepIds.has(a.id) && !(a.damageId && (damageById[a.damageId]?.resolved || damageById[a.damageId]?.stav === "caka_diely"));
-  const late = mine.filter((a) => a.date < today && isWork(a)).sort(byKeys("date", "createdAt"));
-  const todays = mine.filter((a) => a.date === today && isWork(a)).sort(byKeys("createdAt"));
+  // Kontrola po vrátení: lehota 3 pracovné dni (step167d) — dovtedy nie je „mešká“, potom sa uzavrie ako nevykonaná (1.1.27).
+  const lehotaEnd = (a) => { let d = a.date; for (let i = 0; i < 3; i++) d = nextWorkdayISO(d); return d; };
+  const inLehota = (a) => a.kind === "kontrolaStroja" && a.phase === "vratenie" && !!a.date && today <= lehotaEnd(a);
+  const late = mine.filter((a) => a.date < today && isWork(a) && !inLehota(a)).sort(byKeys("date", "createdAt"));
+  const todays = mine.filter((a) => (a.date === today || (a.date < today && inLehota(a))) && isWork(a)).sort(byKeys("date", "createdAt"));
   // Podľa dňa dokončenia, nie plánovaného dňa (aj meškajúca kontrola urobená dnes, k38 terén D9).
   const doneOn = (a) => (a.kind === "kontrolaStroja" ? (a.checkerAt ? baDayOf(a.checkerAt) : a.checkerDate || a.date) : a.date);
   const rejectedIds = new Set((blockedItems || []).filter((x) => x.table === "assignments").map((x) => x.item?.id)); // odmietnuté DB nie sú hotové (k61 terén S3)
@@ -41557,12 +40375,14 @@ function TodayView({ onAssignDamage, onHistory, onEventHours, saleTickets, block
   // Prevoz medzi depami (1.1.26): checker depa odkiaľ „Odchádza“, checker depa kam „Príde“ — dnes a meškajúce, najbližší pracovný deň pod „Zajtra“.
   const trItems = trNotes.filter((t) => !t.date || t.date <= nextDay).flatMap((t) => (t.side === "both" ? ["out", "in"] : [t.side]).map((side) => {
     const m = machineById[t.machineId], code = m?.code || t.machineCode || "—", r = side === "out" ? t.sent : t.received;
-    const title = side === "out" ? `Odchádza: ${code} → ${t.targetDepo || "—"}` : `Príde: ${code} z ${t.fromDepo || "—"}`;
-    const sub = [t.date ? (t.date === today ? "dnes" : t.date === nextDay ? nextDayLabel.toLowerCase() : fmtDate(t.date)) : "", `šofér ${t.driverName || "—"}`, r ? `✓ ${transportCheckText(side, r)}` : ""].filter(Boolean).join(" · ");
+    const arrived = side === "in" && (t.driverDone === true || t.driverDone === "true"); // šofér už previezol, prevzatie checker ešte zapisuje (step169)
+    const title = side === "out" ? `Odchádza: ${code} → ${t.targetDepo || "—"}` : arrived ? `Prišiel: ${code} ${zDepa(t.fromDepo)} (šofér previezol${t.driverDoneAt ? ` ${fmtDate(t.driverDoneAt).replace(/ \d{4}$/, "")}` : ""})` : `Príde: ${code} ${zDepa(t.fromDepo)}`;
+    const sub = [t.date && !arrived ? (t.date === today ? "dnes" : t.date === nextDay ? nextDayLabel.toLowerCase() : fmtDate(t.date)) : "", `šofér ${t.driverName || "—"}`, r ? `✓ ${transportCheckText(side, r)}` : ""].filter(Boolean).join(" · ");
     return { key: `tr-${t.id}-${side}`, tag: side === "out" ? "PREVOZ · ODCHÁDZA" : "PREVOZ · PRÍDE", ...TODAY_TAG.info, title, sub, head: title, heroSub: sub, rowTitle: title, rowSub: sub,
+      extra: side === "in" && t.sent && t.side !== "both" ? <div style={{ fontSize: 13, marginTop: 4 }}><TransportCheckInfo note={{ sent: t.sent }} compact /></div> : null, // čo zapísal odosielajúci checker
       later: !!t.date && t.date > today, actions: r ? [] : [{ label: side === "out" ? "Pripravené na nakládku" : "Prevzaté v depe", onClick: () => setTrCheck({ note: t, side }) }] };
   }));
-  const trOpen = trItems.filter((it) => !it.later && it.actions.length).length;
+  const trOpen = checkerTransportsOpen(trNotes, today);
   const total = late.length + todays.length + pairedToday.length + events.length + trOpen + partsToday + (ez.length ? 1 : 0);
   const ezTitle = `${ez.length} ${ez.length === 1 ? "meranie" : ez.length < 5 ? "merania" : "meraní"} na spracovanie`;
   // „Úlohy“ = len otvorené úlohy (ako Môj týždeň, rozhodnutie 17); výdaje dielov a EZ merania sa vypíšu zvlášť.
@@ -41590,7 +40410,7 @@ function TodayView({ onAssignDamage, onHistory, onEventHours, saleTickets, block
       {draftSec()}
       {blockedSec}
       {whoPanel}
-      <TechWeekStrip assignments={assignments} weeklyDuty={weeklyDuty} myId={myId} today={today} onGo={onGo} lateN={late.length} extraN={pairedToday.length + events.length} isWork={isWork} />
+      <TechWeekStrip assignments={assignments} weeklyDuty={weeklyDuty} myId={myId} today={today} onGo={onGo} lateN={late.length} extraN={pairedToday.length + events.length + todays.filter((a) => a.date < today).length + trOpen} isWork={isWork} />
       {((total === 0 && tomorrowN > 0) || duty || infos.length > 0) && (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12, fontSize: 14 }}>
           {total === 0 && tomorrowN > 0 && <button type="button" className="btn btn-ghost" style={{ border: "none", padding: "0 6px", fontSize: 14 }} onClick={() => document.getElementById("today-zajtra")?.scrollIntoView({ behavior: "smooth" })}>{nextDayLabel}: {tomorrowN} ›</button>}
@@ -45100,6 +43920,7 @@ function GlobalStyle() {
          záporný margin nech siaha až po okraj panelu ako pri iných kartách. */
       .modal-bar-t { display: none; }
       .dmg-go, .fchip-mob { display: none; }
+      .dmg-tap { cursor: pointer; }
       @media (max-width: 720px) {
         .dmg-tap { cursor: pointer; padding-right: 34px !important; }
         .app-shell .fchip-mob { display: inline-flex !important; align-items: center; gap: 6px; }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseMetForecast, symbolText, WIND_WARN_KMH } from "./pocasie.js";
+import { parseMetForecast, slimMetForecast, symbolText, WIND_WARN_KMH } from "./pocasie.js";
 
 const row = (time, temp, wind, gust, sym = "cloudy") => ({ time, data: { instant: { details: { air_temperature: temp, wind_speed: wind, wind_speed_of_gust: gust } }, next_1_hours: { summary: { symbol_code: sym } }, next_6_hours: { summary: { symbol_code: sym } } } });
 // 9. 12. 2026, Bratislava = UTC+1
@@ -35,5 +35,13 @@ describe("počasie (MET Norway)", () => {
     expect(symbolText("heavyrainandthunder")).toBe("búrka");
     expect(symbolText("lightsnowshowers_day")).toBe("slabé sneženie");
     expect(symbolText("fair_day")).toBe("prevažne jasno");
+  });
+  it("do pamäte len potrebná časť predpovede, výsledok rovnaký", () => {
+    const now = "2026-12-09T09:20:00Z";
+    const full = { type: "Feature", geometry: {}, properties: { meta: { units: {} }, timeseries: [row("2026-12-09T07:00:00Z", 0, 1, 1), ...series.map((t) => ({ ...t, data: { ...t.data, instant: { details: { ...t.data.instant.details, cloud_area_fraction: 90 } } } })), row("2026-12-12T09:00:00Z", 9, 1, 1)] } };
+    const slim = slimMetForecast(full, now);
+    expect(slim.properties.timeseries.map((t) => t.time)).toEqual(series.map((t) => t.time));
+    expect(slim.properties.timeseries[0].data.instant.details.cloud_area_fraction).toBe(undefined);
+    expect(parseMetForecast(slim, now)).toEqual(parseMetForecast(full, now));
   });
 });

@@ -185,22 +185,27 @@ describe("rozhodnutia 24. 10.", () => {
     expect(_test.icoKey(null)).toBe("");
   });
   it("„Čo je nové“ — skupiny po verziách, najnovšia prvá, len položky pre rolu", () => {
-    const g = _test.whatsNewFor("technik", "1.0.841");
+    const g = _test.whatsNewFor("technik", "1.1.17");
     expect(g.length).toBeGreaterThan(0);
     expect(g.map((x) => _test._verNum(x.v))).toEqual([...g.map((x) => _test._verNum(x.v))].sort((a, b) => b - a));
-    expect(g.every((x) => _test._verNum(x.v) > _test._verNum("1.0.841") && x.items.length)).toBe(true);
-    expect(g.flatMap((x) => x.items)).toContain("Kontrolu stroja dokončí len technik, ktorému je pridelená; kontrolu bez technika dokončí servis.");
-    expect(g.flatMap((x) => x.items)).not.toContain("Jeden prihlasovací účet môže byť len na jednej karte zamestnanca.");
-    expect(_test.whatsNewFor("admin", "1.0.841").flatMap((x) => x.items)).toContain("Jeden prihlasovací účet môže byť len na jednej karte zamestnanca.");
+    expect(g.every((x) => _test._verNum(x.v) > _test._verNum("1.1.17") && x.items.length)).toBe(true);
+    expect(g.flatMap((x) => x.items).some((t) => /„Pripravené na nakládku“/.test(t))).toBe(true);
+    expect(g.flatMap((x) => x.items).some((t) => /Hromadný mail zamestnancom/.test(t))).toBe(false);
+    expect(_test.whatsNewFor("admin", "1.1.17").flatMap((x) => x.items).some((t) => /Hromadný mail zamestnancom/.test(t))).toBe(true);
+  });
+  it("„Čo je nové“ — v platforme je posledných 10 verzií (1.1.27)", () => {
+    const all = _test.whatsNewFor("admin", "0");
+    expect(all.length).toBe(10);
+    expect(all[0].v).toBe(_test.APP_VERSION || all[0].v);
   });
   it("„Čo je nové“ — fakturant servisu vidí aj novinky dispečera servisu (alias ako can())", () => {
     const fs = _test.whatsNewFor("fakturant_servis", "0").flatMap((x) => x.items);
     expect(_test.whatsNewFor("dispecer_servisu", "0").flatMap((x) => x.items).every((t) => fs.includes(t))).toBe(true);
   });
   it("„Čo je nové“ — fakturant požičovne nedostane položky len pre obchodníka", () => {
-    const fp = _test.whatsNewFor("fakturant_pozicovna", "1.0.861").flatMap((x) => x.items);
-    expect(fp.some((t) => /Upravil/.test(t))).toBe(true);
-    expect(fp.some((t) => /z vašej rezervácie obnoví/.test(t))).toBe(false);
+    const fp = _test.whatsNewFor("fakturant_pozicovna", "1.1.17").flatMap((x) => x.items);
+    expect(fp.some((t) => /ERP podklady › Ukončené prenájmy/.test(t))).toBe(true);
+    expect(fp.some((t) => /namiesto Moje \/ Všetky je v lište výber „Obchodník/.test(t))).toBe(false);
   });
 });
 

@@ -61,3 +61,11 @@ export function parseMetForecast(json, now = new Date().toISOString()) {
     warning: warnFor(today) || warnFor(tomorrow),
   };
 }
+// Do pamäte prehliadača len to, čo parseMetForecast číta: od poslednej hodiny do konca zajtrajška (najviac 48 h), bez ostatných polí (1.1.27).
+export function slimMetForecast(json, now = new Date().toISOString()) {
+  const nowMs = Date.parse(now);
+  const sym = (n) => (n?.summary?.symbol_code ? { summary: { symbol_code: n.summary.symbol_code } } : undefined);
+  const timeseries = (json?.properties?.timeseries || []).filter((t) => t?.time && t.data?.instant?.details && Date.parse(t.time) + 3600e3 > nowMs && Date.parse(t.time) < nowMs + 48 * 3600e3)
+    .map((t) => { const d = t.data.instant.details; return { time: t.time, data: { instant: { details: { air_temperature: d.air_temperature, wind_speed: d.wind_speed, wind_speed_of_gust: d.wind_speed_of_gust } }, next_1_hours: sym(t.data.next_1_hours), next_6_hours: sym(t.data.next_6_hours) } }; });
+  return { properties: { timeseries } };
+}
