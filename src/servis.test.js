@@ -65,10 +65,10 @@ describe("príprava na predaj na uzavretie", () => {
     const user = { role: "dispecer_servisu" };
     const noTech = { ...sale, technicianIds: [] };
     const c = ticketNavCounts(user, [noTech], [noTech], cr, {});
-    expect(c.uzavretie).toBe(1);
+    expect(c.posudenie).toBe(1); // 1.1.28 tikety: Na uzavretie → Na posúdenie
     expect(c.predaj).toBe(0);
     const ext = { ...noTech, saleMachineId: undefined, saleSource: "novy" };
-    expect(ticketNavCounts(user, [ext], [ext], cr, {}).uzavretie).toBe(1);
+    expect(ticketNavCounts(user, [ext], [ext], cr, {}).posudenie).toBe(1);
   });
 });
 
