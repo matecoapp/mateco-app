@@ -46,13 +46,18 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.29";
+const APP_VERSION = "1.1.29.1";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 // „Čo je nové“: posledných 10 verzií (1.1.27, Rado 9. 12.); staršie zápisy sú v plan/CHANGELOG-archiv.js.
 const CHANGELOG = [
+  { v: "1.1.29.1", items: [
+    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Zmena checkera depa už nepresunie jeho kontroly na dnes: budúca kontrola ostane na svojom dni, kontrola z minulosti ide na najbližší pracovný deň (nie na víkend ani sviatok)." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "technik", "veduci_technik_ba", "admin"], text: "Plán servisu › Prehľad najbližších 5 dní: jednotný pás filtrov — Hľadať (technik, stroj, firma), Depo, Technik, Zrušiť filtre." },
+    { roles: null, text: "Na PC sa pri posúvaní touchpadom už neodťahuje celá hlavička platformy." },
+  ] },
   { v: "1.1.29", items: [
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "fakturant_pozicovna", "fakturant_servis", "obchodnik", "admin"], text: "Dnes: tenšia hlavička — „Dnes · dátum · depo“ a počasie vpravo v jednom riadku." },
     { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes servisu: technici jedným riadkom (pri všetkých depách súhrn po depách, pri jednom depe mená so stavom), ťuk otvorí Plán servisu. Na počítači dva stĺpce: vľavo Protokoly na posúdenie, vpravo Dnes vybaviť a pod tým Čaká. Revízie a úradné skúšky už nie sú medzi Nepridelenými tiketmi — sú v tlačidlách hore." },
@@ -209,26 +214,8 @@ const CHANGELOG = [
     { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Prepravy › Mail šoférom: depo bez šoféra je text „bez šoféra“, nie vypnuté tlačidlo." },
     { roles: ["admin"], text: "Ľavé menu naznačí na spodnom okraji, že pokračuje. Stav platformy ukazuje čas nočných úloh v čase Bratislavy. Hromadný mail správne rozlišuje jedného a viac zamestnancov bez mailu." },
   ] },
-  { v: "1.1.20", items: [
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "admin"], text: "**SKLAD V ERP: PO VÝVOZE ODKLIKNITE VYSKLADNENIE, PO ZVOZE NASKLADNENIE.** Úlohy sú na Dnes v skupine „ERP: vyskladniť / naskladniť stroj“ (aj spätne pre všetky prenájmy nespracované v ERP), políčko je aj v Prepravách pri hotovej preprave. Odklikne dispečer depa zákazky a jeho zástupca; omyl vrátite tlačidlom Späť v hláške alebo na karte zákazky › Protokol › Sklad v ERP › Vrátiť späť." },
-    { roles: ["veduci_pozicovne", "admin"], text: "Vedúci požičovne opraví hotovú kontrolu checkera (napr. litre nafty): karta zákazky › Kontroly › klik na kontrolu › Upraviť kontrolu. Ako vykonávateľ ostáva checker. Po lehote 5 pracovných dní od vrátenia sa dá upraviť tiež, platforma najprv upozorní (zmena sa môže prejaviť vo fakturácii). Kontrola pred vývozom sa po odchode stroja nemení." },
-    { roles: ["fakturant_pozicovna", "dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "ERP podklady: vrátený prenájom je na spracovanie až po naskladnení v ERP (stav „Vrátený — čaká na naskladnenie v ERP“); Mesačná fakturácia čaká na vyskladnenie („Čaká na vyskladnenie“). Prenájmy z importu pôvodného systému vyskladnenie nepotrebujú." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes: nová časť „Protokoly“ úplne navrchu — Na uzavretie a pod ňou Na kontrolu (servis nedokončený), obe rozbalené." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Udalosť v Pláne servisu (auto do servisu, regály…): technik na ňu na Dnes vykáže hodiny (Vykázať hodiny); kým ich nevykáže, ostáva ako úloha. Hodiny vie doplniť aj dispečer a vedúci servisu klikom na udalosť v Pláne. Udalosť sa dá založiť od – do na viac pracovných dní." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Štatistiky › Servis: vykázané hodiny pri udalostiach sú v súčte odpracovaných hodín a zvlášť v stĺpci „z toho interná práca“." },
-    { roles: ["fakturant_servis", "dispecer_servisu", "veduci_servisu", "admin"], text: "ERP podklady servisu: číslo objednávky / výkazu zadané pri spracovaní protokolu sa zapíše aj do protokolu ako „Protokol č.“." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady › Ukončené prenájmy: políčko pri každom pripravenom prenájme a „Spracovať vybrané“ (v hlavičke Označiť všetky pripravené); stĺpec Č. protokolu aj v hľadaní; v Histórii dátum spracovania a filter od – do; klik na riadok otvorí kartu zákazky aj s kontrolami. Č. protokolu aj v Mesačnej fakturácii." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "Filter stavu v ERP podkladoch sa už neoreže o okraj tabuľky." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Nezáväzná rezervácia na konkrétny stroj: „Pridať ďalší stroj“ — vznikne viac samostatných rezervácií pre jednu firmu, každá sa schvaľuje zvlášť." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Zhrnutie externých servisných zákaziek: stĺpec Zákazník." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik", "admin"], text: "Príprava na predaj: pri pridelení aj dátum." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Dnes: tlačidlo „História“ — čo ste urobili za posledných 7 dní, od najnovšieho (šofér vývozy aj zvozy s číslom protokolu, technik servis, kontroly a udalosti s hodinami za deň). Ťuk na riadok otvorí protokol alebo kontrolu, napr. pri bráne. Funguje aj bez signálu." },
-    { roles: ["admin"], text: "Zamestnanci › „Hromadný mail zamestnancom“: otvorí v Outlooku mail s predmetom „Novinky v mateco Platforme“, všetci zamestnanci (bez archivovaných a externých šoférov) sú v poli Komu, telo napíšete sami. Kto nemá vyplnený mail, platforma najprv vypíše menom." },
-    { text: "Nová verzia platformy sa nahrá sama: keď sa vrátite do platformy a nemáte otvorené žiadne okno ani formulár a nič nečaká na odoslanie (na PC po 10 minútach nečinnosti). Inak ostáva žltý pás „Obnoviť teraz“ ako doteraz." },
-    { text: "Vyhľadávanie: servisný protokol otvorí kartu tiketu na záložke Protokoly. Tiket z karty stroja sa otvorí rovno ako karta (nie zoznam). Karta otvorená z iného okna (napr. zo Zhrnutia tiketov) sa po zavretí vráti do toho okna." },
-  ] },
 ];
-const _verNum = (v) => String(v || "0").split(".").reduce((n, x) => n * 10000 + (Number(x) || 0), 0);
+const _verNum = (v) => [...String(v || "0").split("."), "0", "0", "0", "0"].slice(0, 4).reduce((n, x) => n * 10000 + (Number(x) || 0), 0); // 1.1.29.1: vždy 4 časti (1.1.29 < 1.1.29.1 < 1.1.30)
 // Skupiny {v, items} od najnovšej verzie; okno ukáže prvú, ostatné až po „Staršie zmeny“ (rozhodnutie 24. 10.).
 // Fakturant servisu dostáva upozornenia dispečera servisu (alias), fakturant požičovne nie obchodníkove (rezervácie) — len položky so svojou rolou (k55).
 function whatsNewFor(role, seen) {
@@ -13174,7 +13161,8 @@ function DispatcherApp() {
       return;
     }
     const depo = job.returnDepo || job.fromDepo;
-    const date = job.selfReturn ? [job.pickupDate || job.endDate || todayISO(), todayISO()].sort()[1] : todayISO(); // vrátenie v minulosti — kontrola dnes (A7)
+    const t0 = todayISO(), workDay = restDayNote(t0) ? nextWorkdayISO(t0) : t0; // 1.1.29 (Rado 13. 12.): v sobotu/nedeľu/sviatok kontrola na najbližší pracovný deň
+    const date = job.selfReturn ? [job.pickupDate || job.endDate || workDay, workDay].sort()[1] : workDay; // vrátenie v minulosti — kontrola dnes (A7)
     let checkerId = resolveCheckerId(dc, subs, depo, date);
     const assignments = assignmentsRef.current;
     const existing = assignments.find((a) => a.jobId === job.id && a.kind === "kontrolaStroja" && a.phase === "vratenie" && !a.cancelledAt);
@@ -13202,7 +13190,7 @@ function DispatcherApp() {
       if (existing.technicianId === checkerId && (!job.selfReturn || existing.date === date)) return;
     }
     const record = existing
-      ? { ...existing, technicianId: checkerId, date, self: !!job.selfReturn }
+      ? { ...existing, technicianId: checkerId, date: !job.selfReturn && !afterProtocolId && !existing.resolved && (existing.date || "") >= t0 ? existing.date : date, self: !!job.selfReturn } // 1.1.29: zmena checkera nemení dátum budúcej kontroly
       : { id: uid(), technicianId: checkerId, date, kind: "kontrolaStroja", phase: "vratenie", jobId: job.id, machineId: job.machineId, resolved: false, self: !!job.selfReturn, ...(afterProtocolId ? { afterProtocol: `handoverProtocols:${afterProtocolId}` } : {}) };
     // Checker má v ten deň PN/dovolenku bez zástupu — kontrola mu ide, vedúci servisu to musí vedieť (kolo 32).
     if (assignments.some((a) => a.technicianId === checkerId && a.date === date && (a.kind === "pn" || a.kind === "dovolenka"))) {
@@ -14787,8 +14775,15 @@ function DispatcherApp() {
                 onAssignDamage={(d) => setDamageAssignTarget(d)}
               />
             ) : (<>
-              <div className="quick-filters" style={{ marginBottom: 12, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>{techFilters}</div>
               <TechniciansOverview
+                techFilters={(
+                  <select value={planTechnicianFilter} onChange={(e) => setPlanTechnicianFilter(e.target.value)} aria-label="Technik">
+                    <option value="">Technik: všetci</option>
+                    {technicians.filter((t) => !t.archived).map((t) => <option key={t.id} value={t.id}>{t.skratka ? `${t.skratka} — ${t.name}` : t.name}</option>)}
+                  </select>
+                )}
+                techFilterCount={planTechnicianFilter ? 1 : 0}
+                onClearTech={() => setPlanTechnicianFilter("")}
                 technicians={technicians}
                 assignments={planAssignments}
                 machines={enrichedMachines}
@@ -37266,8 +37261,9 @@ function DamageResolutionModal({ damage, technicianById, protocolLogs, user, onC
    Servis — Prehľad: štatistika + rýchly prehľad mesiaca
    (rovnaká logika ako Prehľad Požičovne — dlaždice, klik = presmerovanie)
 --------------------------------------------------------- */
-function TechniciansOverview({ technicians, assignments, machines, damages, weeklyDuty, today, vehicleByEmployeeId, onOpenAssignment, onInspection, onProtocol, myEmployee, user, hasServiceProtocol, technicianFilter, depoFilter, setDepoFilter }) {
+function TechniciansOverview({ technicians, assignments, machines, damages, weeklyDuty, today, vehicleByEmployeeId, onOpenAssignment, onInspection, onProtocol, myEmployee, user, hasServiceProtocol, technicianFilter, depoFilter, techFilters, techFilterCount = 0, onClearTech, setDepoFilter }) {
   const [openChecks, setOpenChecks] = useState({}); // „techId|deň“ → rozbalené kontroly
+  const [q, setQ] = useState(""); // 1.1.29: Hľadať v Prehľade 5 dní (technik, stroj, firma, miesto, poznámka)
   const machineById = useMemo(() => Object.fromEntries(machines.map((m) => [m.id, m])), [machines]);
   const damageById = useMemo(() => Object.fromEntries((damages || []).map((d) => [d.id, d])), [damages]);
   const depoOptions = DEPO_OPTIONS;
@@ -37344,10 +37340,17 @@ function TechniciansOverview({ technicians, assignments, machines, damages, week
   let visibleTechnicians = technicians.filter((t) => !t.archived).sort(byPlanDepo);
   if (technicianFilter) visibleTechnicians = visibleTechnicians.filter((t) => t.id === technicianFilter);
   if (depoFilter) visibleTechnicians = visibleTechnicians.filter((t) => (t.depo || "").toLowerCase() === depoFilter.toLowerCase());
+  const terms = searchTerms(q);
+  const aHit = (a) => { const m = a.machineId ? machineById[a.machineId] : null; return terms.some((x) => textHit([m?.code, m?.model, a.stroj, a.firma, a.poznamka, assignmentLocation(a, machineById)].filter(Boolean).join(" "), x)); };
+  const nameHit = (t) => terms.some((x) => textHit(`${t.name || ""} ${t.skratka || ""}`, x));
+  if (terms.length) visibleTechnicians = visibleTechnicians.filter((t) => nameHit(t) || assignments.some((a) => a.technicianId === t.id && a.date >= today && aHit(a)));
 
   return (
     <div>
-      <div style={{ marginBottom: 14 }}><DepoSeg value={depoFilter} onChange={setDepoFilter} options={depoOptions} /></div>
+      <FilterBar className="tov-filters" search={<SearchInput placeholder="Technik, stroj, firma…" value={q} onChange={setQ} />} depo={{ value: depoFilter || "", onChange: (d) => setDepoFilter(d || ""), options: depoOptions }}
+        active={(depoFilter ? 1 : 0) + techFilterCount + (q ? 1 : 0)} onClear={() => { setDepoFilter(""); setQ(""); onClearTech?.(); }}>
+        {techFilters}
+      </FilterBar>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {visibleTechnicians.length === 0 && (
           <div className="panel" style={{ padding: 30, textAlign: "center", color: "var(--text-dim)" }}>
@@ -37371,7 +37374,7 @@ function TechniciansOverview({ technicians, assignments, machines, damages, week
             </div>
             <div className="plan5-grid" style={{ display: "grid", gridTemplateColumns: `repeat(${techDays.length}, 1fr)`, overflowX: "auto" }}>
               {techDays.map((iso, i) => {
-                const dayAssignments = assignments.filter((a) => a.technicianId === t.id && a.date === iso).sort(byKeys("createdAt"));
+                const dayAssignments = assignments.filter((a) => a.technicianId === t.id && a.date === iso && (!terms.length || nameHit(t) || aHit(a))).sort(byKeys("createdAt"));
                 const onDuty = isOnDuty(t.id, iso);
                 const dow = new Date(iso + "T00:00:00").getDay();
                 return (
@@ -46641,6 +46644,7 @@ function GlobalStyle() {
         .sp-side { margin-left: 0; }
         .sp-body { flex: 0 1 auto; }
       }
+      html, body { overscroll-behavior-y: none; } /* 1.1.29 (Rado 13. 12.): touchpad na PC (Mac) — „gumové“ posúvanie odtiahlo celú hlavičku platformy; bežné rolovanie neblokuje */
       @media (max-width: 720px), (max-width: 1000px) and (pointer: coarse) and (hover: none), (max-width: 1000px) and (max-height: 500px) {
         /* iOS "gumové" posúvanie stránky mimo obrazovku (najmä šikmým ťahom prsta) —
            len na mobile, na PC by to blokovalo bežné rolovanie kolieskom/scrollbarom. */
