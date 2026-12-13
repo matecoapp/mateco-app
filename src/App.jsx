@@ -46,13 +46,38 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.28";
+const APP_VERSION = "1.1.29";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 // „Čo je nové“: posledných 10 verzií (1.1.27, Rado 9. 12.); staršie zápisy sú v plan/CHANGELOG-archiv.js.
 const CHANGELOG = [
+  { v: "1.1.29", items: [
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "fakturant_pozicovna", "fakturant_servis", "obchodnik", "admin"], text: "Dnes: tenšia hlavička — „Dnes · dátum · depo“ a počasie vpravo v jednom riadku." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes servisu: technici jedným riadkom (pri všetkých depách súhrn po depách, pri jednom depe mená so stavom), ťuk otvorí Plán servisu. Na počítači dva stĺpce: vľavo Protokoly na posúdenie, vpravo Dnes vybaviť a pod tým Čaká. Revízie a úradné skúšky už nie sú medzi Nepridelenými tiketmi — sú v tlačidlách hore." },
+    { roles: ["veduci_technik_ba"], text: "Dnes: technici BA a NR jedným riadkom so stavom, ťuk otvorí Plán servisu." },
+    { roles: null, text: "Keď telefón sám vypne upozornenia, hore sa ukáže lišta „Upozornenia sa na tomto zariadení vypli — Zapnúť znova“; jedno ťuknutie ich zapne." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "admin"], text: "Servisné tikety sa otvárajú ako Tabuľa (Zoznam si zariadenie pamätá), s rovnakým pásom filtrov ako Zoznam. Kartička na posúdení ukazuje „Čo treba ďalej“ z protokolu technika." },
+    { roles: null, text: "Filtre na stránkach sú všade rovnaké: v sivom páse v poradí Hľadať, Depo, Stav a ďalšie filtre, Zoradiť; zapnutý filter je modrý a „Zrušiť filtre“ vráti predvolené." },
+    { roles: null, text: "Tlačidlá ako Zhrnutie, Export, Import CSV, Pridať a prepínače Zoznam / Tabuľa, Moje / Všetky sú hore vedľa nadpisu stránky." },
+    { roles: null, text: "Na telefóne je v páse pole Hľadať a tlačidlo „Filtre (N)“, ostatné voľby sú v paneli." },
+    { roles: ["admin"], text: "Audit log: tabuľka a obdobie sa vyberajú v pilulkách „Tabuľka“ a „Obdobie“." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Náhradné diely v troch krokoch: Na schválenie · Na objednanie · Objednané a dodané, s počtom pri každom. Na objednanie je tabuľka ako Excel (klik na hlavičku = stĺpec, Shift = oblasť, Ctrl+C / Ctrl+V, Ctrl+D, Späť), zoskupená podľa dodávateľa s „Kopírovať do ERP“ a „Objednať všetko“." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Objednané diely zoskupené podľa nákupnej objednávky s priebehom „dodané 1 z 3“. Potvrdiť dodanie s počtom Prišlo — keď príde menej, diel ostáva Objednané so „zostáva N ks“; tiket sa vráti na posúdenie až po celom dodaní." },
+    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Nová požiadavka na diely ako Excel: vložte viac riadkov z Excelu naraz, Určenie zadáte raz pre všetky riadky (S-131, sklad alebo EXT zákazník), popis sa doplní podľa čísla dielu a platforma upozorní, keď sa ten istý diel už objednáva." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "fakturant_servis", "admin"], text: "Tabuľa tiketov: pole Hľadať (stroj, zákazník, popis); „Čo treba ďalej“ na dva riadky, pri dokončenom servise „Poznámka technika“, celý text v karte tiketu. Fakturant servisu má predvolene Zoznam (externé na fakturáciu)." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes: dva stĺpce (Protokoly | Dnes vybaviť) len keď čakajú protokoly na posúdenie, inak jeden stĺpec; riadok technikov so Službou sa na telefóne nezlomí." },
+    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Náhradné diely: nedodané objednávky sú v „Objednané a dodané“ vždy (obdobie filtruje len celé dodané); súbežné čiastočné dodanie sa sčíta; bez signálu sa nič neukáže ako uložené; Vrátiť do objednania vymaže číslo objednávky; v páse depa aj „Bez depa“ a počty; dispečing a vedúci servisu majú predvolene všetky depá." },
+    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Vloženie z Excelu s hlavičkou priradí stĺpce podľa názvov v akomkoľvek poradí. Diel pre stroj sa pripojí k tiketu, ktorý čaká na diely — po dodaní tiket prejde na „Diely dodané“." },
+    { roles: null, text: "Pás filtrov: na tablete a užšom notebooku menej dôležité filtre pod „Ďalšie filtre ▾“, väčšie ťuknutie, menu sa zavrie po výbere aj pri posúvaní; predvolený stav nie je modrý; na telefóne „Zrušiť filtre“ v paneli." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "fakturant_pozicovna", "admin"], text: "Kalendár, Plán servisu a ERP podklady na užšom okne: depo ako výber „Depo: …“ (všetky depá dostupné), filter Stav v ERP podkladoch na každej šírke. Prepravy na telefóne: Hotovo v paneli Filtre nad spodnou lištou." },
+    { roles: ["obchodnik"], text: "Novú rezerváciu zakladáte na svoje meno (kto zastupuje, aj na zastupovaných). Na telefóne sa výber obchodníka počíta do „Filtre (N)“." },
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Nová zákazka: vyplnená nová kontaktná osoba sa uloží so zákazkou aj bez „Uložiť kontakt k zákazníkovi“." },
+    { roles: ["technik", "veduci_technik_ba", "sofer", "externy_sofer"], text: "Kontrola a protokol: ťuk na „Chýba…“ skočí rovno na chýbajúci výber (aj na telefóne na šírku); päta „Chýba“ na telefóne je nižšia. Šofér: „Hotové X z Y“ ráta dnešný vývoz aj po ukončení zákazky." },
+    { roles: ["veduci_technik_ba"], text: "Ťuk na riadok „Technici dnes (BA, NR)“ otvorí Plán servisu." },
+    { roles: null, text: "Bezpečnosť: platforma smie posielať údaje len na svoje servery (Supabase, počasie, Power Automate) — prípadný podstrčený kód nemôže odoslať prihlásenie inam." },
+  ] },
   { v: "1.1.28", items: [
     { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Protokol cudzieho stroja (externý stroj bez tiketu) už nechodí do zvončeka — je na Dnes › Na posúdenie. „Založiť externú zákazku“ ju predvyplní z protokolu a protokol k nej priradí; ak už je otvorená externá zákazka s rovnakým sériovým číslom, tlačidlo je „Priradiť k externej zákazke“. V ⋯ je Priradiť k inej externej zákazke a Bez tiketu ✓." },
     { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes › „Na posúdenie“ — jedna skupina namiesto Na uzavretie, Na kontrolu a Bez termínu. Riadok ukazuje výsledok protokolu farebne, vetu z protokolu a jedno tlačidlo: Uzavrieť / Naplánovať ďalší zásah / Objednať diely / Rozhodnúť. Ostatné voľby sú v ⋯. Klik na riadok otvorí protokol vedľa rozhodnutia. „Vzaté na vedomie“ je zrušené — rozhodnutie je zároveň potvrdenie." },
@@ -201,18 +226,6 @@ const CHANGELOG = [
     { roles: ["admin"], text: "Zamestnanci › „Hromadný mail zamestnancom“: otvorí v Outlooku mail s predmetom „Novinky v mateco Platforme“, všetci zamestnanci (bez archivovaných a externých šoférov) sú v poli Komu, telo napíšete sami. Kto nemá vyplnený mail, platforma najprv vypíše menom." },
     { text: "Nová verzia platformy sa nahrá sama: keď sa vrátite do platformy a nemáte otvorené žiadne okno ani formulár a nič nečaká na odoslanie (na PC po 10 minútach nečinnosti). Inak ostáva žltý pás „Obnoviť teraz“ ako doteraz." },
     { text: "Vyhľadávanie: servisný protokol otvorí kartu tiketu na záložke Protokoly. Tiket z karty stroja sa otvorí rovno ako karta (nie zoznam). Karta otvorená z iného okna (napr. zo Zhrnutia tiketov) sa po zavretí vráti do toho okna." },
-  ] },
-  { v: "1.1.19", items: [
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes: nová skupina „Protokol — servis nedokončený“ — protokol so stavom Čaká na diely, Nedokončené alebo Závažná porucha (aj k revízii a úradnej skúške). Tlačidlo Skontrolovať otvorí tiket, v ňom pri protokole „Vzaté na vedomie“ (zapíše sa kto a kedy) a riadok z Dnes zmizne." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes: revízia a úradná skúška po termíne bez technika je v Nepridelených tiketoch; pridelená bez ďalšieho termínu v skupine Bez termínu." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Protokol k revízii a úradnej skúške mení stav tiketu ako pri poruche (Čaká na diely, ďalší zásah, závažná porucha)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "technik", "admin"], text: "Revízie a úradné skúšky: štítok „V poruche“, ak má stroj otvorenú poruchu — najprv opraviť; v detaile tiketu aj zoznam porúch." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Servisný protokol sa dá zmazať do Koša (detail tiketu › Protokoly › Zmazať). Spracovaný fakturantom alebo s číslom faktúry nie. Stav tiketu, ktorý protokol nastavil, sa vráti; uzavretý tiket bez ďalšieho protokolu sa znova otvorí." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Papierový protokol: na karte zákazky › Protokol tlačidlá Opraviť (fotka, dátum, mená, ŠPZ) a Zrušiť papierový protokol — kým prenájom nie je spracovaný v ERP podkladoch; odovzdanie len kým stroj nie je vrátený." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Neurobené kontroly strojov z minulých dní sa ráno presúvajú na dnes o 6:00 (predtým o 4:00). Checker dostane jedno súhrnné upozornenie so zoznamom strojov namiesto jedného za každú kontrolu." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady › Ukončené prenájmy: prenájom sa ukáže až po protokole o vrátení od šoféra (predtým hneď po ukončení zákazky so štítkom „Čaká na vrátenie a kontrolu“)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "admin"], text: "Ranné upozornenia „Neurobená kontrola po vrátení“, „Zvoz bez fotiek“ a „Kontrola bez aktívneho checkera“ prídu tiež jedno súhrnné so zoznamom strojov." },
-    { roles: ["sofer", "dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "admin"], text: "Rezervácia/Protokol č.: keď ho na zákazke zmeníte, prepíše sa aj v protokole o odovzdaní a prevzatí (aj v tlači). Protokol uložený bez signálu zo staršej kópie dostane číslo zo zákazky aj na serveri." },
   ] },
 ];
 const _verNum = (v) => String(v || "0").split(".").reduce((n, x) => n * 10000 + (Number(x) || 0), 0);
@@ -2382,11 +2395,33 @@ function ObchSel({ f, salespeople, className = "" }) {
     </select>
   );
 }
+// Prázdny zoznam pri zapnutom výbere obchodníka — povedať prečo a ponúknuť všetkých (1.1.29, F3).
+const obchNarrows = (f) => !!f?.names && !f.multi; // asistentka (multi) „všetkých“ nemá — nepočíta sa do Filtre (N)
+function ObchEmptyHint({ f }) {
+  if (!f?.names) return null;
+  const who = f.multi ? `vaše${f.picked.length ? " a zastupovaných" : ""}` : f.value === f.me ? "vaše (Obchodník: ja)" : `obchodníka ${f.value}`;
+  return (
+    <div style={{ marginTop: 8 }}>
+      Zobrazujú sa len {who}.
+      {!f.multi && <button type="button" className="btn btn-outline" style={{ marginLeft: 8 }} onClick={() => f.set("")}>Všetci obchodníci</button>}
+    </div>
+  );
+}
+// Menu s position: fixed — po vykreslení zmerať a posunúť, nech ostane 16 px od pravého okraja (1.1.29, P6).
+function usePopClamp(pos, setPos, ref) {
+  useLayoutEffect(() => {
+    const el = ref.current; if (!pos || !el) return;
+    const left = Math.max(16, Math.min(pos.left, window.innerWidth - 16 - el.offsetWidth));
+    if (Math.abs(left - pos.left) > 0.5) setPos((p) => p && { ...p, left });
+  }, [pos, setPos, ref]);
+}
 // Výber viacerých (asistentka): panel je fixed — riadok filtrov na mobile sa posúva vodorovne a absolútny panel by orezal.
 function ObchMulti({ f, className = "" }) {
   const [pos, setPos] = useState(null);
   const btnRef = useRef(null);
+  const popRef = useRef(null);
   useEscClose(!!pos, setPos);
+  usePopClamp(pos, setPos, popRef);
   const open = () => { const r = btnRef.current.getBoundingClientRect(); setPos({ top: r.bottom + 6, left: Math.max(16, Math.min(r.left, window.innerWidth - 16 - 260)) }); };
   const label = `Obchodník: ja${f.picked.length ? ` + ${f.picked.length}` : ""}`;
   return (
@@ -2396,7 +2431,7 @@ function ObchMulti({ f, className = "" }) {
       {pos && (
         <>
           <div style={{ position: "fixed", inset: 0, zIndex: 200 }} onClick={() => setPos(null)} />
-          <div className="panel obch-multi-pop" role="group" aria-label="Obchodníci" style={{ position: "fixed", top: pos.top, left: pos.left, zIndex: 201 }}>
+          <div ref={popRef} className="panel obch-multi-pop" role="group" aria-label="Obchodníci" style={{ position: "fixed", top: pos.top, left: pos.left, zIndex: 201 }}>
             <label className="fck"><input type="checkbox" checked disabled /><span>ja ({f.me})</span></label>
             {f.reps.map((n) => (
               <label key={n} className="fck"><input type="checkbox" checked={!!f.since[n]} onChange={() => f.toggle(n)} /><span>{n}</span></label>
@@ -3842,6 +3877,13 @@ function mergeOnFresh(fresh, item, base, onConflict) {
       out[k] = item[k];
       continue;
     }
+    // Čiastočné dodanie dielu (1.1.29 S-02): dvaja dispečeri naraz — prírastky „Prišlo“ sa sčítajú nad čerstvým riadkom.
+    if (k === "dodaneKs" && item[k] != null && JSON.stringify(norm(item[k])) !== JSON.stringify(norm(base[k]))) {
+      const ks = Math.max(1, _num(fresh.pocetKusov) || 1);
+      out[k] = Math.min(ks, (_num(fresh[k]) || 0) + (_num(item[k]) || 0) - (_num(base[k]) || 0));
+      if (fresh.dodaneAt) out[k] = Math.max(out[k], ks);
+      continue;
+    }
     if (JSON.stringify(norm(item[k])) !== JSON.stringify(norm(base[k]))) {
       const theirs = JSON.stringify(norm(fresh[k]));
       if (!/(At|By)$/.test(k) && theirs !== JSON.stringify(norm(base[k])) && theirs !== JSON.stringify(norm(item[k]))) {
@@ -3851,6 +3893,10 @@ function mergeOnFresh(fresh, item, base, onConflict) {
       if (item[k] === undefined) delete out[k];
       else out[k] = item[k];
     }
+  }
+  if (item.dodaneKs != null && JSON.stringify(norm(item.dodaneKs)) !== JSON.stringify(norm(base.dodaneKs))) { // diel: dodané celé až súčtom oboch potvrdení
+    if (fresh.dodaneAt) { out.dodaneAt = fresh.dodaneAt; out.dodaneBy = fresh.dodaneBy ?? null; } // kolega už potvrdil celé (step153 už bežal)
+    else if (!out.dodaneAt && out.dodaneKs >= Math.max(1, _num(fresh.pocetKusov) || 1)) out.dodaneAt = new Date(serverNowMs()).toISOString();
   }
   if (conflicts.length) onConflict?.(conflicts);
   if (item._rev !== undefined || fresh._rev !== undefined) out._rev = (fresh._rev || 0) + 1;
@@ -4141,7 +4187,7 @@ function dropRecentQueuedNotifications() {
   idbGetAll("outbox").then((all) => Promise.all(all.filter((x) => x?.table === "notifications" && x.queuedAt && Date.now() - x.queuedAt < 30000)
     .map((x) => idbDelete("outbox", `notifications:${x.item?.id}`)))).then(refreshOutboxCount);
 }
-const MERGE_ON_SAVE = new Set(["jobs", "customers", "employees", "damages", "machines", "reservations", "vehicles", "partHandovers", "handoverProtocols", "assignments", "protocolLogs", "ezMeasurements", "transportNotes"]); // protokol: kancelária zo staršej kópie neprepíše práve dokončenú fázu šoféra; kontrolu checkera tiež nie (A10); prevoz: dispečer zo staršej kópie neprepíše nakládku/prevzatie checkera (1.1.26)
+const MERGE_ON_SAVE = new Set(["spareParts", "jobs", "customers", "employees", "damages", "machines", "reservations", "vehicles", "partHandovers", "handoverProtocols", "assignments", "protocolLogs", "ezMeasurements", "transportNotes"]); // protokol: kancelária zo staršej kópie neprepíše práve dokončenú fázu šoféra; kontrolu checkera tiež nie (A10); prevoz: dispečer zo staršej kópie neprepíše nakládku/prevzatie checkera (1.1.26)
 // Presun do Koša: záznam sa zmaže až po potvrdenom zápise do Koša (krátky výpadok ho inak zmazal bez Koša).
 const _trashSaved = new Map(); // id položky Koša (aj upravovaného servisného protokolu a opravy protokolu o odovzdaní) → potvrdenie zápisu (true = uložená na serveri, text = dôvod odmietnutia)
 const _trashBeforeDelete = new Map(); // "tabuľka:id" mazaného záznamu → Promise<boolean> zápisu do Koša
@@ -4658,93 +4704,9 @@ function SearchInput({ value, onChange, placeholder, style, title }) {
   );
 }
 
-// Znovupoužiteľné tlačidlo "Filtre" — schová rôzne filtre (depo, stav,
-// archivované a pod.) za jedno tlačidlo s odznakom počtu aktívnych, namiesto
-// toho, aby boli trvalo v samostatných riadkoch. activeCount > 0 tlačidlo aj
-// vizuálne zvýrazní, nech nie je ľahké zabudnúť na aktívny filter.
-function FilterPopover({ activeCount, onClear, children, label = "Filtre" }) {
-  const [open, setOpen] = useState(false);
-  const btnRef = useRef(null);
-  // minWidth:280 s "left:0" vedelo na užších obrazovkách vytiahnuť panel
-  // mimo pravý okraj (tlačidlo "Filtre" nie je vždy na začiatku riadku) —
-  // pri otvorení sa preto odmeria, koľko miesta ostáva doprava od tlačidla,
-  // a ak sa 280px nezmestí, panel sa namiesto toho zarovná napravo (right:0),
-  // nech vždy ostane celý na obrazovke.
-  const [alignRight, setAlignRight] = useState(false);
-  useLayoutEffect(() => {
-    if (!open || !btnRef.current) return;
-    const rect = btnRef.current.getBoundingClientRect();
-    setAlignRight(window.innerWidth - rect.left < 280);
-  }, [open]);
-  const [shift, setShift] = useState(0); // panel je širší ako 280 px — posun, aby nevytŕčal z obrazovky (ako GearPopover)
-  const panelRef = useRef(null);
-  useLayoutEffect(() => {
-    if (!open || !panelRef.current) { setShift(0); return; }
-    const pr = panelRef.current.getBoundingClientRect();
-    if (pr.right > window.innerWidth - 16) setShift((x) => x - (pr.right - (window.innerWidth - 16)));
-    else if (pr.left < 16) setShift((x) => x + (16 - pr.left));
-  }, [open, alignRight]);
-  useEffect(() => {
-    if (!open) return;
-    const esc = (e) => { if (e.key === "Escape") { setOpen(false); btnRef.current?.querySelector("button")?.focus(); } };
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [open]);
-  return (
-    <div className="filter-pop-wrap" style={{ position: "relative" }} ref={btnRef}>
-      <button
-        className="btn btn-outline"
-        onClick={() => setOpen((v) => !v)}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          ...(activeCount > 0 ? { background: "var(--accent-light)", color: "var(--accent)", borderColor: "var(--accent)" } : {}),
-        }}
-      >
-        {label}
-        {activeCount > 0 && (
-          <span className="count-badge">{activeCount}</span>
-        )}
-        <span style={{ opacity: 0.7, display: "inline-flex" }}><NavIcon id={open ? "sipka-hore" : "sipka-dole"} size={12} /></span>
-      </button>
-      {activeCount > 0 && (
-        <button
-          onClick={onClear}
-          style={{ background: "transparent", border: "none", color: "var(--text-dim)", fontSize: 12, marginLeft: 6, cursor: "pointer", textDecoration: "underline" }}
-        >
-          ✕ Zrušiť filtre
-        </button>
-      )}
-      {open && (
-        <>
-          <div style={{ position: "fixed", inset: 0, zIndex: 200 }} onClick={() => setOpen(false)} />
-          <div
-            className="panel filter-pop"
-            ref={panelRef}
-            style={{
-              position: "absolute",
-              transform: shift ? `translateX(${shift}px)` : undefined,
-              top: "calc(100% + 6px)",
-              left: alignRight ? "auto" : 0,
-              right: alignRight ? 0 : "auto",
-              minWidth: 280,
-              maxWidth: "calc(100vw - 32px)",
-              zIndex: 201,
-              padding: 14,
-            }}
-          >
-            {children}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 // Malé ozubené koliesko — schová ľubovoľné nastavenia (zoradenie,
-// prepínače...) za jedno ikonové tlačidlo. Na rozdiel od FilterPopover
-// vyššie (má vlastný text "Filtre" + odznak počtu) je tu triggerom len
+// prepínače...) za jedno ikonové tlačidlo. Na rozdiel od
+// tlačidla „Filtre“ (vlastný text + odznak počtu) je tu triggerom len
 // samotná ikona ⚙ — použité tam, kde by aj krátky text zaberal na mobile
 // príliš veľa miesta v riadku filtrov (napr. Kalendár požičovne).
 function GearPopover({ children, className }) {
@@ -4818,7 +4780,7 @@ function BlurInput({ value, onCommit, ...rest }) {
   const focused = useRef(false);
   const dirty = useRef(false); // uložiť len to, čo človek naozaj napísal (nie starú hodnotu, keď ju medzitým zmenil kolega)
   useEffect(() => { if (!focused.current || !dirty.current) setV(value); }, [value]);
-  const commit = () => { if (dirty.current && v !== value) onCommit(v); dirty.current = false; };
+  const commit = () => { if (dirty.current && v !== value && onCommit(v) === false) setV(value); dirty.current = false; }; // neuložené (bez signálu, neplatné) — bunka ukáže uloženú hodnotu
   return <input {...rest} data-nodirty={v === value ? "1" : undefined} value={v} onFocus={() => { focused.current = true; }} onChange={(e) => { dirty.current = true; setV(e.target.value); }}
     onBlur={() => { focused.current = false; commit(); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } }} />;
 }
@@ -5009,6 +4971,9 @@ function TabSwitcher({ options, active, onSelect, children }) {
 }
 
 // Jeden výber depa (k36): pás skratiek s „Všetky“; vzhľad pre všetky .seg[aria-label="Depo"] je v CSS (PC pás, mobil posuvný pás).
+// Voľba „Bez depa“ v páse (Náhradné diely) — "" je v páse „všetky“, preto vlastná hodnota.
+const DEPO_NONE = "__bez_depa";
+const depoLbl = (d) => (d === DEPO_NONE || !d ? "Bez depa" : DEPO_SHORT_LABELS[d] || d);
 function DepoSeg({ value, onChange, options = DEPO_OPTIONS, counts, mobSelOutside }) {
   return (
     <>
@@ -5016,7 +4981,7 @@ function DepoSeg({ value, onChange, options = DEPO_OPTIONS, counts, mobSelOutsid
     <div className={`seg${mobSelOutside ? " seg-mhide" : ""}`} role="group" aria-label="Depo">
       <button type="button" className={!value ? "on" : ""} aria-pressed={!value} onClick={() => onChange(null)}>Všetky</button>
       {options.map((d) => (
-        <button key={d} type="button" title={d} className={value === d ? "on" : ""} aria-pressed={value === d} onClick={() => onChange(value === d ? null : d)}>{DEPO_SHORT_LABELS[d] || d}</button>
+        <button key={d} type="button" title={d} className={value === d ? "on" : ""} aria-pressed={value === d} onClick={() => onChange(value === d ? null : d)}>{depoLbl(d)}{counts?.[d] ? <span className="seg-n" title="Čaká na schválenie">{counts[d]}</span> : null}</button>
       ))}
     </div>
     {!mobSelOutside && <DepoSelMob value={value} onChange={onChange} options={options} counts={counts} />}
@@ -5028,7 +4993,7 @@ function DepoSelMob({ value, onChange, options, counts, allLabel = "Všetky" }) 
   return (
     <select className="depo-sel-mob" aria-label="Depo" value={value || ""} onChange={(e) => onChange(e.target.value || null)}>
       <option value="">{allLabel}{counts && counts[""] ? ` ${counts[""]}` : ""}</option>
-      {options.map((d) => <option key={d} value={d}>{DEPO_SHORT_LABELS[d] || d || "Bez depa"}{counts && counts[d] ? ` ${counts[d]}` : ""}</option>)}
+      {options.map((d) => <option key={d} value={d}>{depoLbl(d)}{counts && counts[d] ? ` ${counts[d]}` : ""}</option>)}
     </select>
   );
 }
@@ -5061,6 +5026,122 @@ function MobileFilters({ count = 0, label = "Filtre", children, resultCount, mob
     </>
   );
 }
+/* ---------------------------------------------------------
+   1.1.29 Jednotný pás filtrov (Rado 12. 12., náčrty filtre/navrh*.png)
+   Poradie: Hľadať → Depo → | → filtre (Stav, Kde, Obchodník…) → Zoradiť → vpravo „Zrušiť filtre“ (len keď je niečo zapnuté).
+   PC ≥ 1280 px celý pás; 820–1279 px depo ako pilulka a `more` pod „Ďalšie filtre ▾“; mobil < 820 px Hľadať + „Filtre (N)“ (MobileFilters).
+   Filtre sú pilulky: <FilterPill> (menu so zaškrtávaním, obsah = existujúce tlačidlá) alebo ľubovoľný <select> (jedna voľba) —
+   v páse dostane vzhľad pilulky sám; aktívna (vybraná hodnota nie je prázdna) je modrá (--info / --info-bg).
+--------------------------------------------------------- */
+function FilterPill({ label, value, active, children, className = "", title }) {
+  const [pos, setPos] = useState(null);
+  const btnRef = useRef(null);
+  const popRef = useRef(null);
+  useEscClose(!!pos, useCallback(() => { setPos(null); btnRef.current?.focus(); }, [])); // Esc vráti fokus na pilulku (D11)
+  useEffect(() => {
+    if (!pos) return;
+    const out = (e) => { if (!popRef.current?.contains(e.target) && !btnRef.current?.contains(e.target)) setPos(null); };
+    const sc = (e) => { if (!popRef.current?.contains(e.target)) setPos(null); }; // menu je fixed — pri posúvaní stránky by ostalo visieť (F8)
+    document.addEventListener("mousedown", out);
+    window.addEventListener("scroll", sc, true);
+    return () => { document.removeEventListener("mousedown", out); window.removeEventListener("scroll", sc, true); };
+  }, [pos]);
+  usePopClamp(pos, setPos, popRef);
+  // výber položky, ktorá niečo otvorí (rýchly filter → okno), menu zavrie; prepínače (aria-pressed), vnorená pilulka a polia v label ho nechajú otvorené (P5)
+  const pick = (e) => { const b = e.target.closest("button"); if (b && !b.matches("[aria-pressed], [aria-haspopup]") && !b.closest("label")) setPos(null); };
+  // panel je fixed — pás sa na užšej obrazovke nesmie orezať (ako ObchMulti)
+  const open = () => { const r = btnRef.current.getBoundingClientRect(); setPos({ top: r.bottom + 6, left: Math.max(16, Math.min(r.left, window.innerWidth - 16 - 260)) }); };
+  return (
+    <>
+      <button type="button" ref={btnRef} className={`fpill${active ? " on" : ""} ${className}`} aria-haspopup="dialog" aria-expanded={!!pos} title={title || (value ? `${label}: ${value}` : label)} onClick={() => (pos ? setPos(null) : open())}>
+        <span className="fpill-l">{label}{value ? ":" : ""}</span>{value && <span className="fpill-v">{value}</span>}<span className="fpill-c" aria-hidden="true">▾</span>
+      </button>
+      {pos && <div ref={popRef} className="panel fpill-pop" style={{ top: pos.top, left: pos.left }} onClick={pick}>{children}</div>}
+    </>
+  );
+}
+// Pilulka so zaškrtávaním z existujúcich čipov (.fchips[aria-label=group] s aria-pressed) — items: [{ id, label, on, extra, cls }].
+function ChipsPill({ label = "Stav", group = label, items, onToggle, active }) {
+  const on = items.filter((f) => f.on);
+  return (
+    <FilterPill label={label} value={on.length ? on.map((f) => f.label).join(", ") : "nič"} active={active ?? on.length > 0}>
+      <div className="fchips" role="group" aria-label={group}>
+        {items.map((f) => (
+          <button key={f.id} type="button" className={`fchip${f.on ? " on" : ""}${f.cls ? " " + f.cls : ""}`} aria-pressed={f.on} onClick={() => onToggle(f.id)}>{f.on && "✓ "}{f.label}{f.extra}</button>
+        ))}
+      </div>
+    </FilterPill>
+  );
+}
+const sameSet = (set, arr) => set.size === arr.length && arr.every((x) => set.has(x));
+// Depo ako jedna pilulka (stredná šírka, panel Filtre na mobile).
+function DepoPillSel({ value, onChange, options = DEPO_OPTIONS, counts }) {
+  return (
+    <select className="fb-depo-sel" aria-label="Depo" value={value || ""} onChange={(e) => onChange(e.target.value || null)}>
+      <option value="">Depo: všetky{counts && counts[""] ? ` ${counts[""]}` : ""}</option>
+      {options.map((d) => <option key={d} value={d}>Depo: {depoLbl(d)}{counts && counts[d] ? ` ${counts[d]}` : ""}</option>)}
+    </select>
+  );
+}
+function FilterBar({ search, depo, children, more, moreActive = 0, sort, active = 0, onClear, onClearSheet, clearable, className = "", resultCount, noSheet }) {
+  const depoOn = depo && !!depo.value;
+  const nSheet = active;
+  const hasRest = children || more || sort;
+  const clearBtn = (fn) => <button type="button" className="fb-clear" onClick={fn}>Zrušiť filtre</button>;
+  const clear = onClear && (clearable ?? active > 0) && clearBtn(onClear);
+  // panel Filtre (telefón): „Zrušiť filtre“ vždy, keď „Filtre (N)“ hlási zapnutý filter; onClearSheet zruší aj to, čo na PC ostáva pri nadpise (Moje, Obchodník)
+  const clearSheet = onClear && active > 0 && clearBtn(onClearSheet || onClear);
+  return (
+    <div className={`fbar${noSheet ? " fb-nosheet" : ""} ${className}`}>
+      {search}
+      {depo && <span className="fb-lbl fb-wide" aria-hidden="true">Depo</span>}
+      {depo && <div className="depo-seg-wrap fb-wide"><DepoSeg value={depo.value} onChange={depo.onChange} options={depo.options} counts={depo.counts} mobSelOutside /></div>}
+      {depo && <span className={`fb-mid${depoOn ? " fb-on" : ""}`}><DepoPillSel {...depo} /></span>}
+      {depo && hasRest && <span className="fb-sep fb-inl" aria-hidden="true" />}
+      {children && <span className="fb-inl fb-flt">{children}</span>}
+      {more && <span className="fb-wide fb-flt">{more}</span>}
+      {more && <span className="fb-mid"><FilterPill label={`Ďalšie filtre${moreActive ? ` (${moreActive})` : ""}`} active={moreActive > 0} className="fb-more">{more}{sort}</FilterPill></span>}
+      {sort && <span className={`${more ? "fb-wide" : "fb-inl"} fb-flt`}>{sort}</span>}{/* pri `more` je Zoradiť na strednej šírke v „Ďalšie filtre ▾“ (miesto pre čitateľné pilulky, T N2 / P8) */}
+      {clear && <span className="fb-inl fb-clear-w">{clear}</span>}
+      {(depo || hasRest) && !noSheet && (
+        <MobileFilters mobileOnly count={nSheet} resultCount={resultCount}>
+          {depo && <DepoPillSel {...depo} />}
+          {children}{more}{sort}
+          {clearSheet}
+        </MobileFilters>
+      )}
+    </div>
+  );
+}
+// Akcie a prepínače zobrazenia obrazovky hore pri nadpise vpravo (1.1.29); `sub` = riadok vedľa nadpisu (napr. „Čaká na vás“).
+// Obal obsahu (App) dáva miesto cez PageHeadCtx; obrazovka bez hlavičky ich vykreslí na mieste.
+const PageHeadCtx = React.createContext(null);
+function PageActions({ children, sub }) {
+  const slots = React.useContext(PageHeadCtx);
+  const el = slots && (sub ? slots.sub : slots.acts);
+  return el ? createPortal(children, el) : (slots ? null : children);
+}
+// Nadpis obrazovky (h1) — viditeľný s miestom pre akcie (head), inak len pre čítačku; title null = obrazovka má vlastný h1.
+function PageHeadFrame({ head, title, children }) {
+  const [sub, setSub] = useState(null);
+  const [acts, setActs] = useState(null);
+  return (
+    <>
+      {title != null && (head
+        ? <div className="ph"><h1 className="page-h1" tabIndex={-1}>{title}</h1><span className="ph-sub" ref={setSub} /><div className="ph-acts" ref={setActs} /></div>
+        : <h1 className="sr-only" tabIndex={-1}>{title}</h1>)}
+      <PageHeadCtx.Provider value={head ? { sub, acts } : null}>{children}</PageHeadCtx.Provider>
+    </>
+  );
+}
+function PageHead({ title, children }) {
+  return (
+    <div className="ph">
+      <h1 className="page-h1">{title}</h1>
+      <div className="ph-acts">{children}</div>
+    </div>
+  );
+}
 // Kde je stroj fyzicky (žiadosť vedúceho servisu, 878): u zákazníka = odovzdaný na zákazke alebo čaká na zvoz — rovnako ako text „Depo / Zákazka“ v riadku tiketu.
 // Miesto stroja pre tikety, revízie a ÚS — jedno pravidlo všade (Rado 3. 12.): beží zákazka / zákazka skončila, vrátenie nezapísané / depo.
 function machinePlace(m) {
@@ -5076,13 +5157,14 @@ function filterWhere(list, where, machineById) {
   const counts = { depo: list.filter((d) => at(d) === "depo").length, zakaznik: list.filter((d) => at(d) === "zakaznik").length };
   return { list: where ? list.filter((d) => at(d) === where) : list, counts };
 }
-function WhereSeg({ value, onChange, counts, className = "" }) {
+// 1.1.29: „Kde je stroj“ ako pilulka s jednou voľbou v páse filtrov (V depe / U zákazníka).
+function WhereSel({ value, onChange, counts }) {
   return (
-    <div className={`seg chip-scroll ${className}`} role="group" aria-label="Kde je stroj">
-      <button type="button" className={!value ? "on" : ""} aria-pressed={!value} onClick={() => onChange(null)}>Všetko</button>
-      <button type="button" className={value === "depo" ? "on" : ""} aria-pressed={value === "depo"} onClick={() => onChange(value === "depo" ? null : "depo")}>V depe <span className="tnum">{counts.depo}</span></button>
-      <button type="button" className={value === "zakaznik" ? "on" : ""} aria-pressed={value === "zakaznik"} onClick={() => onChange(value === "zakaznik" ? null : "zakaznik")}>U zákazníka <span className="tnum">{counts.zakaznik}</span></button>
-    </div>
+    <select aria-label="Kde je stroj" value={value || ""} onChange={(e) => onChange(e.target.value || null)}>
+      <option value="">Kde: všetko</option>
+      <option value="depo">Kde: V depe {counts.depo}</option>
+      <option value="zakaznik">Kde: U zákazníka {counts.zakaznik}</option>
+    </select>
   );
 }
 // Depá v poradí DEPO_OPTIONS (BA, NR, ZV, ZA, PO, EXT), iné hodnoty za nimi abecedne.
@@ -5978,11 +6060,26 @@ const closeOwnModal = (e) => e.currentTarget.closest(".modal-panel")?.querySelec
 function FormFoot({ missing, progress, left, cancel = true, confirm, children }) {
   const [tried, onTry] = useSaveTry();
   const has = missing?.length > 0;
+  const ref = useRef(null);
+  // 1.1.29: scroll-padding okna = skutočná výška päty a lepkavej hlavičky (fokus aj „Chýba“ skok končia medzi nimi).
+  useEffect(() => {
+    const f = ref.current, ov = f?.closest(".modal-overlay");
+    if (confirm || !ov || typeof ResizeObserver === "undefined") return;
+    const bar = f.closest(".modal-panel")?.querySelector(".modal-toolbar");
+    const set = () => {
+      ov.style.setProperty("--ff-bot", `${f.offsetHeight + 12}px`);
+      ov.style.setProperty("--ff-top", `${bar && getComputedStyle(bar).position === "sticky" ? bar.offsetHeight + 8 : 0}px`);
+    };
+    const ro = new ResizeObserver(set);
+    ro.observe(f); if (bar) ro.observe(bar);
+    set();
+    return () => ro.disconnect();
+  }, [confirm]);
   // B5 (1.0.875): hlavné tlačidlo je pri chýbajúcich údajoch aktívne (aj pre klávesnicu) — klik nič neuloží, ukáže čo chýba a skočí na pole.
   const kids = has ? React.Children.map(children, (c) => (React.isValidElement(c) && c.type === "button" && c.props.disabled && /\bbtn-accent\b/.test(c.props.className || "")
     ? React.cloneElement(c, { disabled: false, onClick: undefined, "data-incomplete": true }) : c)) : children;
   return (
-    <div className={`job-form-foot${confirm ? " ff-confirm" : ""}${tried && has ? " ff-tried" : ""}`}>
+    <div ref={ref} className={`job-form-foot${confirm ? " ff-confirm" : ""}${tried && has ? " ff-tried" : ""}`}>
       {left}
       <MissPill missing={missing} tried={tried} progress={progress} />
       <div className="ff-btns" onClick={has ? onTry : undefined}>
@@ -6045,6 +6142,8 @@ function showMiss(panel, at) {
   if (typeof at === "number") t = panel?.querySelector(`.fstep[data-step="${at}"] ~ [data-miss], .fstep[data-step="${at}"] ~ * [data-miss]`);
   else if (typeof at === "string") { const w = panel?.querySelector(at); t = w && (w.matches("[data-miss]") ? w : w.querySelector("[data-miss]") || w); }
   if (!t) return;
+  // 1.1.29: najvnútornejšie chýbajúce (ovládač závažnosti, popis), nie celý bod — bod býva vyšší než viditeľná časť okna na šírku.
+  for (let c = t.querySelector("[data-miss]"); c; c = c.querySelector("[data-miss]")) t = c;
   panel.querySelectorAll("[data-miss-hit]").forEach((x) => x.removeAttribute("data-miss-hit"));
   t.setAttribute("data-miss-hit", "");
   t.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -6058,7 +6157,7 @@ function MissPill({ missing, tried, progress }) {
     const go = (at) => (e) => showMiss(e.currentTarget.closest(".modal-panel"), at);
     return (
       <span className={`miss-pill pf-miss${tried ? "" : " miss-soft"}`} role={tried ? "status" : undefined}>
-        Chýba: {missing.map((m, i) => <React.Fragment key={i}>{i > 0 && ", "}{jump(m) ? <button type="button" className="miss-go" onClick={go(m.at)}>{m.label}</button> : m}</React.Fragment>)}
+        <span className="miss-list">Chýba: {missing.map((m, i) => <React.Fragment key={i}>{i > 0 && ", "}{jump(m) ? <button type="button" className="miss-go" onClick={go(m.at)}>{m.label}</button> : m}</React.Fragment>)}</span>
         {" "}<button type="button" className="miss-go miss-show" onClick={go(missing.find(jump).at)}>Ukázať</button>
       </span>
     );
@@ -6391,6 +6490,7 @@ function DispatcherApp() {
   const [externaSummaryOpen, setExternaSummaryOpen] = useState(false); // Zhrnutie — Externé servisné zákazky
   const [jobCardNonce, setJobCardNonce] = useState(0); // klik na upozornenie k už otvorenej karte zákazky → prepne záložku
   const [highlightDamageId, setHighlightDamageId] = useState(null); // "rozsvietený" záznam po kliknutí na notifikáciu
+  const [sparePartFocus, setSparePartFocus] = useState(null); // 1.1.29: diel z upozornenia → jeho krok
   const [sparePartsTargetDepo, setSparePartsTargetDepo] = useState(null); // po kliknutí na notifikáciu o diele — na ktoré depo sa prepne
   const [tabTarget, setTabTarget] = useState(null); // záložka v cieľovej obrazovke (dlaždica na Dnes → ERP protokoly, výdaje Na fakturáciu)
   const [highlightLocation, setHighlightLocation] = useState(null); // { module, view } — kam sa dá vrátiť z plávajúcej pripomienky
@@ -6399,7 +6499,8 @@ function DispatcherApp() {
   const [highlightTransportId, setHighlightTransportId] = useState(null); // "<jobId>-vyvoz"/"-zvoz" — zvýraznená preprava po kliknutí na notifikáciu
   const [damageAssignTarget, setDamageAssignTarget] = useState(null); // damage object
   // Servisné tikety: Zoznam / Tabuľa (1.1.28 tikety) — voľba sa pamätá v zariadení
-  const [ticketMode, setTicketModeRaw] = useState(() => { try { return localStorage.getItem("tikety_rezim") || "zoznam"; } catch { return "zoznam"; } });
+  const ticketModeStored = () => { try { const v = localStorage.getItem("tikety_rezim"); return v === "zoznam" || v === "tabula" ? v : ""; } catch { return ""; } }; // 1.1.29: Tabuľa predvolene (fakturant servisu Zoznam — externé na fakturáciu)
+  const [ticketMode, setTicketModeRaw] = useState(ticketModeStored);
   const setTicketMode = (m) => { setTicketModeRaw(m); try { localStorage.setItem("tikety_rezim", m); } catch { /* súkromné okno */ } };
   const [completeRevisionTarget, setCompleteRevisionTarget] = useState(null); // revision damage object
   const [completeUradnaSkuskaTarget, setCompleteUradnaSkuskaTarget] = useState(null); // úradná skúška damage object
@@ -7472,6 +7573,7 @@ function DispatcherApp() {
   // načítaní stránky bez interakcie často aj tak samé zamietnu.
   const [pushEnabled, setPushEnabled] = useState(false);
   const [showPushSoftPrompt, setShowPushSoftPrompt] = useState(false);
+  const [pushLost, setPushLost] = useState(false); // 1.1.29: iPhone zahodil odber a tichá obnova bez ťuknutia nejde — lišta „Zapnúť znova“
   // Service worker aj bez PushManager (Safari na iPhone mimo plochy) — offline cache.
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -7488,6 +7590,7 @@ function DispatcherApp() {
         if (!sub && Notification.permission === "granted" && localStorage.getItem("mateco_push_on") === currentUser.id) {
           const reg = await navigator.serviceWorker.ready;
           sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) }).catch(() => null);
+          if (!sub) { try { if (!localStorage.getItem("mateco_push_lost_at")) localStorage.setItem("mateco_push_lost_at", new Date().toISOString()); } catch { /* súkromné okno */ } setPushLost(true); } // začiatok výpadku na diagnostiku (bez SQL); zmaže ho až úspešné zapnutie
         }
         if (!sub) return setPushEnabled(false);
         const on = () => { try { localStorage.setItem("mateco_push_on", currentUser.id); } catch { /* súkromné okno */ } setPushEnabled(true); };
@@ -7561,8 +7664,9 @@ function DispatcherApp() {
         ({ error } = await save(sub));
       }
       if (error) throw error;
-      try { localStorage.setItem("mateco_push_on", currentUser.id); } catch { /* súkromné okno */ }
+      try { localStorage.setItem("mateco_push_on", currentUser.id); localStorage.removeItem("mateco_push_lost_at"); } catch { /* súkromné okno */ }
       setPushEnabled(true);
+      setPushLost(false);
     } catch (e) {
       console.error("Zapnutie push notifikácií zlyhalo", e);
       showNotice("Upozornenia sa nepodarilo zapnúť. Skúste to znova.");
@@ -7577,6 +7681,7 @@ function DispatcherApp() {
       const reg = await navigator.serviceWorker.getRegistration();
       const sub = await reg?.pushManager.getSubscription();
       try { localStorage.removeItem("mateco_push_on"); } catch { /* súkromné okno */ }
+      setPushLost(false);
       if (sub) {
         await supabase.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
         await sub.unsubscribe();
@@ -9180,7 +9285,8 @@ function DispatcherApp() {
   function navigateFromNotification(link, notif) {
     if (!link) return;
     // Technik: dnešná (aj zmeškaná) úloha z Plánu/EZ → „Dnes“ (v telefóne), budúca ostáva v Pláne.
-    if (["technik", "veduci_technik_ba"].includes(effectiveUser?.role) && link.module === "servis" && ["plan", "ez_merania"].includes(link.view) && (link.plannerDate || link.taskDate) && (link.plannerDate || link.taskDate) <= todayISO()) {
+    // Výnimka: riadok „Technici dnes“ (keepPlan) chce Plán servisu, nie Dnes.
+    if (["technik", "veduci_technik_ba"].includes(effectiveUser?.role) && !link.keepPlan && link.module === "servis" && ["plan", "ez_merania"].includes(link.view) && (link.plannerDate || link.taskDate) && (link.plannerDate || link.taskDate) <= todayISO()) {
       link = { ...link, module: "dnes", view: "dnes", plannerDate: null };
     }
     // Šofér nemá Zákazky ani kartu zákazky (číslo protokolu z ERP) — upozornenie ho zavedie do Prepráv.
@@ -9205,12 +9311,13 @@ function DispatcherApp() {
     if (canNavTo(link.module, link.view)) {
       setModule(link.module);
       setView(link.view);
+      if (link.module === "servis" && (link.view === "poskodenia" || link.view === "externe") && ("depo" in link || link.damageId)) setTicketModeRaw("zoznam"); // 1.1.29: odkaz na depo / konkrétny tiket (Dnes, upozornenie) → Zoznam, voľba sa neukladá
     } else if (link.module !== "administrativa") {
       setModule("dnes");
     }
     if (link.openUser && isAdminUser(effectiveUser)) setShowUserAdmin(typeof link.openUser === "string" ? link.openUser : true); // „Nový účet čaká na rolu“ (step115) — hľadanie podľa e-mailu
     if (link.partHandoverId) { setPartHandoverFocusId(link.partHandoverId); flashById("ph-" + link.partHandoverId); }
-    if (link.partId) flashById("sp-" + link.partId);
+    if (link.partId) { setSparePartFocus({ id: link.partId, n: Date.now() }); flashById("sp-" + link.partId); } // 1.1.29: prepne aj na krok dielu
     if (link.ezMeasurementId && link.view === "ez_merania") setEzFocus({ id: link.ezMeasurementId, n: Date.now() });
     if (link.damageId) {
       // Z upozornenia rovno detail tiketu; zvýraznenie v zozname len keď detail netreba (karta stroja) alebo tiket už nie je.
@@ -10062,6 +10169,16 @@ function DispatcherApp() {
   // priradeniu ak sa dá, inak aspoň k stroju (sekcia "Ostatné protokoly"). Externé
   // stroje (bez zhody v našej databáze) sa ignorujú — nemajú kam sa priradiť.
   // Výsledok „Dodať diely“ v protokole → žiadosti v Náhradných dieloch, rovnaké pravidlá ako žiadosť technika (depo, stav).
+  // Upozornenie žiadateľovi „objednané“ — pri Objednať v Náhradných dieloch až po uplynutí „Späť“ (1.1.29 S-07).
+  function notifySparePartOrdered(p, attach) {
+    pushNotification({ ...(attach ? { attachTo: p.id } : null),
+      kind: "spare_parts",
+      userName: p.requestedBy,
+      title: "Náhradný diel objednaný",
+      message: `${p.cisloDielu} — ${p.popisDielu}: objednané.`,
+      link: { module: "servis", view: "diely", depo: p.depo, partId: p.id },
+    });
+  }
   // Id podľa protokolu — opakované spracovanie (fronta bez signálu) nevytvorí duplicitu.
   function requestProtocolParts(record, parts) {
     const canManage = can(effectiveUser, "sparepart_manage");
@@ -13990,6 +14107,7 @@ function DispatcherApp() {
   _ticketFlow.f = mkTicketFlow(protocolLogs, assignments, today, hasServiceProtocol); // 1.1.28 tikety: jeden stav pre kartu, zoznam, tabuľu, detail
   const isCloseReady = (d) => !!d && TICKET_CLOSE_TYPES.has(d.type) && _ticketFlow.f(d)?.state === "posudenie";
   const boardOk = isAdminUser(effectiveUser) || [...SRV_OFFICE_ROLES, "veduci_technik_ba"].includes(effectiveUser?.role); // tabuľa tiketov len servisu
+  const tMode = ticketMode || (effectiveUser?.role === "fakturant_servis" ? "zoznam" : "tabula");
   // Etapa 3: počty v menu — „Dnes“ (čo čaká), Prepravy bez šoféra, Náhradné diely, Podklady (ERP).
   const navCounts = (() => {
     const r = effectiveUser?.role;
@@ -14037,7 +14155,7 @@ function DispatcherApp() {
 
   const navModules = buildNavModules(effectiveUser, 0, myEmployee, navCounts);
   const navGo = async (m, v) => { if (v === "pouzivatelia") return setShowUserAdmin(true); if (v === "export") return setShowExport(true); // položky menu, ktoré len otvoria okno (S18)
-    if (_leaveGuard && !(await _leaveGuard())) return; setModule(m); setView(v); window.scrollTo(0, 0); }; // nová obrazovka od začiatku (nie posunutá ako predošlá)
+    if (_leaveGuard && !(await _leaveGuard())) return; if (m === "servis" && v === "poskodenia") setTicketModeRaw(ticketModeStored()); setModule(m); setView(v); window.scrollTo(0, 0); }; // nová obrazovka od začiatku (nie posunutá ako predošlá)
   const navPickDoc = (m, st) => { if (!st.url) setModule(m); pickDocumentsSubView(st); };
   // R7: obchodník predaja má vlastné „+ Nová príprava na predaj“; v „+ Nové ▾“ má len Nahlásiť poruchu a Novú prípravu (Rado 2. 12.)
   const hasMobileBar = !!effectiveUser && effectiveUser.role !== "nezaradeny"; // obchodník predaja: Príprava na predaj + Stroje (Rado 26a)
@@ -14170,6 +14288,13 @@ function DispatcherApp() {
         </div>
       )}
 
+      {pushLost && !pushEnabled && (
+        <div className="sync-strip push-lost" role="status">
+          <span>Upozornenia sa na tomto zariadení vypli</span>
+          <button type="button" className="btn btn-ghost" style={{ minHeight: 36, padding: "2px 10px", fontSize: 14 }} onClick={enablePush}>Zapnúť znova</button>
+        </div>
+      )}
+
       {newVersionAvailable && (
         <div role="status" style={{ background: "var(--warn-bg)", borderBottom: "2px solid var(--warn)", color: "var(--warn)", padding: "8px 24px", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <span style={{ fontSize: 13, display: "flex", alignItems: "center", gap: 8 }}>
@@ -14218,7 +14343,8 @@ function DispatcherApp() {
         tabIndex={-1}
       >
         {/* Nadpis obrazovky pre čítačku, kde obrazovka nemá vlastný viditeľný h1 (1.1.0, D-09). */}
-        {!OWN_H1_VIEWS.has(view) && <h1 className="sr-only" tabIndex={-1}>{navModules.flatMap((m) => m.tabs.map((t) => ({ ...t, mod: m.id }))).find((t) => t.mod === module && (t.group || [t.id]).includes(view))?.label || "Platforma mateco"}</h1>}
+        {/* 1.1.29: obrazovky so zoznamom majú viditeľný nadpis s akciami vpravo (Zhrnutie, Export, Nový…, Zoznam/Tabuľa, Moje/Všetky) */}
+        <PageHeadFrame head={!OWN_H1_VIEWS.has(view) && HEAD_VIEWS.has(view) && module !== "dnes"} title={OWN_H1_VIEWS.has(view) ? null : navModules.flatMap((m) => m.tabs.map((t) => ({ ...t, mod: m.id }))).find((t) => t.mod === module && (t.group || [t.id]).includes(view))?.label || "Platforma mateco"}>
         {module === "dnes" && !DNES_ROLES.includes(effectiveUser?.role) && (
           <TodayOffice {...todayOfficeProps}          />
         )}
@@ -14468,9 +14594,7 @@ function DispatcherApp() {
         )}
 
         {module === "poziciovna" && view === "prepravy" && canDriverReport && (
-          <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
-            <button className="btn btn-ghost" onClick={() => setShowDriverReport(true)}>Výkaz externých šoférov</button>
-          </div>
+          <PageActions><button className="btn btn-outline" onClick={() => setShowDriverReport(true)}>Výkaz externých šoférov</button></PageActions>
         )}
         {module === "poziciovna" && view === "prepravy" && (
           <TransportsOverview
@@ -14613,7 +14737,7 @@ function DispatcherApp() {
                 aria-label="Technik"
                 style={{ minWidth: 200, height: 40, fontSize: 14, padding: "0 10px", borderRadius: 8, border: "1px solid var(--control-line)", background: "var(--panel)" }}
               >
-                <option value="">— všetci technici —</option>
+                <option value="">Technik: všetci</option>
                 {technicians.filter((t) => !t.archived).map((t) => (
                   <option key={t.id} value={t.id}>{t.skratka ? `${t.skratka} — ${t.name}` : t.name}</option>
                 ))}
@@ -14689,14 +14813,16 @@ function DispatcherApp() {
         {module === "servis" && (view === "poskodenia" || view === "externe" || (view === "predaj" && SALE_VIEW_ROLES.includes(effectiveUser?.role))) && (<>
           {(() => { // rozpis čísla „Servisné tikety“ z menu (1.1.0, fix12)
             const t = navCounts.tikety, parts = [["Požičovňa", t.pozicovna], ["Externé", t.externe], ["Príprava", t.predaj], ["Na posúdenie", t.posudenie]].filter(([, n]) => n > 0);
-            return parts.length > 0 && <div className="tnum" role="status" title="Nepridelené tikety a prípravy na predaj, tikety s protokolom na posúdenie" style={{ fontSize: 13, color: "var(--text-dim)", margin: "-4px 0 6px" }}>Čaká na vás: <b style={{ color: "var(--text)" }}>{parts.map(([l, n]) => `${l} ${n}`).join(" · ")}</b></div>;
+            return parts.length > 0 && <PageActions sub><span className="tnum" role="status" title="Nepridelené tikety a prípravy na predaj, tikety s protokolom na posúdenie">Čaká na vás: <b style={{ color: "var(--text)" }}>{parts.map(([l, n]) => `${l} ${n}`).join(" · ")}</b></span></PageActions>;
           })()}
           {boardOk && (
+            <PageActions>
             <div className="seg tb-mode" role="group" aria-label="Zobrazenie tiketov">
-              {[["zoznam", "Zoznam"], ["tabula", "Tabuľa"]].map(([k, l]) => <button key={k} type="button" className={ticketMode === k ? "on" : ""} aria-pressed={ticketMode === k} onClick={() => setTicketMode(k)}>{l}</button>)}
+              {[["zoznam", "Zoznam"], ["tabula", "Tabuľa"]].map(([k, l]) => <button key={k} type="button" className={tMode === k ? "on" : ""} aria-pressed={tMode === k} onClick={() => setTicketMode(k)}>{l}</button>)}
             </div>
+            </PageActions>
           )}
-          {boardOk && ticketMode === "tabula" ? (
+          {boardOk && tMode === "tabula" ? (
             <TicketBoard damages={allDamages} machineById={enrichedMachineById} technicianById={technicianByIdTop} today={today} onOpen={(d) => setServiceEventDetail(d)} />
           ) : (<>
           <TabSwitcher
@@ -14830,6 +14956,8 @@ function DispatcherApp() {
             today={today}
             targetDepo={sparePartsTargetDepo}
             onTargetDepoConsumed={() => setSparePartsTargetDepo(null)}
+            focusPart={sparePartFocus}
+            damages={allDamages}
             onAdd={(items) => {
               const canManage = can(effectiveUser, "sparepart_manage");
               if (!canManage && !can(effectiveUser, "sparepart_request")) return;
@@ -14924,26 +15052,20 @@ function DispatcherApp() {
             }}
             onRestore={(id) => can(effectiveUser, "sparepart_manage") && sparePartInMyDepos(id) && persistSpareParts((spareParts) => spareParts.map((p) => (p.id === id ? { ...p, stav: SPAREPART_STAV.CAKA_NA_OBJEDNANIE, rejectionReason: "" } : p)))}
             onDelete={(id) => can(effectiveUser, "sparepart_manage") && sparePartInMyDepos(id) && askDelete("túto položku", () => persistSpareParts((spareParts) => spareParts.filter((p) => p.id !== id)))}
-            onUpdate={(id, patch) => {
-              if (!can(effectiveUser, "sparepart_manage") || !sparePartInMyDepos(id)) return;
+            onUpdate={(id, patch, { quiet } = {}) => {
+              if (!can(effectiveUser, "sparepart_manage") || !sparePartInMyDepos(id)) return false;
               const p = spareParts.find((x) => x.id === id);
-              if (patch.dodaneAt) patch = { ...patch, dodaneBy: currentUser?.name || "" }; // Dodané (1.1.3) — kto
-              persistSpareParts((spareParts) => spareParts.map((x) => (x.id === id ? { ...x, ...patch } : x)));
+              if (patch.dodaneAt || patch.dodaneKs) patch = { ...patch, dodaneBy: currentUser?.name || "" }; // Dodané (1.1.3) — kto; aj čiastočné (dodané celé môže dokončiť zlúčenie dvoch potvrdení)
+              if (persistSpareParts((spareParts) => spareParts.map((x) => (x.id === id ? { ...x, ...patch } : x))) === false) return false; // bez signálu — nič sa neuložilo (1.1.29 S-04)
               // Zrušené „Dodané“ (omyl) — tiket, ktorý sa tým prepol na „Diely dodané — naplánovať“, znova čaká na diely (kolo 1.1.4, T1).
               if (patch.dodaneAt === null && p?.dodaneAt && p.damageId) {
                 const dmg = allDamages.find((d) => d.id === p.damageId);
                 if (dmg && !dmg.resolved && dmg.stav === "diely_dodane") persistDamages((ds) => ds.map((d) => (d.id === dmg.id ? { ...d, stav: "caka_diely", stavAt: new Date(serverNowMs()).toISOString(), _rev: (d._rev || 0) + 1 } : d)));
               }
-              if (p?.requestedBy && patch.stav === SPAREPART_STAV.OBJEDNANE && p.stav !== SPAREPART_STAV.OBJEDNANE) {
-                pushNotification({ attachTo: id,
-                  kind: "spare_parts",
-                  userName: p.requestedBy,
-                  title: "Náhradný diel objednaný",
-                  message: `${p.cisloDielu} — ${p.popisDielu}: objednané.`,
-                  link: { module: "servis", view: "diely", depo: p.depo, partId: p.id },
-                });
-              }
+              if (!quiet && p?.requestedBy && patch.stav === SPAREPART_STAV.OBJEDNANE && p.stav !== SPAREPART_STAV.OBJEDNANE) notifySparePartOrdered(p, true);
+              return true;
             }}
+            onNotifyOrdered={(ids) => ids.forEach((id) => { const p = (sparePartsRef.current || []).find((x) => x.id === id); if (p?.stav === SPAREPART_STAV.OBJEDNANE && p.requestedBy) notifySparePartOrdered(p); })}
             onImport={(items) =>
               persistSpareParts((spareParts) => [...spareParts,
                 ...items.map((item) => ({
@@ -15226,6 +15348,7 @@ function DispatcherApp() {
           <AuditLogView profiles={profiles} employees={employees} machines={machines} jobs={jobs} damages={damages} customers={customers} onOpen={handleSearchNavigate} />
         )}
         {module === "administrativa" && view === "stav" && isAdminUser(effectiveUser) && <PlatformStatusView profiles={profiles} employees={employees} onGo={navGo} onOpenUser={(p) => setShowUserAdmin(p.email || p.name || true)} />}
+        </PageHeadFrame>
       </main>
       </div>
 
@@ -17967,14 +18090,14 @@ function TrashView({ trash, damages, currentUser, onRestore, onPermanentDelete, 
 
   return (
     <div>
-      <div className="tbar">
-        <select aria-label="Typ záznamu" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} style={{ minHeight: 40 }}>
-          <option value="all">Všetky typy</option>
+      <FilterBar noSheet active={typeFilter !== "all" ? 1 : 0} onClear={() => setTypeFilter("all")}>
+        <select aria-label="Typ záznamu" value={typeFilter === "all" ? "" : typeFilter} onChange={(e) => setTypeFilter(e.target.value || "all")}>
+          <option value="">Všetky typy</option>
           {availableTypes.map((t) => (
             <option key={t} value={t}>{TRASH_TYPE_LABELS[t] || t}</option>
           ))}
         </select>
-      </div>
+      </FilterBar>
       <div className="panel jobs-wrap" style={{ boxShadow: "none", borderRadius: 12 }}>
         <table className="table-cards jobs-table">
           <thead>
@@ -18446,6 +18569,8 @@ function GlobalSearch({ searchIndex, onNavigate }) {
 // (SideMenu) a spodnou lištou na mobile (MobileTabBar),
 // nech sa tabuľka záložiek nemusí udržiavať na dvoch miestach naraz.
 // Obrazovky s vlastným viditeľným nadpisom <h1> (ostatným ho dopĺňa obal obsahu ako skrytý text — 1.1.0, D-09).
+// 1.1.29: obrazovky s viditeľným nadpisom z menu a akciami vpravo (PageActions) — obal obsahu.
+const HEAD_VIEWS = new Set(["diely", "jobs", "prepravy", "poskodenia", "externe", "predaj", "revizie", "uradne_skusky", "dashboard", "drivers", "customers", "ez_merania", "erp"]);
 const OWN_H1_VIEWS = new Set(["dnes", "dokumenty", "erp_pozicovna", "kos", "zamestnanci", "auta", "modely", "checkeri", "audit", "stav"]);
 // ── Počty v menu (1.1.0, fix12) — ten istý výpočet ukazuje aj cieľová obrazovka (žiadne „ghost“ číslo). ──
 // Rezervácia čakajúca na schválenie, ktorá ešte neuplynula (Zákazky › „Rezervácie čakajúce na schválenie“).
@@ -20404,7 +20529,6 @@ function Dashboard({
     setStatusFilter("all");
     setShowArchived(false);
   }
-  const STATUS_LABELS = { free: "Voľné", active: "Na zákazke", awaitingOut: "Čaká na vývoz", awaitingPickup: "Čaká na zvoz", broken: "V poruche", prep: "V príprave", overdue: "Po termíne" };
   const tileFilter = (id) => ({ on: statusFilter === id, onClick: () => setStatusFilter(statusFilter === id ? "all" : id) });
 
   return (
@@ -20421,41 +20545,11 @@ function Dashboard({
         <StatCard label="⚠ Po termíne" value={stats.overdue} color={stats.overdue > 0 ? "var(--warn)" : undefined} {...tileFilter("overdue")} />
       </div>
 
-      <div className="tbar mbar">
-        <SearchInput placeholder="Stroj, zákazník… (viac oddeľte čiarkou)" value={search} onChange={setSearch} style={{ minWidth: 300 }} />
-        <FilterPopover activeCount={activeFilterCount} onClear={clearFilters}>
-          <div style={{ marginBottom: 12 }}>
-            <div style={{ fontSize: 13, color: "var(--text-dim)", marginBottom: 6 }}>Stav</div>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: "100%" }}>
-              <option value="all">Všetky stavy</option>
-              <option value="free">Voľné</option>
-              <option value="active">Na zákazke</option>
-              <option value="awaitingOut">Čaká na vývoz</option>
-              <option value="awaitingPickup">Čaká na zvoz</option>
-              <option value="broken">V poruche</option>
-              <option value="prep">V príprave</option>
-              <option value="overdue">Po termíne</option>
-            </select>
-          </div>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14 }}>
-            <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-            Zobraziť archivované
-          </label>
-        </FilterPopover>
-        <div className="depo-seg-wrap"><DepoSeg value={depoFilter} onChange={setDepoFilter} options={depoOptions} /></div>
-        {statusFilter !== "all" && <>
-          <span className="fchip on">{STATUS_LABELS[statusFilter]}<button type="button" className="fchip-x" aria-label={`Zrušiť filter ${STATUS_LABELS[statusFilter]}`} onClick={() => setStatusFilter("all")}>×</button></span>
-          <span role="status" style={{ fontSize: 14, color: "var(--text-dim)" }}>{visibleMachines.length} z {plural(stats.total, "stroja", "strojov", "strojov")}</span>
-        </>}
-        <div style={{ flex: 1 }} />
-        {can(user, "machine_import_csv") && (
-          <button className="btn btn-outline who-hide-mobile" onClick={onImport}>Import CSV</button>
-        )}
-        {can(user, "machine_import_csv") && (
-          <button className="btn btn-outline who-hide-mobile" onClick={onExportCsv}>Export CSV</button>
-        )}
+      <PageActions>
+        {can(user, "machine_import_csv") && <button className="btn btn-outline who-hide-mobile" onClick={onImport}>Import CSV</button>}
+        {can(user, "machine_import_csv") && <button className="btn btn-outline who-hide-mobile" onClick={onExportCsv}>Export CSV</button>}
         {can(user, "machine_add") && (
-          <button className="btn btn-accent mbar-act" onClick={onAddMachine} aria-label="Pridať stroj">+<span className="who-hide-mobile"> Pridať stroj</span></button>
+          <button className="btn btn-accent" onClick={onAddMachine} aria-label="Pridať stroj">+<span className="who-hide-mobile"> Pridať stroj</span></button>
         )}
         <span className="who-hide-mobile">
           <KebabMenu label="⋯" name="Ďalšie akcie" actions={[
@@ -20469,7 +20563,29 @@ function Dashboard({
             can(user, "machine_clear_all") && { label: "Vymazať všetky stroje", danger: true, onClick: onClearAll },
           ]} />
         </span>
-      </div>
+      </PageActions>
+      <FilterBar
+        search={<SearchInput placeholder="Stroj, zákazník… (viac oddeľte čiarkou)" value={search} onChange={setSearch} />}
+        depo={{ value: depoFilter, onChange: setDepoFilter, options: depoOptions }}
+        active={activeFilterCount + (depoFilter ? 1 : 0)}
+        onClear={() => { clearFilters(); setDepoFilter(null); }}
+      >
+        <select aria-label="Stav" value={statusFilter === "all" ? "" : statusFilter} onChange={(e) => setStatusFilter(e.target.value || "all")}>
+          <option value="">Stav: všetky</option>
+          <option value="free">Voľné</option>
+          <option value="active">Na zákazke</option>
+          <option value="awaitingOut">Čaká na vývoz</option>
+          <option value="awaitingPickup">Čaká na zvoz</option>
+          <option value="broken">V poruche</option>
+          <option value="prep">V príprave</option>
+          <option value="overdue">Po termíne</option>
+        </select>
+        <label className={`fpill${showArchived ? " on" : ""}`}>
+          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+          Zobraziť archivované
+        </label>
+        {statusFilter !== "all" && <span role="status" style={{ fontSize: 14, color: "var(--text-dim)", whiteSpace: "nowrap" }}>{visibleMachines.length} z {plural(stats.total, "stroja", "strojov", "strojov")}</span>}
+      </FilterBar>
 
       <div className="panel jobs-wrap" style={{ boxShadow: "none", borderRadius: 12 }}>
         <table className="table-cards jobs-table tc900">
@@ -20710,67 +20826,56 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
   return (
     <div>
       <div className="erp-sticky" ref={erpStickyRef}>
-      <div className="mbar jobs-bar" style={{ display: "flex", gap: 10, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
-        <DepoSelMob value={depoFilter} onChange={setDepoFilter} options={depoOptions} />
-        <SearchInput placeholder="Hľadať stroj, zákazníka…" value={search} onChange={setSearch} style={{ minWidth: 220 }} />
-        <div className="jobs-filt chip-scroll mbar-row2">
-        {isMyselfObchodnik && <ObchSel f={obchF} salespeople={salespeople} />}
-        {hasMineToggle && mineOnly && <button type="button" className="fchip on fchip-mob" onClick={() => setMineOnly(false)} aria-label="Zrušiť filter Len moje, zobraziť všetky zákazky">Len moje <span aria-hidden="true">✕</span></button>}
-        <div className="fchips" role="group" aria-label="Stav zákazky">
-          {filterButtons.map((f) => (
-            <button key={f.id} type="button" className={`fchip${activeFilters.has(f.id) ? " on" : ""}`} aria-pressed={activeFilters.has(f.id)} onClick={() => toggleFilter(f.id)}>
-              {activeFilters.has(f.id) && "✓ "}{f.label}<span className="seg-n">{bucketCount(f.id)}</span>
-            </button>
-          ))}
-        </div>
-        {/* 1.1.28 (D1): na PC depo ako výber — filtre sa zmestia do jedného riadku; mobil má tmavý výber depa vľavo */}
-        <select className="sort-sel ss-always mbar-mhide jobs-depo" aria-label="Depo" value={depoFilter || ""} onChange={(e) => setDepoFilter(e.target.value || null)}>
-          <option value="">Depo: všetky</option>
-          {depoOptions.map((d) => <option key={d} value={d}>Depo: {d}</option>)}
-        </select>
+      <PageActions>
         {hasMineToggle && (
-          <div className="seg chip-scroll mbar-mhide" role="group" aria-label="Zákazky mojich dep">
+          <div className="seg mbar-mhide" role="group" aria-label="Zákazky mojich dep">
             <button type="button" className={mineOnly ? "on" : ""} aria-pressed={mineOnly} onClick={() => setMineOnly(true)}>Moje</button>
             <button type="button" className={!mineOnly ? "on" : ""} aria-pressed={!mineOnly} onClick={() => setMineOnly(false)}>Všetky</button>
           </div>
         )}
-      {quickShown.length > 0 && (
-        <div className="jobs-quick" role="group" aria-label="Rýchle filtre" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{/* mobil: v posuvnom riadku; PC: v „Ďalšie filtre“ (1.1.28) */}
-          {quickShown.map((t) => (
-            <button key={t.id} type="button" className={`fchip${t.id === "overdue" ? " overdue" : ""}`} onClick={() => setQuickCategory(t.id)}>
-              {t.id === "overdue" && "⚠ "}{t.label}<span className="seg-n">{t.items.length}</span>
-            </button>
-          ))}
-        </div>
-      )}
-        </div>
-        <div className="jobs-tright" style={{ display: "flex", gap: 10, marginLeft: "auto" }}>
-          {quickShown.length > 0 && (
-            <span className="jobs-more">
-              <FilterPopover label={`Ďalšie filtre (${quickShown.length})`} activeCount={0}>
-                <div role="group" aria-label="Rýchle filtre" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {can(user, "job_import_csv") && <button className="btn btn-ghost who-hide-mobile" onClick={onImportJobs}>Import CSV</button>}
+        {can(user, "job_clear_all") && <KebabMenu label="⋯" name="Ďalšie akcie" actions={[{ label: "Vymazať všetky zákazky", danger: true, onClick: onClearAll }]} />}
+      </PageActions>
+      {(() => {
+        const stavOff = [...activeFilters].sort().join() !== "active,planned";
+        return (<>
+          <FilterBar className="jobs-bar"
+            search={<SearchInput placeholder="Hľadať stroj, zákazníka…" value={search} onChange={setSearch} />}
+            depo={{ value: depoFilter, onChange: setDepoFilter, options: depoOptions }}
+            active={(depoFilter ? 1 : 0) + (stavOff ? 1 : 0) + (hasMineToggle && mineOnly ? 1 : 0) + (isMyselfObchodnik && obchNarrows(obchF) ? 1 : 0)}
+            clearable={!!depoFilter || stavOff}
+            onClear={() => { setDepoFilter(null); setActiveFilters(new Set(["planned", "active"])); }}
+            onClearSheet={() => { setDepoFilter(null); setActiveFilters(new Set(["planned", "active"])); if (hasMineToggle) setMineOnly(false); if (isMyselfObchodnik && obchNarrows(obchF)) obchF.set(""); }}
+            sort={<SortSelect ls={ls} when="always" cols={[["zakaznik", "Zákazník"], ["stroj", "Stroj"], ["zaciatok", "Začiatok"], ["koniec", "Koniec"], ["obchodnik", "Obchodník"], ["sofer", "Šofér"], ["stav", "Stav"]]} />}
+            moreActive={isMyselfObchodnik && obchNarrows(obchF) ? 1 : 0}
+            more={(isMyselfObchodnik || quickShown.length > 0) && <>{/* 1.1.29 (F7): 820–1279 px pod „Ďalšie filtre ▾“ */}
+            {isMyselfObchodnik && <ObchSel f={obchF} salespeople={salespeople} />}
+            {quickShown.length > 0 && (
+              <FilterPill label={`Rýchle filtre (${quickShown.length})`}>{/* rýchle filtre otvoria zoznam kategórie (1.1.28); 1.1.29: nie „Ďalšie filtre“ — tak sa volá menu pásu pod 1280 px */}
+                <div className="jobs-quick fchips" role="group" aria-label="Rýchle filtre">
                   {quickShown.map((t) => (
-                    <button key={t.id} type="button" className={`fchip${t.id === "overdue" ? " overdue" : ""}`} style={{ justifyContent: "space-between" }} onClick={() => setQuickCategory(t.id)}>
+                    <button key={t.id} type="button" className={`fchip${t.id === "overdue" ? " overdue" : ""}`} onClick={() => setQuickCategory(t.id)}>
                       {t.id === "overdue" && "⚠ "}{t.label}<span className="seg-n">{t.items.length}</span>
                     </button>
                   ))}
                 </div>
-              </FilterPopover>
-            </span>
-          )}
-          <MobileFilters count={hasMineToggle && mineOnly ? 1 : 0}>{/* „Moje“ zužuje zoznam — Filtre · 1 (audit M14) */}
+              </FilterPill>
+            )}
+            </>}
+          >
+            <ChipsPill group="Stav zákazky" items={filterButtons.map((f) => ({ ...f, on: activeFilters.has(f.id), extra: <span className="seg-n">{bucketCount(f.id)}</span> }))} onToggle={toggleFilter} active={stavOff} />
             {hasMineToggle && (
-              <div className="seg m-only-flex" role="group" aria-label="Zákazky mojich dep (mobil)">
+              <div className="seg m-only-flex" role="group" aria-label="Zákazky mojich dep (mobil)">{/* mobil: „Moje“ v paneli Filtre — Filtre · 1 (audit M14) */}
                 <button type="button" className={mineOnly ? "on" : ""} aria-pressed={mineOnly} onClick={() => setMineOnly(true)}>Moje</button>
                 <button type="button" className={!mineOnly ? "on" : ""} aria-pressed={!mineOnly} onClick={() => setMineOnly(false)}>Všetky</button>
               </div>
             )}
-            <SortSelect ls={ls} when="900" cols={[["zakaznik", "Zákazník"], ["stroj", "Stroj"], ["zaciatok", "Začiatok"], ["koniec", "Koniec"], ["obchodnik", "Obchodník"], ["sofer", "Šofér"], ["stav", "Stav"]]} />
-          </MobileFilters>
-          {can(user, "job_import_csv") && <button className="btn btn-ghost who-hide-mobile" onClick={onImportJobs}>Import CSV</button>}
-          {can(user, "job_clear_all") && <KebabMenu label="⋯" name="Ďalšie akcie" actions={[{ label: "Vymazať všetky zákazky", danger: true, onClick: onClearAll }]} />}
-        </div>
-      </div>
+          </FilterBar>
+          {/* 1.1.29 (Rado 13. 12.): na telefóne čip „Moje ✕“ pod pásom — ťuk zobrazí všetky zákazky */}
+          {hasMineToggle && mineOnly && <button type="button" className="fchip on fchip-mob" style={{ marginTop: 6 }} onClick={() => setMineOnly(false)} aria-label="Zrušiť filter Moje, zobraziť všetky zákazky">Moje <span aria-hidden="true">✕</span></button>}
+          </>
+        );
+      })()}
       </div>
       {noOwnJobs ? (
         <div className="panel" role="status" style={{ padding: 30, textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
@@ -20783,6 +20888,7 @@ function JobsBoard({ jobs, reservations, machineById, driverById, hpDoneByJob, t
           {(search.trim() || depoFilter || quickCategory || [...activeFilters].sort().join() !== "active,planned") && (
             <button type="button" className="btn btn-outline" style={{ marginLeft: 8 }} onClick={() => { setSearch(""); setDepoFilter(null); setQuickCategory(null); setActiveFilters(new Set(["planned", "active"])); }}>Zrušiť filter</button>
           )}
+          {isMyselfObchodnik && <ObchEmptyHint f={obchF} />}
         </div>
       ) : (
         <div className="panel jobs-wrap" style={{ boxShadow: "none", borderRadius: 12 }}>
@@ -21419,7 +21525,9 @@ function TransportsOverview({ onStockMark, canStock, dnes, damages, jobs, driver
       // neukazujú (zákazky spred zavedenia protokolov).
       const depDate = j.departureDate || j.startDate;
       // R2: staré vývozy len bez prevzatia — so šoférom 14 dní, bez šoféra 30 dní po termíne.
-      if (!j.selfPickup && !j.supplierPickup && j.status !== "completed" && (depDate >= today || (!hpForJob?.handoverDone && depDate >= addDaysISO(today, j.driverId ? -14 : -30)))) {
+      // 1.1.29: vývoz odovzdaný dnes ostáva aj po dnešnom ukončení zákazky (šoférovo „Hotové X z Y“ ho ráta ďalej).
+      const handedToday = !!hpForJob?.handoverDone && String(hpForJob.handoverDate || "").slice(0, 10) === today;
+      if (!j.selfPickup && !j.supplierPickup && (j.status !== "completed" || handedToday) && (depDate >= today || (!hpForJob?.handoverDone && depDate >= addDaysISO(today, j.driverId ? -14 : -30)))) {
         list.push({
           id: j.id + "-vyvoz",
           jobId: j.id,
@@ -21736,23 +21844,22 @@ function TransportsOverview({ onStockMark, canStock, dnes, damages, jobs, driver
         </div>
       )}
       <div className="erp-sticky prepr-stick" ref={erpStickyRef}>{/* 1.1.28 (D2): filter ostáva hore, pod ním nadpis dňa */}
-      <div className="mbar prepr-bar" style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap", alignItems: "center" }}>
-        <SearchInput placeholder="Hľadať stroj, zákazníka…" value={search} onChange={setSearch} style={{ minWidth: 260 }} />
-        <div className="tr-filt2">
+      <FilterBar className="prepr-bar"
+        search={<SearchInput placeholder="Hľadať stroj, zákazníka…" value={search} onChange={setSearch} />}
+        depo={{ value: depoFilter, onChange: setDepoFilter, options: depoOptions }}
+        active={(depoFilter ? 1 : 0) + (driverFilter && !isLockedExternalSofer ? 1 : 0)}
+        onClear={() => { setDepoFilter(null); if (!isLockedExternalSofer) setDriverFilter(""); }}
+      >
         {isLockedExternalSofer ? (
-          <div style={{ fontSize: 13, fontWeight: 600, color: "var(--text-dim)" }}>Vaše prepravy: {myEmployee.name}</div>
+          <span className="fpill on" style={{ cursor: "default" }}>Vaše prepravy: {myEmployee.name}</span>
         ) : (
-          <select className="drv-sel" aria-label="Šofér" value={driverFilter} onChange={(e) => setDriverFilter(e.target.value)} style={{ minWidth: 200, minHeight: 40 }}>
-            <option value="">— všetci šoféri —</option>
-            <option value="unassigned">Nepridelené</option>
+          <select className="drv-sel" aria-label="Šofér" value={driverFilter} onChange={(e) => setDriverFilter(e.target.value)}>
+            <option value="">Šofér: všetci</option>
+            <option value="unassigned">Šofér: Nepridelené</option>
             {driverOptionsGrouped(drivers)}
           </select>
         )}
-        <DepoSeg value={depoFilter} onChange={setDepoFilter} options={depoOptions} />
-        </div>
-        {depoFilter && <span className="fchip">Filter: depo {depoFilter}<button type="button" className="fchip-x" aria-label="Zrušiť filter depa" onClick={() => setDepoFilter(null)}>×</button></span>}
-        {driverFilter && !isLockedExternalSofer && <span className="fchip">Filter: šofér {driverFilter === "unassigned" ? "Nepridelené" : drivers.find((d) => d.id === driverFilter)?.name}<button type="button" className="fchip-x" aria-label="Zrušiť filter šoféra" onClick={() => setDriverFilter("")}>×</button></span>}
-      </div>
+      </FilterBar>
       </div>
 
       {summaryDriverIds.length > 0 && (
@@ -22118,7 +22225,10 @@ function AdministrativaView({ employees, profiles, user, onAdd, onEdit, onArchiv
     );
   return (
     <div>
-      <h1 className="page-h1">Zamestnanci</h1>
+      <PageHead title="Zamestnanci">
+        {isAdminUser(user) && <button type="button" className="btn btn-outline who-hide-mobile" onClick={() => massMailEmployees(employees, user)}><NavIcon id="mail" size={16} /> Hromadný mail zamestnancom</button>}
+        <button className="btn btn-accent" onClick={onAdd} aria-label="Pridať zamestnanca">+<span className="who-hide-mobile"> Pridať zamestnanca</span></button>
+      </PageHead>
       <p className="page-intro who-hide-mobile">
         Zoznam zamestnancov — odtiaľto platforma ťahá zoznamy technikov, šoférov a obchodníkov na
         ostatných miestach. Vidíte a spravujete len role z vlastnej oblasti.
@@ -22134,21 +22244,24 @@ function AdministrativaView({ employees, profiles, user, onAdd, onEdit, onArchiv
           ⚠ Duplicitný záznam — {duplicateKeys.map((k) => `"${nameDisplay[k]}" (${nameCounts[k]}×)`).join(", ")}. Skontrolujte nižšie (označené) a {isAdminUser(user) ? "jeden zo záznamov zmažte" : "nahláste to administrátorovi"}.
         </div>
       )}
-      <div className="tbar mbar erp-sticky" ref={erpStickyRef}>
-        <SearchInput placeholder="Hľadať zamestnanca…" value={search} onChange={setSearch} style={{ minWidth: 260 }} />
-        {isAdminUser(user) && <button type="button" className="btn btn-outline" onClick={() => massMailEmployees(employees, user)}><NavIcon id="mail" size={16} /> Hromadný mail zamestnancom</button>}
-        <MobileFilters count={(showArchived ? 1 : 0) + (roleFilter ? 1 : 0)}>
-          <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14 }}>
+      <div className="erp-sticky" ref={erpStickyRef}>
+      <FilterBar
+        search={<SearchInput placeholder="Hľadať zamestnanca…" value={search} onChange={setSearch} />}
+        depo={{ value: depoFilter || null, onChange: (d) => setDepoFilter(d || ""), options: depoOptions }}
+        active={(depoFilter ? 1 : 0) + (showArchived ? 1 : 0) + (roleFilter ? 1 : 0)}
+        onClear={() => { setDepoFilter(""); setShowArchived(false); setRoleFilter(""); }}
+        moreActive={showArchived ? 1 : 0}
+        more={/* 1.1.29 (F7): 820–1279 px pod „Ďalšie filtre ▾“ */
+          <label className={`fpill${showArchived ? " on" : ""}`}>
             <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
             Zobraziť archivovaných
-          </label>
-          <select aria-label="Rola" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} style={{ minHeight: 40 }}>
-            <option value="">Všetky roly</option>
-            {ROLES.filter((r) => manageableRoles.includes(r.id)).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-          </select>
-        </MobileFilters>
-        <DepoSeg value={depoFilter || null} onChange={(d) => setDepoFilter(d || "")} options={depoOptions} />
-        <button className="btn btn-accent mbar-act" style={{ marginLeft: "auto" }} onClick={onAdd} aria-label="Pridať zamestnanca">+<span className="who-hide-mobile"> Pridať zamestnanca</span></button>
+          </label>}
+      >
+        <select aria-label="Rola" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+          <option value="">Všetky roly</option>
+          {ROLES.filter((r) => manageableRoles.includes(r.id)).map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+        </select>
+      </FilterBar>
       </div>
       {(ours.length > 0 || externals.length === 0) && table(ours, false)}
       {externals.length > 0 && (
@@ -22415,12 +22528,12 @@ function DriversView({ drivers, jobs, today, vehicleByEmployeeId, onOpenCard }) 
   const visible = drivers.filter((d) => (showArchived ? true : !d.archived)).sort(byKeys("name"));
   return (
     <div>
-      <div className="tbar" style={{ justifyContent: "flex-end" }}>
-        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14 }}>
+      <FilterBar active={showArchived ? 1 : 0} onClear={() => setShowArchived(false)}>
+        <label className={`fpill${showArchived ? " on" : ""}`}>
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
           Zobraziť archivovaných
         </label>
-      </div>
+      </FilterBar>
       <div className="panel jobs-wrap" style={{ boxShadow: "none", borderRadius: 12 }}>
         <table className="table-cards jobs-table">
           <thead>
@@ -22492,18 +22605,16 @@ function CustomersView({ customers, jobs, blacklist, user, onAdd, onImport, onOp
 
   return (
     <div>
-      <div className="tbar mbar">
-        <SearchInput placeholder="Hľadať firmu… (viac oddeľte čiarkou)" value={search} onChange={setSearch} style={{ minWidth: 260 }} />
-        <MobileFilters count={0}>
-          <SortSelect ls={ls} cols={[["firma", "Firma"], ["ico", "IČO"], ["odberatel", "Číslo odberateľa"], ["kontakty", "Kontaktné osoby"], ["zakazky", "Aktívne zákazky"]]} />
-        </MobileFilters>
-        {canAdd && (
-          <div className="mbar-act" style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
-            {isAdminUser(user) && <button className="btn btn-outline who-hide-mobile" onClick={onImport}>Import CSV</button>}
-            <button className="btn btn-accent" onClick={onAdd} aria-label="Pridať zákazníka">+<span className="who-hide-mobile"> Pridať zákazníka</span></button>
-          </div>
-        )}
-      </div>
+      {canAdd && (
+        <PageActions>
+          {isAdminUser(user) && <button className="btn btn-outline who-hide-mobile" onClick={onImport}>Import CSV</button>}
+          <button className="btn btn-accent" onClick={onAdd} aria-label="Pridať zákazníka">+<span className="who-hide-mobile"> Pridať zákazníka</span></button>
+        </PageActions>
+      )}
+      <FilterBar
+        search={<SearchInput placeholder="Hľadať firmu… (viac oddeľte čiarkou)" value={search} onChange={setSearch} />}
+        sort={<SortSelect ls={ls} when="always" cols={[["firma", "Firma"], ["ico", "IČO"], ["odberatel", "Číslo odberateľa"], ["kontakty", "Kontaktné osoby"], ["zakazky", "Aktívne zákazky"]]} />}
+      />
       {(missingCount > 0 || onlyMissing) && (
         <div className="fnote fnote-y" role="status" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "4px 12px" }}>
           <span>{onlyMissing ? `Zobrazení len zákazníci bez IČO alebo fakturačnej adresy (${missingCount}).` : `${plural(missingCount, "zákazník nemá", "zákazníci nemajú", "zákazníkov nemá")} IČO alebo fakturačnú adresu — chýba to v ERP podkladoch a na protokole.`}</span>
@@ -23872,13 +23983,12 @@ function VehiclesView({ vehicles, employees, today, onAdd, onEdit, onOpenCard, o
   const rows = applyListSort([...vehicles].sort(byKeys("spz")), ls.sort, { spz: (v) => v.spz, znacka: (v) => v.znacka, osoba: (v) => employeeById[v.assignedEmployeeId]?.name, stk: (v) => v.stkEkDate });
   return (
     <div>
-      <h1 className="page-h1">Autá</h1>
+      <PageHead title="Autá"><button className="btn btn-accent" onClick={onAdd}>+ Pridať auto</button></PageHead>
       <p className="page-intro">
         Vozový park — STK a emisná kontrola (jeden spoločný termín, robia sa vždy naraz). Priradená osoba dostane upozornenie 30 dní vopred a klikom naň otvorí kartu auta (aj bez prístupu do Administratívy).
       </p>
-      <div className="tbar erp-sticky" ref={erpStickyRef} style={{ justifyContent: "flex-end" }}>
-        <SortSelect ls={ls} cols={[["spz", "ŠPZ"], ["osoba", "Priradená osoba"], ["stk", "STK/EK"]]} />
-        <button className="btn btn-accent" onClick={onAdd}>+ Pridať auto</button>
+      <div className="erp-sticky" ref={erpStickyRef}>
+        <FilterBar noSheet sort={<SortSelect ls={ls} when="always" cols={[["spz", "ŠPZ"], ["osoba", "Priradená osoba"], ["stk", "STK/EK"]]} />} />
       </div>
       <div className="panel jobs-wrap" style={{ boxShadow: "none", borderRadius: 12 }}>
         <table className="table-cards jobs-table erp-thead">
@@ -24897,7 +25007,7 @@ function CheckerChecklistEditor({ checklist, onChange, probOpen, setProbOpen }) 
                             <div className="seg chk-sev" role="group" aria-label={`Závažnosť — ${x.label}`} data-miss={!SEVERITY_LABEL[it.severity] || undefined}>
                               {Object.entries(SEVERITY_LABEL).map(([k, l]) => <button key={k} type="button" aria-pressed={it.severity === k} className={it.severity === k ? "on" : ""} onClick={() => setItem(x.key, { severity: k })}>{l}</button>)}
                             </div>
-                            <textarea value={it.checkerNote || ""} onChange={(e) => setItem(x.key, { checkerNote: e.target.value })} placeholder="Popíšte problém, napr. ľavé zadné koleso — zarezaný behúň" aria-label={`Popis problému — ${x.label}`} rows={3} className="chk-note" />
+                            <textarea value={it.checkerNote || ""} onChange={(e) => setItem(x.key, { checkerNote: e.target.value })} placeholder="Popíšte problém, napr. ľavé zadné koleso — zarezaný behúň" aria-label={`Popis problému — ${x.label}`} rows={3} className="chk-note" data-miss={!String(it.checkerNote || "").trim() || undefined} />
                             {!checkItemDone(it) ? <div className="fhint" style={{ marginTop: 4, color: "var(--danger-text)" }}>{!SEVERITY_LABEL[it.severity] ? "Vyberte Drobná alebo Závažná" : "Bez popisu problému sa nedá uložiť"}.</div>
                               : it.severity === "zavazna" && <div className="fhint" style={{ marginTop: 4 }}>Poškodenie odfoťte v bloku „Fotky poškodení“ (krok 2) — pri Závažnej aspoň jedna fotka.</div>}
                           </>
@@ -27587,7 +27697,8 @@ function AddReservationModal({ machines, jobs, reservations, damages, salespeopl
   const meEmp = currentUser?.role === "obchodnik" ? salespeople.find((s) => s.linkedUserId && s.linkedUserId === currentUser.id) : null;
   const zastReps = !existing ? zastupovaniOf(meEmp, salespeople) : [];
   const zastMe = meEmp?.name || currentUser?.name || "";
-  const [obchodnik, setObchodnik] = useState(src?.obchodnik || (zastReps.length === 1 ? zastReps[0] : zastReps.length ? "" : salespeople.some((s) => s.name === currentUser?.name) ? currentUser.name : ""));
+  const obchOnly = currentUser?.role === "obchodnik" && !existing; // 1.1.29 (Rado 13. 12.): obchodník zakladá len na seba (a na tých, ktorých zastupuje)
+  const [obchodnik, setObchodnik] = useState(src?.obchodnik || (zastReps.length === 1 ? zastReps[0] : zastReps.length ? "" : obchOnly ? zastMe : salespeople.some((s) => s.name === currentUser?.name) ? currentUser.name : ""));
   const [expectedStart, setExpectedStart] = useState(src?.expectedStart || (prefillStart && prefillStart > todayISO() ? prefillStart : todayISO())); // z bunky kalendára (minulý deň → dnes)
   const [expectedEnd, setExpectedEnd] = useState(src?.expectedEnd || "");
   const [notes, setNotes] = useState(src?.notes || "");
@@ -27781,7 +27892,7 @@ function AddReservationModal({ machines, jobs, reservations, damages, salespeopl
         <Field label={zastReps.length ? "V mene obchodníka *" : "Obchodník *"}>
           <select value={obchodnik} onChange={(e) => setObchodnik(e.target.value)} style={{ width: "100%" }}>
             <option value="">— vybrať obchodníka —</option>
-            {(zastReps.length ? [zastMe, ...zastReps] : salespeople.map((s) => s.name)).map((n) => <option key={n} value={n}>{n}</option>)}
+            {(zastReps.length || obchOnly ? [zastMe, ...zastReps] : salespeople.map((s) => s.name)).map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
           {zastReps.includes(obchodnik) && <div className="fhint">Záznam bude na meno {obchodnik}, v zastúpení: {zastMe}.</div>}
         </Field>
@@ -28119,6 +28230,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
   // Úprava existujúcej zákazky: ponúknuť kontakty už spárovaného zákazníka (nielen „+ Nová“).
   const [selectedContacts, setSelectedContacts] = useState(() => (existing && (customers || []).find((c) => c.id === selectedCustomerId)?.contacts) || []);
   const [contactAdding, setContactAdding] = useState(false); // formulár novej kontaktnej osoby — na celú šírku
+  const contactDraft = useRef(null); // 1.1.29: vyplnený, ale neuložený nový kontakt (P3)
   // Kontakty pridané cez "+ Nová kontaktná osoba" pre ÚPLNE NOVÉHO zákazníka
   // (ešte nemá selectedCustomerId, takže sa nedajú uložiť rovno k nemu) — uložia
   // sa až pri vytvorení zákazky, spolu so samotným zákazníkom (onSaveCustomer).
@@ -28351,6 +28463,7 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
           <div style={{ gridColumn: contactAdding ? "1 / -1" : undefined }}>
           <ContactPicker
             onAddingChange={setContactAdding}
+            onDraft={(c) => { contactDraft.current = c; }}
             contacts={selectedContacts}
             onSelect={(k) => {
               if (k.phone) setCustomerPhone(k.phone);
@@ -28606,8 +28719,13 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
             }
             // „Stroj ešte neodišiel“ a posun vývozu na dnes / do budúcna: kontrola pred vývozom znova vznikne (k65 požičovňa S1).
             if (departedBeforeEntry && dep >= todayISO()) departedBeforeEntry = false;
+            // 1.1.29 (P3): vyplnený nový kontakt bez „Uložiť kontakt k zákazníkovi“ sa nestratí — uloží sa so zákazkou (stačí meno).
+            const dc = contactDraft.current?.name?.trim() ? { ...contactDraft.current, name: contactDraft.current.name.trim() } : null;
+            let newContacts = pendingContacts;
+            if (dc) { if (selectedCustomerId && onAddNewContact) onAddNewContact(selectedCustomerId, dc); else newContacts = [...pendingContacts, { id: uid(), ...dc }]; }
+            const cEmail = (dc?.email || customerEmail).trim(), cPhone = (dc?.phone || customerPhone).trim(), cName = (dc?.name || customerContactName).trim();
             if (saveCustomer && customer.trim()) {
-              onSaveCustomer?.({ firma: customer.trim(), email: customerEmail.trim(), telefon: customerPhone.trim(), contacts: pendingContacts, ...(isNewCustomer ? { ico: newIco, fakturacnaAdresa: newAddr } : {}) });
+              onSaveCustomer?.({ firma: customer.trim(), email: cEmail, telefon: cPhone, contacts: newContacts, ...(isNewCustomer ? { ico: newIco, fakturacnaAdresa: newAddr } : {}) });
             }
             fd.saved();
             onSave({
@@ -28622,9 +28740,9 @@ function AddJobModal({ depoCheckers, machines, drivers, customers, blacklist, jo
               fromDepo: fromDepo.trim(),
               toLocation: toLocation.trim(),
               customer: customer.trim(),
-              customerEmail: customerEmail.trim(),
-              customerPhone: customerPhone.trim(),
-              customerContactName: customerContactName.trim(),
+              customerEmail: cEmail,
+              customerPhone: cPhone,
+              customerContactName: cName,
               extraContacts: extraContacts.map((c) => ({ label: c.label.trim(), meno: c.meno.trim(), telefon: c.telefon.trim() })).filter((c) => c.meno || c.telefon),
               obchodnik: obchodnik || null,
               cisloZmluvy: cisloZmluvy.trim(),
@@ -28689,12 +28807,15 @@ function BlacklistWarning({ match }) {
 // Ovláda ho ContactPicker (voľba "+ Nová kontaktná osoba" hore v dropdowne) —
 // samo osebe už neriadi, či je otvorený, nech sa v layoute pod dropdownom
 // nezobrazuje zbytočné ďalšie tlačidlo/pole navyše.
-function NewContactInlineForm({ onSave, onCancel }) {
+function NewContactInlineForm({ onSave, onCancel, onDraft }) {
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [saved, setSaved] = useState(false);
+  // 1.1.29: rozpísaný (neuložený) kontakt pre okno zákazky — pri uložení zákazky sa uloží sám.
+  useEffect(() => { onDraft?.(saved ? null : { name, role, phone, email }); }, [name, role, phone, email, saved]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onDraft?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps
   if (saved) {
     return <div className="fnote fnote-g">✓ Kontakt "{name}" pridaný k zákazníkovi.</div>;
   }
@@ -28733,7 +28854,7 @@ function NewContactInlineForm({ onSave, onCancel }) {
 // "+ Nová kontaktná osoba" je prvá voľba v tom istom dropdowne (nie samostatné
 // tlačidlo/pole vedľa neho) — po jej výbere sa dropdown nahradí formulárom
 // NewContactInlineForm, "Zrušiť" sa vráti späť na dropdown.
-function ContactPicker({ contacts, onSelect, onAddNew, onAddingChange, label = "Kontaktná osoba (voliteľné)" }) {
+function ContactPicker({ contacts, onSelect, onAddNew, onAddingChange, onDraft, label = "Kontaktná osoba (voliteľné)" }) {
   const [adding, setAddingState] = useState(false);
   const setAdding = (v) => { setAddingState(v); onAddingChange?.(v); };
   if ((!contacts || contacts.length === 0) && !onAddNew) return null;
@@ -28742,6 +28863,7 @@ function ContactPicker({ contacts, onSelect, onAddNew, onAddingChange, label = "
       <NewContactInlineForm
         onSave={(contact) => { onAddNew(contact); setAdding(false); }}
         onCancel={() => setAdding(false)}
+        onDraft={onDraft}
       />
     );
   }
@@ -31569,6 +31691,8 @@ function CalendarView({ privNotes, saleTickets, onOpenSale, machines, jobs, rese
             <option value="">Všetky</option>
             {depoOptions.map((d) => <option key={d} value={d}>{DEPO_SHORT_LABELS[d] || d}</option>)}
           </select>
+          {/* 1.1.29: PC 1001–1359 px a iPad na šírku — depá by sa do jedného riadku nezmestili, depo ako pilulka „Depo: …“ (ako v páse filtrov) */}
+          <span className="cal-depo-pill"><DepoPillSel value={depoFilter} onChange={setDepoFilter} options={depoOptions} /></span>
           {/* k71e D4: pole sa zúži s oknom (300 px od ~1190 px), nech sa lišta pri 1101–1189 px nezalomí; pod ~1145 px je nápoveda orezaná, celá je v title/aria-label */}
           <SearchInput placeholder="Stroj, zákazník… (viac oddeľte čiarkou)" title="Stroj, zákazník… (viac oddeľte čiarkou)" value={search} onChange={setSearch} style={{ width: "clamp(200px, calc(100vw - 890px), 300px)", minWidth: 180 }} />
           {zoomControls}
@@ -32631,13 +32755,16 @@ const BOARD_MAX = 6;
 function TicketBoard({ damages, machineById, technicianById, today, onOpen }) {
   const [depo, setDepo] = useDepoMemo("tabula-tiketov");
   const [kind, setKind] = useState("");
+  const [q, setQ] = useState("");
   const [col, setCol] = useState(() => { try { return localStorage.getItem("tabula_stlpec") || "posudenie"; } catch { return "posudenie"; } });
   const [more, setMore] = useState({});
   const pickCol = (c) => { setCol(c); try { localStorage.setItem("tabula_stlpec", c); } catch { /* súkromné okno */ } };
+  const terms = searchTerms(q);
+  const qOk = (d) => { if (!terms.length) return true; const m = machineById?.[d.machineId]; const hay = [m?.serialNumber, m?.code, m?.model, d.customer, d.zakaznik, d.popis, d.siteAddress].filter(Boolean).join(" "); return terms.some((t) => textHit(hay, t)); };
   const kindOk = (d) => { const k = ticketKind(d); return !kind || (kind === "rev" ? k === "rev" || k === "us" : kind === "poz" ? k === "poz" || k === "prep" : k === kind); };
   const by = Object.fromEntries(BOARD_COLS.map((c) => [c, []]));
   (damages || []).forEach((d) => {
-    if (!TICKET_CLOSE_TYPES.has(d.type) || !kindOk(d) || (depo && ticketDepo(d, machineById) !== depo)) return;
+    if (!TICKET_CLOSE_TYPES.has(d.type) || !kindOk(d) || (depo && ticketDepo(d, machineById) !== depo) || !qOk(d)) return;
     const f = flowOf(d);
     if (!f) return;
     if (f.state === "uzavrety" || f.state === "fakturovany") { if (baDayOf(d.closedAt || "") === today || (!d.closedAt && (d.opravaDatum || d.vykonanaDatum) === today)) by.uzavrety.push({ d, f, since: d.closedAt }); return; }
@@ -32651,11 +32778,13 @@ function TicketBoard({ damages, machineById, technicianById, today, onOpen }) {
     const n = days(since);
     const late = (f.state === "naplanovany" && f.late) || (f.state === "caka" && n > 7) || (f.state === "novy" && d.overdue);
     const code = (d.type === "predaj" && machineById?.[d.saleMachineId]?.code) || extNoSerialLabel(d) || d.code || "bez stroja";
+    const next = f.state === "posudenie" ? String(f.protocol?.workNotes || "").trim().replace(/\s+/g, " ") : ""; // 1.1.29: posledný protokol technika — čo treba ešte spraviť
     const who = f.state === "naplanovany" ? flowSubText(f, (id) => technicianById?.[id]?.name, today) : f.state === "posudenie" ? f.protocol?.technicianName : [ticketDepo(d, machineById), !damageHasTech(d) && f.state === "novy" ? "nepridelený" : ""].filter(Boolean).join(" · ");
     return (
       <button key={d.id} type="button" className="tb-card" data-id={d.id} onClick={() => onOpen(d)}>
         <span className="tb-h"><b>{code}</b><span className="today-kind">{kindLabel(ticketKindTag(d))}</span></span>
-        <span className="tb-t">{f.state === "posudenie" && f.protocol ? protoSentence(f.protocol, 70) || oneLinePopis(d.popis || "—", 70) : oneLinePopis(d.popis || "—", 70)}</span>
+        <span className="tb-t">{f.state === "posudenie" && f.protocol ? protoSentence(next ? { ...f.protocol, workNotes: "" } : f.protocol, 70) || oneLinePopis(d.popis || "—", 70) : oneLinePopis(d.popis || "—", 70)}</span>
+        {next && <span className="tb-next" title={next}>{f.result === "Dokončené" ? "Poznámka technika" : "Čo treba ďalej"}: {next}</span>}
         {f.state === "posudenie" && <span className={`spill ${REVIEW_RESULT[f.result]?.cls || "spill-done"}`}>{f.result}</span>}
         {f.state === "caka" && <span className="spill spill-wait">{f.reason}</span>}
         <span className="tb-f"><span>{who || ""}</span>{n != null && <span className={late ? "tb-late" : ""}>{f.state === "uzavrety" ? fmtDateTime(d.closedAt || "").split(" ").pop() : n === 0 ? "dnes" : plural(n, "deň", "dni", "dní")}</span>}</span>
@@ -32664,12 +32793,12 @@ function TicketBoard({ damages, machineById, technicianById, today, onOpen }) {
   };
   return (
     <div className="tb">
-      <div className="tb-filters">
-        <DepoSeg value={depo} onChange={setDepo} />
-        <div className="seg" role="group" aria-label="Druh tiketu">
-          {BOARD_KINDS.map(([k, l]) => <button key={k || "all"} type="button" className={kind === k ? "on" : ""} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}
-        </div>
-      </div>
+      {/* 1.1.29: Tabuľa má ten istý jednotný pás filtrov ako Zoznam */}
+      <FilterBar className="tb-filters" search={<SearchInput placeholder="Hľadať stroj, zákazníka, popis…" value={q} onChange={setQ} />} depo={{ value: depo, onChange: setDepo, options: DEPO_OPTIONS }} active={(depo ? 1 : 0) + (kind ? 1 : 0) + (q ? 1 : 0)} onClear={() => { setDepo(""); setKind(""); setQ(""); }}>
+        <select aria-label="Druh tiketu" value={kind} onChange={(e) => setKind(e.target.value)}>
+          {BOARD_KINDS.map(([k, l]) => <option key={k || "all"} value={k}>{k ? `Druh: ${l}` : "Druh: všetky"}</option>)}
+        </select>
+      </FilterBar>
       <div className="tb-chips" role="tablist" aria-label="Stĺpec">
         {BOARD_COLS.map((c) => <button key={c} type="button" role="tab" aria-selected={col === c} className={`fchip${col === c ? " on" : ""}`} onClick={() => pickCol(c)}>{TICKET_FLOW[c].label} <b className="tnum">{by[c].length}</b></button>)}
       </div>
@@ -32984,6 +33113,8 @@ function ServiceEventDetailModal({ onDelete, closeReady, d, damages, portalReque
           return ct && (ct.meno || ct.telefon) ? <><dt>{ct.rola ? "Obchodník predaja" : atDepo ? "Kontakt pri nahlásení" : "Kontakt"}</dt><dd style={atDepo ? { color: "var(--text-dim)" } : undefined}>{[ct.rola || (ct.firma === d.customer && !atDepo) ? "" : ct.firma || (atDepo ? d.customer : ""), ct.meno].filter(Boolean).join(" · ")}{ct.telefon && <>{ct.meno || (!ct.rola && ct.firma && ct.firma !== d.customer) ? " · " : ""}<TelText t={ct.telefon} /></>}</dd></> : null; })()}
         {locationChanged && d.type !== "predaj" && <><dt>Miesto pri nahlásení</dt><dd>{d.location}</dd></>}
         {d.popis && <><dt>{isSimple ? "Poznámka" : d.type === "predaj" ? "Čo pripraviť" : "Popis poruchy / zákazky"}</dt><dd style={{ whiteSpace: "pre-wrap" }}>{d.popis}</dd></>}
+        {(() => { const f = flowOf(d), w = f?.state === "posudenie" && String(f.protocol?.workNotes || "").trim(); // 1.1.29 (D1): celé „Čo treba ďalej“ z Tabule (tam 2 riadky)
+          return w ? <><dt>{f.result === "Dokončené" ? "Poznámka technika" : "Čo treba ďalej (technik)"}</dt><dd style={{ whiteSpace: "pre-wrap" }}>{w}</dd></> : null; })()}
         {(d.photos || []).filter(safeImgUrl).length > 0 && <><dt>Fotky</dt><dd><div className="merge-photos">{d.photos.filter(safeImgUrl).map((u, i, all) => <button type="button" key={i} onClick={() => openPhotoLightbox(u, all)} aria-label={`Fotka poškodenia ${i + 1}`}><img src={u} alt="" /></button>)}</div></dd></>}{/* fotky z prevozu medzi depami (1.1.27) */}
         <DamageWaitingParts d={d} spareParts={spareParts} protocolLogs={protocolLogs} onOpen={onOpenSpareParts} />
         {missing.some((m) => m.onClick) && <><dt>Doplniť</dt><dd>{missing.map((m, i) => <React.Fragment key={m.label}>{i > 0 && ", "}{m.onClick
@@ -33642,34 +33773,36 @@ function DamagesView({ jobs, salespeople, saleTickets = [], damages, protocolLog
   return (
     <div>
       <div className="erp-sticky" ref={erpStickyRef}>{/* 1.1.28 (D3): lišta s filtrami ostáva hore */}
-      <div className="mbar" style={{ marginBottom: 10, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <SearchInput placeholder="Hľadať stroj, zákazku, popis…" value={search} onChange={setSearch} style={{ minWidth: 260 }} />
-        <div className="depo-seg-wrap"><DepoSeg value={depoFilter} onChange={setDepoFilter} options={depoOptions} /></div>
-        {isSales && <ObchSel f={obchF} salespeople={salespeople} />}
-        <MobileFilters count={whereFilter ? 1 : 0}>
-          <WhereSeg value={whereFilter} onChange={setWhereFilter} counts={where.counts} />
-          <SortSelect ls={ls} cols={TICKET_SORT} when="always" />
-        </MobileFilters>
-        <div style={{ flex: 1 }} />
+      <PageActions>
         {onOpenSummary && (
-          <button className="btn btn-ghost mbar-act" onClick={onOpenSummary} aria-label="Zhrnutie" title="Zhrnutie">
+          <button className="btn btn-outline" onClick={onOpenSummary} aria-label="Zhrnutie" title="Zhrnutie">
             <NavIcon id="protokol" size={16} /> <span className="mbar-txt">Zhrnutie</span>
           </button>
         )}
-        {onImport && can(user, "damage_import_csv") && (
-          <button className="btn btn-ghost mbar-hide" onClick={onImport}>
-            Import CSV
-          </button>
-        )}
+        {onImport && can(user, "damage_import_csv") && <button className="btn btn-ghost who-hide-mobile" onClick={onImport}>Import CSV</button>}
         {can(user, "damage_clear_all") && <KebabMenu label="⋯" name="Ďalšie akcie" actions={[{ label: "Vymazať všetky poškodenia", danger: true, onClick: onClearAll }]} />}
-      </div>
-      <div className="fchips chip-scroll" role="group" aria-label="Stav" style={{ marginBottom: 14 }}>
-        {filterButtons.map((f) => (
-          <button key={f.id} type="button" className={`fchip${activeFilters.has(f.id) ? " on" : ""}`} aria-pressed={activeFilters.has(f.id)} onClick={() => toggleFilter(f.id)}>
-            {activeFilters.has(f.id) && "✓ "}{f.label}
-          </button>
-        ))}
-      </div>
+      </PageActions>
+      {(() => {
+        const stavOff = !sameSet(activeFilters, ["new", "assigned"]);
+        return (
+          <FilterBar
+            search={<SearchInput placeholder="Hľadať stroj, zákazku, popis…" value={search} onChange={setSearch} />}
+            depo={{ value: depoFilter, onChange: setDepoFilter, options: depoOptions }}
+            active={(depoFilter ? 1 : 0) + (stavOff ? 1 : 0) + (whereFilter ? 1 : 0) + (isSales && obchNarrows(obchF) ? 1 : 0)}
+            clearable={!!depoFilter || stavOff || !!whereFilter}
+            onClear={() => { setDepoFilter(null); setWhereFilter(null); setActiveFilters(new Set(["new", "assigned"])); }}
+            onClearSheet={() => { setDepoFilter(null); setWhereFilter(null); setActiveFilters(new Set(["new", "assigned"])); if (isSales && obchNarrows(obchF)) obchF.set(""); }}
+            sort={<SortSelect ls={ls} cols={TICKET_SORT} when="always" />}
+            more={<>{/* 1.1.29 (F7, T N2): 820–1279 px pod „Ďalšie filtre ▾“ */}
+              <WhereSel value={whereFilter} onChange={setWhereFilter} counts={where.counts} />
+              {isSales && <ObchSel f={obchF} salespeople={salespeople} />}
+            </>}
+            moreActive={(whereFilter ? 1 : 0) + (isSales && obchNarrows(obchF) ? 1 : 0)}
+          >
+            <ChipsPill items={filterButtons.map((f) => ({ ...f, on: activeFilters.has(f.id) }))} onToggle={toggleFilter} active={stavOff} />
+          </FilterBar>
+        );
+      })()}
       {canBulkAssign && sorted.some((d) => selectedIds.has(d.id)) && (
         <div className="bulk-bar" style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, padding: "8px 12px", background: "linear-gradient(var(--accent-light), var(--accent-light)), var(--panel)", border: "1px solid var(--accent)", borderRadius: 6 }}>
           <span style={{ fontSize: 12.5, fontWeight: 600 }}>Vybraných: {sorted.filter((d) => selectedIds.has(d.id) && !d.resolved).length}</span>
@@ -33688,6 +33821,7 @@ function DamagesView({ jobs, salespeople, saleTickets = [], damages, protocolLog
             {activeFilters.size === 0
               ? "Vyberte aspoň jeden filter."
               : "Žiadne záznamy v tomto filtri."}
+            {isSales && <ObchEmptyHint f={obchF} />}
           </div>
         )}
         {sorted.map((d) => (
@@ -33971,15 +34105,9 @@ function ExternalServiceView({ damages, protocolLogs, technicians, user, onAdd, 
       {/* Ostatné protokoly navrchu, pod nimi hľadanie a zoznam externých zákaziek — v poradí, ako sa čítajú (Rado 3. 12.). */}
       {onAssignProtocol && unassignedOnTop && otherProtocolsBlock}
       {onAssignProtocol && unassignedOnTop && <h2 className="today-sec" style={{ marginBottom: 8 }}>Externé zákazky</h2>}
-      <div className="tbar mbar">
-        <SearchInput placeholder="Hľadať stroj, zákazníka, popis…" value={search} onChange={setSearch} style={{ minWidth: 300 }} />
-        <div className="depo-seg-wrap" title="Filter podľa depa, ktoré má zákazku na starosti (odkiaľ pôjde technik)."><DepoSeg value={depoFilter} onChange={setDepoFilter} options={depoOptions} /></div>
-        <MobileFilters count={0}>
-          <SortSelect ls={ls} cols={[["datum", "Dátum nahlásenia"], ["zakaznik", "Zákazník"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />
-        </MobileFilters>
-        <div style={{ flex: 1 }} />
+      <PageActions>
         {onOpenSummary && (
-          <button className="btn btn-outline mbar-act" onClick={onOpenSummary} aria-label="Zhrnutie" title="Zhrnutie">
+          <button className="btn btn-outline" onClick={onOpenSummary} aria-label="Zhrnutie" title="Zhrnutie">
             <NavIcon id="protokol" size={16} /> <span className="mbar-txt">Zhrnutie</span>
           </button>
         )}
@@ -33987,19 +34115,22 @@ function ExternalServiceView({ damages, protocolLogs, technicians, user, onAdd, 
           onImport && can(user, "external_import_csv") && { label: "Import CSV", onClick: onImport },
           can(user, "external_clear_all") && { label: "Vymazať všetky externé zákazky", danger: true, onClick: onClearAll },
         ]} />
-      </div>
-      {/* v1.0.806: čipy so ✓ ako v Poškodeniach (Na fakturáciu / Vyfakturované ostávajú samostatné pohľady). */}
-      <div className="fchips chip-scroll" role="group" aria-label="Stav" style={{ marginBottom: 14 }}>
-        {filterButtons.map((f) => {
-          const isActive = f.bucket ? bucketView === f.id : !bucketView && activeFilters.has(f.id);
-          return (
-            <button key={f.id} type="button" className={`fchip${isActive ? " on" : ""}`} aria-pressed={isActive} onClick={() => toggleFilter(f.id)}>
-              {isActive && "✓ "}{f.label}
-              {!!f.badge && <span className="tnum" style={{ marginLeft: 6, fontWeight: 700 }}>{f.badge}</span>}
-            </button>
-          );
-        })}
-      </div>
+      </PageActions>
+      {(() => {
+        const stavOff = !!bucketView || !sameSet(activeFilters, ["new", "assigned"]);
+        return (
+          <FilterBar
+            search={<SearchInput placeholder="Hľadať stroj, zákazníka, popis…" value={search} onChange={setSearch} />}
+            depo={{ value: depoFilter, onChange: setDepoFilter, options: depoOptions }}
+            active={(depoFilter ? 1 : 0) + (stavOff ? 1 : 0)}
+            onClear={() => { setDepoFilter(null); setBucketView(null); setActiveFilters(new Set(["new", "assigned"])); }}
+            sort={<SortSelect ls={ls} cols={[["datum", "Dátum nahlásenia"], ["zakaznik", "Zákazník"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />}
+          >
+            {/* v1.0.806: čipy so ✓ ako v Poškodeniach (Na fakturáciu / Vyfakturované ostávajú samostatné pohľady). */}
+            <ChipsPill items={filterButtons.map((f) => ({ ...f, on: f.bucket ? bucketView === f.id : !bucketView && activeFilters.has(f.id), extra: !!f.badge && <span className="tnum" style={{ marginLeft: 6, fontWeight: 700 }}>{f.badge}</span> }))} onToggle={toggleFilter} active={stavOff} />
+          </FilterBar>
+        );
+      })()}
       {canBulkAssign && sorted.some((d) => selectedIds.has(d.id)) && (
         <div className="bulk-bar" style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, padding: "8px 12px", background: "linear-gradient(var(--accent-light), var(--accent-light)), var(--panel)", border: "1px solid var(--accent)", borderRadius: 6, position: "sticky", top: "calc(var(--header-h, 62px) + 8px)", zIndex: 5 }}>
           <span style={{ fontSize: 12.5, fontWeight: 600 }}>Vybraných: {sorted.filter((d) => selectedIds.has(d.id) && !d.resolved).length}</span>
@@ -34165,22 +34296,15 @@ function SalePrepView({ tickets, machineById, jobs, reservations, handoverProtoc
   const count = (id) => tickets.filter((d) => bucket(d) === id).length;
   return (
     <div>
-      <div className="tbar">
-        <SearchInput placeholder="Stroj, kupujúci… (viac oddeľte čiarkou)" value={search} onChange={setSearch} style={{ minWidth: 280 }} />
-        <div style={{ flex: 1 }} />
-        {can(user, "sale_request") && <button type="button" className="btn btn-accent" onClick={onNew}>+ Nová príprava na predaj</button>}
-      </div>
-      <div className="fchips chip-scroll" role="group" aria-label="Stav" style={{ marginBottom: 14 }}>
-        {chips.map(([id, label]) => {
-          const on = filters.has(id);
-          return (
-            <button key={id} type="button" className={`fchip${on ? " on" : ""}`} aria-pressed={on}
-              onClick={() => setFilters((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; })}>
-              {on && "✓ "}{label}<span className="tnum" style={{ marginLeft: 6, fontWeight: 700 }}>{count(id)}</span>
-            </button>
-          );
-        })}
-      </div>
+      <PageActions>{can(user, "sale_request") && <button type="button" className="btn btn-accent" onClick={onNew}>+ Nová príprava na predaj</button>}</PageActions>
+      <FilterBar
+        search={<SearchInput placeholder="Stroj, kupujúci… (viac oddeľte čiarkou)" value={search} onChange={setSearch} />}
+        active={sameSet(filters, ["ziadost", "otvorene"]) ? 0 : 1}
+        onClear={() => setFilters(new Set(["ziadost", "otvorene"]))}
+      >
+        <ChipsPill items={chips.map(([id, label]) => ({ id, label, on: filters.has(id), extra: <span className="tnum seg-n" style={{ marginLeft: 6, fontWeight: 700 }}>{count(id)}</span> }))}
+          onToggle={(id) => setFilters((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; })} active={!sameSet(filters, ["ziadost", "otvorene"])} />
+      </FilterBar>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {list.length === 0 && (
           <div className="panel" style={{ padding: 30, textAlign: "center", color: "var(--text-dim)" }}>
@@ -35016,20 +35140,26 @@ function EzMeasurementsView({ measurements, myEmployee, user, technicians, onPro
 
   return (
     <div>
-      <div className="tbar mbar">
-        <SearchInput placeholder="Hľadať sériové číslo, zadal, technika…" value={search} onChange={setSearch} style={{ minWidth: 280 }} />
-        {!showHistory && (
-          <div className="seg mbar-row2" role="group" aria-label="Pridelenie">
-            {[["all", "Všetky"], ["unassigned", "Nepridelené"], ["mine", "Moje"]].map(([id, label]) => (
-              <button key={id} type="button" className={assignFilter === id ? "on" : ""} aria-pressed={assignFilter === id} onClick={() => setAssignFilter(id)}>{label}</button>
-            ))}
-          </div>
-        )}
-        <div style={{ flex: 1 }} />
-        <button className="btn btn-outline mbar-act" onClick={() => { setShowHistory((v) => !v); setExpandedId(null); }}>
+      <PageActions>
+        <button className="btn btn-outline" onClick={() => { setShowHistory((v) => !v); setExpandedId(null); }}>
           {showHistory ? <>← Späť<span className="who-hide-mobile"> na nespracované</span></> : <>História<span className="who-hide-mobile"> spracovaných</span></>}
         </button>
-      </div>
+      </PageActions>
+      <FilterBar
+        search={<SearchInput placeholder="Hľadať sériové číslo, zadal, technika…" value={search} onChange={setSearch} />}
+        active={!showHistory && assignFilter !== "all" ? 1 : 0}
+        onClear={() => setAssignFilter("all")}
+      >
+        {!showHistory && (
+          <FilterPill label="Pridelenie" value={{ all: "Všetky", unassigned: "Nepridelené", mine: "Moje" }[assignFilter]} active={assignFilter !== "all"}>
+            <div className="seg" role="group" aria-label="Pridelenie">
+              {[["all", "Všetky"], ["unassigned", "Nepridelené"], ["mine", "Moje"]].map(([id, label]) => (
+                <button key={id} type="button" className={assignFilter === id ? "on" : ""} aria-pressed={assignFilter === id} onClick={() => setAssignFilter(id)}>{label}</button>
+              ))}
+            </div>
+          </FilterPill>
+        )}
+      </FilterBar>
       {rows.length === 0 ? (
         <div className="panel" style={{ padding: 30, textAlign: "center", color: "var(--text-dim)", boxShadow: "none", borderRadius: 12 }}>
           {showHistory ? "Žiadne spracované záznamy." : "Žiadne nespracované merania VTZ EZ."}
@@ -35196,35 +35326,22 @@ function RevisionsView({ isCloseReady, damages, technicians, machineById, user, 
   return (
     <div>
       <div className="erp-sticky" ref={erpStickyRef}>{/* 1.1.28 (D3): lišta s filtrami ostáva hore */}
-      <div className="tbar mbar" style={{ marginBottom: 14 }}>
-        <div className="fchips mbar-row2" role="group" aria-label="Stav">
-          {filterButtons.map((f) => (
-            <button key={f.id} type="button" className={`fchip${activeFilters.has(f.id) ? " on" : ""}`} aria-pressed={activeFilters.has(f.id)} onClick={() => toggleFilter(f.id)}>
-              {activeFilters.has(f.id) && "✓ "}{f.label}
-            </button>
-          ))}
-        </div>
-        {/* Mobil (1.1.15): depo výber · lupa · Filtre · ⋯ v 1. riadku, stav v 2.; „Kde je stroj“ a zoradenie vo Filtroch */}
-        <div className="seg chip-scroll rev-depo" role="group" aria-label="Depo">
-          <button type="button" className={!depoFilter ? "on" : ""} aria-pressed={!depoFilter} onClick={() => setDepoFilter(null)}>Všetky</button>
-          {depoOptions.map((d) => (
-            <button key={d} type="button" className={depoFilter === d ? "on" : ""} aria-pressed={depoFilter === d} onClick={() => setDepoFilter(depoFilter === d ? null : d)}>
-              <span className="depo-chip-full">{d}</span><span className="depo-chip-short">{DEPO_SHORT_LABELS[d] || d}</span>
-            </button>
-          ))}
-        </div>
-        <DepoSelMob value={depoFilter} onChange={setDepoFilter} options={depoOptions} />
-        <SearchInput placeholder="Hľadať stroj, zákazku…" value={search} onChange={setSearch} style={{ minWidth: 220 }} />
-        <MobileFilters count={whereFilter ? 1 : 0}>
-          <WhereSeg className="rev-where" value={whereFilter} onChange={setWhereFilter} counts={where.counts} />
-          <SortSelect ls={ls} cols={[["revizia", "Termín revízie"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />
-        </MobileFilters>
-        <div style={{ flex: 1 }} />
+      <PageActions>
         <KebabMenu label="⋯" name="Ďalšie akcie" btnClass="btn btn-outline" btnStyle={{ minWidth: 40, minHeight: 40, padding: "0 10px", fontSize: 18, lineHeight: 1, borderColor: "var(--field-line)" }} actions={[
           onDedupe && { label: "Upratať duplicitné tikety", onClick: onDedupe },
           can(user, "revision_clear_all") && { label: "Vymazať všetky revízie", danger: true, onClick: onClearAll },
         ]} />
-      </div>
+      </PageActions>
+      <FilterBar
+        search={<SearchInput placeholder="Hľadať stroj, zákazku…" value={search} onChange={setSearch} />}
+        depo={{ value: depoFilter, onChange: setDepoFilter, options: depoOptions }}
+        active={(depoFilter ? 1 : 0) + (whereFilter ? 1 : 0) + (sameSet(activeFilters, ["new", "assigned"]) ? 0 : 1)}
+        onClear={() => { setDepoFilter(null); setWhereFilter(null); setActiveFilters(new Set(["new", "assigned"])); }}
+        sort={<SortSelect ls={ls} cols={[["revizia", "Termín revízie"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />}
+      >
+        <ChipsPill items={filterButtons.map((f) => ({ ...f, on: activeFilters.has(f.id) }))} onToggle={toggleFilter} active={!sameSet(activeFilters, ["new", "assigned"])} />
+        <WhereSel value={whereFilter} onChange={setWhereFilter} counts={where.counts} />
+      </FilterBar>
       {canBulkAssign && picked.length > 0 && (
         <div className="bulk-bar" style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, padding: "8px 12px", background: "linear-gradient(var(--accent-light), var(--accent-light)), var(--panel)", border: "1px solid var(--accent)", borderRadius: 6, flexWrap: "wrap" }}>
           <span style={{ fontSize: 12.5, fontWeight: 600 }}>Vybraných: {picked.length}</span>
@@ -35644,20 +35761,19 @@ function ErpChecklistsView({ assignments, jobs, damages, protocolLogs, machineBy
 
   return (
     <div>
-      <div className="tbar mbar">
-        <div className="seg mbar-row2" role="group" aria-label="Druh podkladu">
+      <PageActions>
+        <div className="seg" role="group" aria-label="Druh podkladu">
           {tabs.map((t) => (
             <button key={t.id} type="button" className={tab === t.id ? "on" : ""} aria-pressed={tab === t.id} onClick={() => { setTab(t.id); setSelectedTechId(null); }}>
               {t.label}
             </button>
           ))}
         </div>
-        <MobileFilters count={0}><SortSelect ls={ls} cols={sortCols} /></MobileFilters>
-        <div style={{ flex: 1 }} />
-        <button className="btn btn-outline mbar-act" onClick={() => setShowHistory((v) => !v)}>
+        <button className="btn btn-outline" onClick={() => setShowHistory((v) => !v)}>
           {showHistory ? <>← Späť<span className="who-hide-mobile"> na nespracované</span></> : <>História<span className="who-hide-mobile"> spracovaných</span></>}
         </button>
-      </div>
+      </PageActions>
+      <FilterBar sort={<SortSelect ls={ls} cols={sortCols} when="always" />} />
       {tab === "hromadne" && (
         selectedTechId ? (
           <div>
@@ -36152,13 +36268,14 @@ function ErpMonthlyView({ handoverProtocols, jobById, machineById, onMonthly, on
     <div>
       <div className="erp-sticky" ref={erpStickyRef}>
       {tabs}
-      <div className="tbar">
+      <FilterBar
+        search={<SearchInput placeholder="Hľadať model, sériové číslo, zákazníka, číslo zmluvy, protokolu…" value={search} onChange={setSearch} />}
+        sort={<SortSelect ls={ls} cols={[["stroj", "Stroj"], ["zakaznik", "Zákazník"], ["zmluva", "Č. zmluvy"], ["obdobie", "Obdobie"], ["dni", "Počet dní"]]} when="always" />}
+      >
         <select value={month} onChange={(e) => { setMonth(e.target.value); setSel(new Set()); }} aria-label="Mesiac fakturácie">
-          {monthOpts.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}
+          {monthOpts.map((m) => <option key={m} value={m}>Obdobie: {fmtMonth(m)}</option>)}
         </select>
-        <SearchInput placeholder="Hľadať model, sériové číslo, zákazníka, číslo zmluvy, protokolu…" value={search} onChange={setSearch} style={{ minWidth: 340 }} />
-        <SortSelect ls={ls} cols={[["stroj", "Stroj"], ["zakaznik", "Zákazník"], ["zmluva", "Č. zmluvy"], ["obdobie", "Obdobie"], ["dni", "Počet dní"]]} when="1280" />
-      </div>
+      </FilterBar>
       </div>
       {onMonthly && open.length > 0 && (
         <div className="tbar" style={{ alignItems: "center" }}>
@@ -36278,8 +36395,13 @@ function ErpMonthlyView({ handoverProtocols, jobById, machineById, onMonthly, on
   );
 }
 
+// 1.1.29: jedna hranica pre kartičky ERP podkladov (CSS table.tc1280) aj pilulku Stav v páse
+const ERP_CARDS_MQ = "(max-width: 1359px)";
 function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, damages, customers = [], onSetContract, onMark, onRevert, onOpenProtocol, onOpenJob, onMonthly }) {
   const erpStickyRef = useErpStickyHeight();
+  // 1.1.29 (Rado 13. 12.): filter Stav na PC ostáva v hlavičke stĺpca (zvyk); keď je tabuľa ako kartičky (< 1360 px, ERP_CARDS_MQ), je v páse / paneli Filtre
+  const [erpCards, setErpCards] = useState(() => typeof matchMedia === "function" && matchMedia(ERP_CARDS_MQ).matches);
+  useEffect(() => { if (typeof matchMedia !== "function") return undefined; const mq = matchMedia(ERP_CARDS_MQ); const f = () => setErpCards(mq.matches); mq.addEventListener?.("change", f); return () => mq.removeEventListener?.("change", f); }, []);
   const [tab, setTab] = useState("vratene");
   const [contractPrompt, setContractPrompt] = useState(null); // job — dopísať číslo nájomnej zmluvy (879)
   // Fakturačná adresa z karty zákazníka (protokol podpísaný pred 879 ju v sebe nemá).
@@ -36322,14 +36444,17 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
     faktura: (x) => x.h.erpOrderNumber, spracovane: (x) => x.h.erpProcessedAt, protokol: (x) => x.h.protocolNumber,
   }), [rows, ls.sort, assignments]);
   const tabN = erpPozCounts(handoverProtocols, jobs, todayISO().slice(0, 7), assignments); // to isté číslo ako v menu (nespracované, Na fakturáciu za tento mesiac)
-  const head = (<>
-    <h1 className="page-h1" style={{ marginBottom: 14 }}>ERP podklady</h1>
-    <div className="seg" role="group" aria-label="Druh podkladu" style={{ marginBottom: 12 }}>
-      {[["vratene", "Ukončené prenájmy"], ["mesacne", "Mesačná fakturácia"]].map(([id, label]) => (
-        <button key={id} type="button" className={tab === id ? "on" : ""} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}{id === "vratene" && tabN[id] > 0 && <span className="seg-n">{tabN[id]}</span>}</button>
-      ))}
-    </div>
-  </>);
+  const headWith = (acts) => (
+    <PageHead title="ERP podklady">
+      <div className="seg" role="group" aria-label="Druh podkladu">
+        {[["vratene", "Ukončené prenájmy"], ["mesacne", "Mesačná fakturácia"]].map(([id, label]) => (
+          <button key={id} type="button" className={tab === id ? "on" : ""} aria-pressed={tab === id} onClick={() => setTab(id)}>{label}{id === "vratene" && tabN[id] > 0 && <span className="seg-n">{tabN[id]}</span>}</button>
+        ))}
+      </div>
+      {acts}
+    </PageHead>
+  );
+  const head = headWith(null);
   if (tab === "mesacne") return <ErpMonthlyView handoverProtocols={handoverProtocols} jobById={jobById} machineById={machineById} onMonthly={onMonthly} onOpenProtocol={onOpenProtocol} tabs={head} />;
 
   const procDay = (h) => (h.erpProcessedAt ? baDayOf(h.erpProcessedAt) : "");
@@ -36340,19 +36465,8 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
   return (
     <div>
       <div className="erp-sticky" ref={erpStickyRef}>{/* nadpis, druh podkladu a lišta ostávajú navrchu pri posúvaní tabuľky (1.1.19, fakturantka 7. 12.) */}
-      {head}
-      <div className="tbar mbar">
-        <SearchInput placeholder="Hľadať model, sériové číslo, zákazníka, číslo zmluvy, protokolu…" value={search} onChange={setSearch} style={{ minWidth: 340 }} />
-        <MobileFilters count={0}><SortSelect ls={ls} cols={sortCols} when="1280" /></MobileFilters>
-        <div style={{ flex: 1 }} />
-        {showHistory && (
-          <span style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 13, flexWrap: "wrap" }} role="group" aria-label="Dátum spracovania">
-            spracované od <DateField value={procFrom} onChange={(e) => setProcFrom(e.target.value)} aria-label="Spracované od" />
-            do <DateField value={procTo} onChange={(e) => setProcTo(e.target.value)} aria-label="Spracované do" />
-            {(procFrom || procTo) && <button type="button" className="btn btn-ghost" onClick={() => { setProcFrom(""); setProcTo(""); }}>Zrušiť</button>}
-          </span>
-        )}
-        <button className="btn btn-outline mbar-act" onClick={() => { setShowHistory((v) => !v); setSel(new Set()); }}>
+      {headWith(<>
+        <button className="btn btn-outline" onClick={() => { setShowHistory((v) => !v); setSel(new Set()); }}>
           {showHistory ? <>← Späť<span className="who-hide-mobile"> na nespracované</span></> : <>História<span className="who-hide-mobile"> spracovaných</span></>}
         </button>
         {onMark && !showHistory && selIds.length > 0 && (
@@ -36360,7 +36474,23 @@ function ErpPozicovnaView({ handoverProtocols, assignments, jobs, machineById, d
             Spracovať vybrané ({selIds.length} ks)
           </button>
         )}
-      </div>
+      </>)}
+      <FilterBar
+        search={<SearchInput placeholder="Hľadať model, sériové číslo, zákazníka, číslo zmluvy, protokolu…" value={search} onChange={setSearch} />}
+        active={showHistory ? (procFrom || procTo ? 1 : 0) : stFilter.size === Object.keys(ST_LABEL).length ? 0 : 1}
+        onClear={() => { if (showHistory) { setProcFrom(""); setProcTo(""); } else setStFilter(new Set(Object.values(ST_LABEL))); }}
+        sort={<SortSelect ls={ls} cols={sortCols} when="always" />}
+      >
+        {showHistory ? (
+          <span className={`fpill${procFrom || procTo ? " on" : ""}`} style={{ cursor: "default", maxWidth: "none", overflow: "visible" }} role="group" aria-label="Dátum spracovania">
+            Spracované od <DateField value={procFrom} onChange={(e) => setProcFrom(e.target.value)} aria-label="Spracované od" />
+            do <DateField value={procTo} onChange={(e) => setProcTo(e.target.value)} aria-label="Spracované do" />
+          </span>
+        ) : (
+          erpCards && <ChipsPill group="Stav podkladu" items={Object.values(ST_LABEL).map((l) => ({ id: l, label: l, on: stFilter.has(l) }))} active={stFilter.size < Object.keys(ST_LABEL).length}
+            onToggle={(l) => setStFilter((prev) => { const n = new Set(prev); if (n.has(l)) n.delete(l); else n.add(l); return n; })} />
+        )}
+      </FilterBar>
       </div>
       {rows.length === 0 ? (
         <div className="panel" style={{ padding: 30, textAlign: "center", color: "var(--text-dim)", boxShadow: "none", borderRadius: 12 }}>
@@ -36579,34 +36709,21 @@ function UradneSkuskyView({ isCloseReady, damages, technicians, machineById, tod
   return (
     <div>
       <div className="erp-sticky" ref={erpStickyRef}>{/* 1.1.28 (D3): lišta s filtrami ostáva hore */}
-      <div className="tbar mbar" style={{ marginBottom: 14 }}>
-        <div className="fchips mbar-row2" role="group" aria-label="Stav">
-          {filterButtons.map((f) => (
-            <button key={f.id} type="button" className={`fchip${activeFilters.has(f.id) ? " on" : ""}`} aria-pressed={activeFilters.has(f.id)} onClick={() => toggleFilter(f.id)}>
-              {activeFilters.has(f.id) && "✓ "}{f.label}
-            </button>
-          ))}
-        </div>
-        {/* Mobil (1.1.15): depo výber · lupa · Filtre · ⋯ v 1. riadku, stav v 2.; „Kde je stroj“ a zoradenie vo Filtroch */}
-        <div className="seg chip-scroll rev-depo" role="group" aria-label="Depo">
-          <button type="button" className={!depoFilter ? "on" : ""} aria-pressed={!depoFilter} onClick={() => setDepoFilter(null)}>Všetky</button>
-          {depoOptions.map((d) => (
-            <button key={d} type="button" className={depoFilter === d ? "on" : ""} aria-pressed={depoFilter === d} onClick={() => setDepoFilter(depoFilter === d ? null : d)}>
-              <span className="depo-chip-full">{d}</span><span className="depo-chip-short">{DEPO_SHORT_LABELS[d] || d}</span>
-            </button>
-          ))}
-        </div>
-        <DepoSelMob value={depoFilter} onChange={setDepoFilter} options={depoOptions} />
-        <SearchInput placeholder="Hľadať stroj, zákazku…" value={search} onChange={setSearch} style={{ minWidth: 220 }} />
-        <MobileFilters count={whereFilter ? 1 : 0}>
-          <WhereSeg className="rev-where" value={whereFilter} onChange={setWhereFilter} counts={where.counts} />
-          <SortSelect ls={ls} cols={[["skuska", "Termín skúšky"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />
-        </MobileFilters>
-        <div style={{ flex: 1 }} />
+      <PageActions>
         <KebabMenu label="⋯" name="Ďalšie akcie" btnClass="btn btn-outline" btnStyle={{ minWidth: 40, minHeight: 40, padding: "0 10px", fontSize: 18, lineHeight: 1, borderColor: "var(--field-line)" }} actions={[
           can(user, "uradnaskuska_clear_all") && { label: "Vymazať všetky úradné skúšky", danger: true, onClick: onClearAll },
         ]} />
-      </div>
+      </PageActions>
+      <FilterBar
+        search={<SearchInput placeholder="Hľadať stroj, zákazku…" value={search} onChange={setSearch} />}
+        depo={{ value: depoFilter, onChange: setDepoFilter, options: depoOptions }}
+        active={(depoFilter ? 1 : 0) + (whereFilter ? 1 : 0) + (sameSet(activeFilters, ["new", "assigned"]) ? 0 : 1)}
+        onClear={() => { setDepoFilter(null); setWhereFilter(null); setActiveFilters(new Set(["new", "assigned"])); }}
+        sort={<SortSelect ls={ls} cols={[["skuska", "Termín skúšky"], ["stroj", "Stroj"], ["stav", "Stav"], ["technik", "Technik"], ["termin", "Termín servisu"]]} when="always" />}
+      >
+        <ChipsPill items={filterButtons.map((f) => ({ ...f, on: activeFilters.has(f.id) }))} onToggle={toggleFilter} active={!sameSet(activeFilters, ["new", "assigned"])} />
+        <WhereSel value={whereFilter} onChange={setWhereFilter} counts={where.counts} />
+      </FilterBar>
       {canBulkAssign && picked.length > 0 && (
         <div className="bulk-bar" style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14, padding: "8px 12px", background: "linear-gradient(var(--accent-light), var(--accent-light)), var(--panel)", border: "1px solid var(--accent)", borderRadius: 6, flexWrap: "wrap" }}>
           <span style={{ fontSize: 12.5, fontWeight: 600 }}>Vybraných: {picked.length}</span>
@@ -37617,6 +37734,8 @@ function TechnicianPlanner({ onOpenDamage, onEventHours, hasServiceProtocol, onA
             <option value="">Všetky</option>
             {depoOptions.map((d) => <option key={d} value={d}>{DEPO_SHORT_LABELS[d] || d}</option>)}
           </select>
+          {/* 1.1.29: PC 1001–1359 px a iPad na šírku — depá by sa do jedného riadku nezmestili, depo ako pilulka „Depo: …“ (ako v páse filtrov) */}
+          <span className="cal-depo-pill"><DepoPillSel value={depoFilter} onChange={setDepoFilter} options={depoOptions} /></span>
           <MobileFilters count={extraFiltersCount}>{extraFilters}</MobileFilters>
           {can(user, "plan_quick_events") && (
             <KebabMenu
@@ -38953,27 +39072,21 @@ function StatistikyView({ saleBlockedIds, saleSinceById, domainTarget, user, mac
 
   const STAT_PERIODS = [["week", "Tento týždeň"], ["month", "Tento mesiac"], ["quarter", "Posledné 3 mesiace"], ["year", "Tento rok"], ["custom", "Vlastný rozsah"]];
   const periodPicker = (
-    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 16 }}>
-      <div className="seg stat-period-seg" role="group" aria-label="Obdobie">
-        {STAT_PERIODS.map(([id, label]) => (
-          <button key={id} type="button" className={period === id ? "on" : ""} aria-pressed={period === id} onClick={() => setPeriod(id)}>{label}</button>
-        ))}
-      </div>
-      {/* Na mobile jeden výber namiesto 5 tlačidiel (návrh 10, k34). */}
-      <select className="stat-period-sel" aria-label="Obdobie" value={period} onChange={(e) => setPeriod(e.target.value)}>
-        {STAT_PERIODS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+    <FilterBar noSheet>
+      <select aria-label="Obdobie" value={period} onChange={(e) => setPeriod(e.target.value)}>
+        {STAT_PERIODS.map(([id, label]) => <option key={id} value={id}>Obdobie: {label}</option>)}
       </select>
       {period === "custom" && (
         <>
-          <DateField value={customStart} onChange={(e) => setCustomStart(e.target.value)} />
+          <DateField value={customStart} onChange={(e) => setCustomStart(e.target.value)} aria-label="Od" />
           <span style={{ color: "var(--text-dim)" }}>—</span>
-          <DateField value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} />
+          <DateField value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} aria-label="Do" />
         </>
       )}
-      <span className="tnum" style={{ fontSize: 14, color: "var(--text-dim)", marginLeft: 4 }}>
+      <span className="tnum" style={{ fontSize: 14, color: "var(--text-dim)", marginLeft: 4, whiteSpace: "nowrap" }}>
         {fmtDate(start)} – {fmtDate(end)}
       </span>
-    </div>
+    </FilterBar>
   );
 
   return (
@@ -40055,172 +40168,225 @@ function normalizeSparePartStav(raw) {
   if (key.includes("schval")) return SPAREPART_STAV.CAKA_NA_SCHVALENIE;
   return SPAREPART_STAV.CAKA_NA_OBJEDNANIE;
 }
+// Nová požiadavka ako Excel (1.1.29): mriežka buniek, vloženie z Excelu (TSV), Tab/Enter/šípky, nový riadok sám,
+// Určenie raz hore pre všetky riadky + prepísateľné v riadku (S-131 → stroj, „sklad“ → Na sklad, „EXT …“/zákazník → Externá zákazka).
+const SPN_COLS = [
+  { k: "pocetKusov", l: "Ks *", w: 64 }, { k: "cisloDielu", l: "Číslo dielu *", w: 130 }, { k: "popisDielu", l: "Popis dielu *" }, { k: "urc", l: "Určenie", w: 140 },
+  { k: "dodavatel", l: "Dodávateľ", w: 130 }, { k: "cisloPolozky", l: "Číslo položky", w: 90 }, { k: "poznamka", l: "Poznámka", w: 150 },
+];
 function blankSparePartRow() {
-  return { key: uid(), dodavatel: "", cisloPolozky: "", pocetKusov: "", cisloDielu: "", popisDielu: "", poznamka: "", urcenieTyp: "", urcenieStrojId: "", urcenieStrojText: "", urcenieExternaText: "" };
+  return { key: uid(), pocetKusov: "", cisloDielu: "", popisDielu: "", urc: "", dodavatel: "", cisloPolozky: "", poznamka: "" };
 }
+const spnBlank = (r) => SPN_COLS.every((c) => !String(r[c.k] || "").trim());
+const spnTail = (rs) => (rs.length && spnBlank(rs[rs.length - 1]) ? rs : [...rs, blankSparePartRow()]); // vždy jeden prázdny riadok na konci
+// Text Určenia → urcenie { typ, strojId, strojKod, externaText } alebo { err }.
+function spParseUrcenie(text, machines) {
+  const t = String(text || "").trim();
+  if (!t) return null;
+  if (/^(na\s+)?sklad(\s+[a-zžščťňľáéíóúäô]{2,})?$/i.test(t)) return { typ: "sklad" }; // aj „sklad ZV“ / „Na sklad BA“ (1.1.29 kontrola kódu S3)
+  const norm = (x) => String(x || "").toLowerCase().replace(/[\s\-–_.]/g, "");
+  const m = machines.find((x) => norm(x.code) === norm(t));
+  if (m) return { typ: "stroj", strojId: m.id, strojKod: `${m.code}${m.type ? " · " + m.type : ""}` };
+  const ext = t.match(/^(?:ext|extern[áa](?:\s+z[áa]kazka)?)(?![a-záäčďéíľĺňóôŕšťúýž])\s*[:\-–·]?\s*(.*)$/i);
+  if (ext) return ext[1].trim() ? { typ: "externa", externaText: ext[1].trim() } : { err: "doplňte zákazníka, napr. EXT Stavby Novák" };
+  if (/^[a-z]{1,3}[\s\-–]?\d{2,}$/i.test(t)) return { err: `stroj ${t} sa nenašiel` };
+  return { typ: "externa", externaText: t }; // meno zákazníka = externá zákazka
+}
+// Schránka z Excelu → riadky buniek. Bunka s novým riadkom / tabulátorom je v úvodzovkách (TSV ako z Excelu, 1.1.29 S-10);
+// apostrof pred = + - @ (z nášho Ctrl+C) sa zahodí.
+function spParseTsv(txt) {
+  return Papa.parse(String(txt || "").replace(/\r\n?/g, "\n").replace(/\n+$/, ""), { delimiter: "\t", quoteChar: '"' }).data
+    .map((r) => r.map((v) => String(v ?? "").replace(/\s*\n\s*/g, " ").replace(/^'(?=[=+\-@])/, ""))); // bunky sú jednoriadkové polia
+}
+// Bunka pre Excel: = + - @ na začiatku by Excel vyhodnotil ako vzorec — predradiť apostrof (1.1.29 kontrola kódu D5).
+const spXl = (t) => (/^[=+\-@]/.test(String(t ?? "")) ? `'${t}` : String(t ?? ""));
+// Hlavička z Excelu → pole pre každý stĺpec (v akomkoľvek poradí; 1.1.29 S-05, D4).
+const SP_HEAD = [
+  ["pocetKusov", /^(ks|po[čc]et(\s+ks|\s+kusov)?|mno[žz]stvo|qty)$/],
+  ["cisloPolozky", /^(pol\.?|polo[žz]ka|[čc][íi]slo\s+polo[žz]ky|[čc]\.\s*pol\.?)$/],
+  ["cisloDielu", /^([čc][íi]slo(\s+dielu)?|kat\.?\s*[čc][íi]slo|katal[óo]gov[ée]\s+[čc][íi]slo|[čc]\.\s*dielu)$/],
+  ["popisDielu", /^(popis(\s+dielu)?|n[áa]zov(\s+dielu)?)$/],
+  ["urc", /^(ur[čc]enie|pre\s+koho)$/],
+  ["dodavatel", /^dod[áa]vate[ľl]$/],
+  ["poznamka", /^(pozn[áa]mka|pozn\.?)$/],
+  ["datumObjednania", /^d[áa]tum(\s+obj\.?|\s+objednania)?$/],
+  ["nakupnaObjednavka", /^(n[áa]kupn[áa]\s+obj\.?|n[áa]kupn[áa]\s+objedn[áa]vka|[čc][íi]slo\s+objedn[áa]vky)$/],
+];
+const spHeadKey = (v) => { const t = String(v || "").trim().toLowerCase().replace(/\s*\*$/, ""); return SP_HEAD.find(([, re]) => re.test(t))?.[0] || null; };
+// Hlavička = aspoň 2 bunky (pri jednom stĺpci tá jedna) sú presne názvy stĺpcov — „Polohový snímač“ nie je hlavička (S5). Neznáme stĺpce → null (preskočia sa).
+function spHeadMap(row) {
+  const keys = (row || []).map(spHeadKey), n = keys.filter(Boolean).length;
+  return n && (n >= 2 || (row || []).filter((v) => String(v).trim()).length === 1) ? keys : null;
+}
+const spUrcKey = (u, depo) => (!u?.typ ? "" : u.typ === "stroj" ? `s:${u.strojId}` : u.typ === "sklad" ? `k:${depo}` : `e:${String(u.externaText || "").trim().toLowerCase()}`);
 
-function AddSparePartModal({ canManage, defaultDepo, depoOptions, machines, onClose, onSave }) {
+// Tikety stroja, ku ktorým sa diel pripojí ako pri požiadavke z protokolu (1.1.29 S-06): najprv tiket, ktorý čaká na diely
+// (aj revízia / ÚS), inak otvorená porucha / externá. Naplánované revízie a ÚS bez čakania na diely sa nerátajú (má ich skoro každý stroj).
+const SP_TICKET_TYPES = new Set(["poskodenie", "externa", "revizia", "uradnaSkuska"]);
+function spOpenTickets(damages, strojId) {
+  const open = strojId ? (damages || []).filter((d) => d.machineId === strojId && !d.resolved && SP_TICKET_TYPES.has(d.type)) : [];
+  const waiting = open.filter((d) => d.stav === "caka_diely");
+  return waiting.length ? waiting : open.filter((d) => d.type === "poskodenie" || d.type === "externa");
+}
+function AddSparePartModal({ canManage, defaultDepo, depoOptions, machines, spareParts = [], damages = [], onClose, onSave }) {
   const [depo, setDepo] = useState(defaultDepo || "");
-  const [rows, setRows] = useState([blankSparePartRow(), blankSparePartRow(), blankSparePartRow()]);
+  const [allUrc, setAllUrc] = useState("");
+  const [rows, setRowsRaw] = useState(() => [blankSparePartRow(), blankSparePartRow(), blankSparePartRow()]);
+  const setRows = (f) => setRowsRaw((prev) => spnTail(typeof f === "function" ? f(prev) : f));
+  const [pasted, setPasted] = useState(null); // { n, prev } — „Vložené N riadkov · Späť“
+  const gridRef = useRef(null);
+  // Určenie sa vyberá naprieč VŠETKÝMI depami, nie len z aktuálneho — dispečeri niekedy stroj neskôr prehodia na iné depo.
+  const machineOptions = useMemo(() => [...machines].sort(byKeys("code")), [machines]);
+  // Popis z poslednej objednávky podľa čísla dielu (dodávateľa nie — Rado 12. 12.).
+  const popisByCislo = useMemo(() => {
+    const m = new Map();
+    [...spareParts].sort(byKeys((p) => p.requestedAt || p.createdAt || "")).forEach((p) => { const k = String(p.cisloDielu || "").trim().toLowerCase(); if (k && p.popisDielu) m.set(k, p.popisDielu); });
+    return m;
+  }, [spareParts]);
+  const fillPopis = (rs) => rs.map((r) => (r.cisloDielu.trim() && !r.popisDielu.trim() && popisByCislo.get(r.cisloDielu.trim().toLowerCase()) ? { ...r, popisDielu: popisByCislo.get(r.cisloDielu.trim().toLowerCase()) } : r));
+  const updateRow = (key, field, value) => { setPasted(null); setRows((prev) => prev.map((r) => (r.key === key ? { ...r, [field]: value } : r))); }; // ďalšia úprava — „Späť“ by ju zmazala (D1)
 
-  // Určenie sa vyberá naprieč VŠETKÝMI depami, nie len z aktuálneho — dispečeri
-  // niekedy stroj neskôr prehodia na iné depo.
-  const machineOptions = [...machines].sort(byKeys("code"));
-
-  function updateRow(key, field, value) {
-    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, [field]: value } : r)));
-  }
-  function addRow() {
-    setRows((prev) => [...prev, blankSparePartRow()]);
-  }
-  function removeRow(key) {
-    setRows((prev) => prev.filter((r) => r.key !== key));
-  }
-
-  // Riadok sa počíta ako vyplnený, keď má Počet kusov, Číslo dielu, Popis dielu
-  // A ZÁROVEŇ vyplnené Určenie (pri "Konkrétny stroj" aj vybraný stroj) —
-  // prázdne riadky (bežné, keď si niekto pripraví napr. 5 riadkov dopredu a
-  // vyplní len 2) sa pri odoslaní jednoducho ignorujú.
-  const filledRows = rows.filter(
-    (r) =>
-      r.pocetKusov.trim() &&
-      r.cisloDielu.trim() &&
-      r.popisDielu.trim() &&
-      r.urcenieTyp &&
-      (r.urcenieTyp !== "stroj" || r.urcenieStrojId) &&
-      (r.urcenieTyp !== "externa" || r.urcenieExternaText.trim())
-  );
-  // Začatý, ale neúplný riadok sa nesmie potichu zahodiť.
-  const partialRowNums = rows.map((r, i) => (!filledRows.includes(r) && (r.pocetKusov.trim() || r.cisloDielu.trim() || r.popisDielu.trim()) ? i + 1 : 0)).filter(Boolean);
-  const canSave = depo.trim() && filledRows.length > 0 && partialRowNums.length === 0;
+  const allParsed = spParseUrcenie(allUrc, machineOptions);
+  // Kontrola riadkov — chyby priamo v bunke.
+  const checked = rows.map((r) => {
+    if (spnBlank(r)) return { r, blank: true, bad: {} };
+    const bad = {};
+    const ks = _num(r.pocetKusov);
+    if (!r.pocetKusov.trim()) bad.pocetKusov = "chýba počet kusov"; else if (!(ks > 0)) bad.pocetKusov = "počet kusov musí byť číslo väčšie ako 0";
+    if (!r.cisloDielu.trim()) bad.cisloDielu = "chýba číslo dielu";
+    if (!r.popisDielu.trim()) bad.popisDielu = "chýba popis dielu";
+    const u = r.urc.trim() ? spParseUrcenie(r.urc, machineOptions) : allParsed;
+    if (!u) bad.urc = "chýba určenie (vyplňte hore pre všetky riadky alebo v riadku)"; else if (u.err) bad.urc = u.err;
+    const tk = u?.typ === "stroj" ? spOpenTickets(damages, u.strojId) : [];
+    return { r, bad, u: u && !u.err ? u : null, ks, damageId: tk.length === 1 ? tk[0].id : null, manyTk: tk.length > 1 };
+  });
+  const filled = checked.filter((x) => !x.blank);
+  const errs = checked.flatMap((x, i) => Object.values(x.bad).map((m) => `Riadok ${i + 1}: ${m}`));
+  // Upozornenie na duplicitu — rovnaký diel pre rovnaké určenie už čaká/je objednaný (nebráni odoslaniu).
+  const warns = checked.map((x, i) => {
+    if (x.blank || !x.u || !x.r.cisloDielu.trim()) return null;
+    const cislo = x.r.cisloDielu.trim().toLowerCase(), key = spUrcKey(x.u, depo);
+    const hit = spareParts.find((p) => String(p.cisloDielu || "").trim().toLowerCase() === cislo && spUrcKey(p.urcenie, p.depo) === key
+      && (p.stav === SPAREPART_STAV.CAKA_NA_SCHVALENIE || p.stav === SPAREPART_STAV.CAKA_NA_OBJEDNANIE || (p.stav === SPAREPART_STAV.OBJEDNANE && !p.dodaneAt)));
+    if (!hit) return null;
+    const pre = x.u.typ === "stroj" ? (x.u.strojKod || "").split(" · ")[0] : x.u.typ === "sklad" ? `sklad ${depo}` : x.u.externaText;
+    const kde = hit.stav === SPAREPART_STAV.OBJEDNANE ? `už je objednaný (${[hit.nakupnaObjednavka && `NO ${hit.nakupnaObjednavka}`, hit.datumObjednania && fmtDate(hit.datumObjednania)].filter(Boolean).join(", ")})`
+      : hit.stav === SPAREPART_STAV.CAKA_NA_OBJEDNANIE ? "už čaká na objednanie" : `už čaká na schválenie${hit.requestedBy ? ` (${hit.requestedBy})` : ""}`;
+    return `Riadok ${i + 1}: Tento diel pre ${pre} ${kde}.`;
+  });
+  const tkWarn = (x) => (x.manyTk ? "k tiketu nepripojené — viac otvorených tiketov" : "");
+  const canSave = depo.trim() && filled.length > 0 && errs.length === 0;
 
   function handleSave() {
-    onSave(
-      filledRows.map((r) => {
-        const stroj = r.urcenieTyp === "stroj" ? machineOptions.find((m) => m.id === r.urcenieStrojId) : null;
-        return {
-          depo: depo.trim(),
-          dodavatel: r.dodavatel.trim(),
-          cisloPolozky: r.cisloPolozky.trim(),
-          pocetKusov: r.pocetKusov.trim(),
-          cisloDielu: r.cisloDielu.trim(),
-          popisDielu: r.popisDielu.trim(),
-          poznamka: r.poznamka.trim(),
-          urcenie: {
-            typ: r.urcenieTyp,
-            strojId: r.urcenieTyp === "stroj" ? r.urcenieStrojId : "",
-            strojKod: stroj ? `${stroj.code}${stroj.type ? " · " + stroj.type : ""}` : "",
-            externaText: r.urcenieTyp === "externa" ? r.urcenieExternaText.trim() : "",
-          },
-        };
-      })
-    );
+    onSave(filled.map(({ r, u, damageId }) => ({
+      ...(damageId ? { damageId } : null), // po dodaní tiket prejde na „diely prišli“ (step153)
+      depo: depo.trim(),
+      dodavatel: r.dodavatel.trim(),
+      cisloPolozky: r.cisloPolozky.trim(),
+      pocetKusov: String(_num(r.pocetKusov)),
+      cisloDielu: r.cisloDielu.trim(),
+      popisDielu: r.popisDielu.trim(),
+      poznamka: r.poznamka.trim(),
+      urcenie: { typ: u.typ, strojId: u.strojId || "", strojKod: u.strojKod || "", externaText: u.externaText || "" },
+    })));
   }
+
+  const focusCell = (ri, ci) => setTimeout(() => gridRef.current?.querySelector(`input[data-r="${ri}"][data-c="${ci}"]`)?.focus(), 0);
+  const onKeyDown = (e) => {
+    const t = e.target; if (t.dataset?.r == null) return;
+    const ri = +t.dataset.r, ci = +t.dataset.c;
+    if (e.key === "ArrowDown" && (e.altKey || SPN_COLS[ci].k === "urc")) return; // Určenie: šípka dole vyberá z návrhov (datalist), ďalší riadok = Enter (D11)
+    if (e.key === "Enter" || e.key === "ArrowDown") { e.preventDefault(); if (ri + 1 >= rows.length) setRows((p) => [...p, blankSparePartRow()]); focusCell(ri + 1, ci); }
+    else if (e.key === "ArrowUp" && ri > 0) { e.preventDefault(); focusCell(ri - 1, ci); }
+    else if (e.key === "ArrowLeft" && ci > 0 && t.selectionStart === 0 && t.selectionEnd === 0) { e.preventDefault(); focusCell(ri, ci - 1); }
+    else if (e.key === "ArrowRight" && ci < SPN_COLS.length - 1 && t.selectionStart === t.value.length) { e.preventDefault(); focusCell(ri, ci + 1); }
+  };
+  const onPaste = (e) => {
+    const t = e.target; if (t.dataset?.r == null) return;
+    const txt = e.clipboardData?.getData("text") || "";
+    if (!txt.includes("\t") && !txt.includes("\n")) return;
+    e.preventDefault();
+    let lines = spParseTsv(txt);
+    const head = spHeadMap(lines[0]); // s hlavičkou podľa názvov stĺpcov, bez nej podľa poradia od bunky
+    if (head) lines = lines.slice(1);
+    if (!lines.length) return;
+    const ri = +t.dataset.r, ci = +t.dataset.c, prev = rows;
+    setRows((rs) => {
+      const next = [...rs];
+      lines.forEach((vals, i) => {
+        while (next.length <= ri + i) next.push(blankSparePartRow());
+        const r = { ...next[ri + i] };
+        vals.forEach((v, j) => { const k = head ? head[j] : SPN_COLS[ci + j]?.k; if (k && SPN_COLS.some((c) => c.k === k)) r[k] = v.trim(); });
+        next[ri + i] = r;
+      });
+      return fillPopis(next);
+    });
+    setPasted({ n: lines.length, prev });
+  };
+  const machineList = machineOptions.slice(0, 2000);
 
   return (
     <Modal title="Nová požiadavka na náhradné diely" onClose={onClose} xwide>
-      {canManage ? (
-        <Field label="Depo *">
-          <select value={depo} data-miss={!depo.trim() || undefined} onChange={(e) => setDepo(e.target.value)} style={{ width: 240 }}>
-            <option value="">— vybrať depo —</option>
-            {(depoOptions || DEPO_OPTIONS.filter((d) => d !== "Externé")).map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
+      <div className="spn-top">
+        {canManage ? (
+          <Field label="Depo *">
+            <select value={depo} data-miss={!depo.trim() || undefined} onChange={(e) => setDepo(e.target.value)} style={{ width: 200 }}>
+              <option value="">— vybrať depo —</option>
+              {(depoOptions || DEPO_OPTIONS.filter((d) => d !== "Externé")).map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </Field>
+        ) : (
+          <div style={{ fontSize: 15, marginBottom: 12, alignSelf: "center" }}>Depo: <strong>{depo || "— podľa vášho profilu —"}</strong></div>
+        )}
+        <Field label="Určenie pre všetky riadky *">
+          <input value={allUrc} list="spn-urc" autoComplete="off" placeholder="S-131, sklad alebo EXT zákazník" aria-label="Určenie pre všetky riadky"
+            data-miss={(filled.some((x) => !x.r.urc.trim()) && (!allParsed || allParsed.err)) || undefined} onChange={(e) => setAllUrc(e.target.value)} style={{ width: 260 }} />
+          {allParsed && (allParsed.err ? <span className="fhint" style={{ color: "var(--danger-text)", marginTop: 2 }}>{allParsed.err}</span> : <span className="fhint" style={{ marginTop: 2 }}>{urcenieLabel(allParsed)}</span>)}
         </Field>
-      ) : (
-        <div style={{ fontSize: 15, marginBottom: 12 }}>Depo: <strong>{depo || "— podľa vášho profilu —"}</strong></div>
-      )}
-
-      <div className="fhint" style={{ marginBottom: 10 }}>
-        Vypíšte toľko riadkov, koľko dielov potrebujete — Počet kusov, Číslo dielu, Popis dielu a Určenie sú povinné, zvyšok voliteľný. Prázdne riadky sa preskočia.
       </div>
+      <datalist id="spn-urc">
+        <option value="sklad">Na sklad</option>
+        <option value="EXT ">Externá zákazka</option>
+        {machineList.map((m) => <option key={m.id} value={m.code}>{`${m.type || ""}${m.depo ? ` · ${m.depo}` : ""}`}</option>)}
+      </datalist>
 
-      <div style={{ overflowX: "auto", marginBottom: 10, border: "1px solid var(--border)", borderRadius: 12 }}>
-        <table className="table-cards ftable" style={{ borderCollapse: "collapse", width: "100%" }}>
+      <div ref={gridRef} className="spn-wrap" onKeyDown={onKeyDown} onPaste={onPaste}>
+        <table className="table-cards ftable spn-grid">
           <thead>
-            <tr>
-              <th>Počet ks *</th>
-              <th>Číslo dielu *</th>
-              <th>Popis dielu *</th>
-              <th>Určenie *</th>
-              <th>Dodávateľ</th>
-              <th>Číslo položky</th>
-              <th>Poznámka</th>
-              <th><span className="sr-only">Akcie</span></th>
-            </tr>
+            <tr><th className="spn-rn" aria-hidden="true" />{SPN_COLS.map((c) => <th key={c.k} style={c.w ? { width: c.w } : undefined}>{c.l}</th>)}<th className="spn-x"><span className="sr-only">Akcie</span></th></tr>
           </thead>
           <tbody>
-            {rows.map((r, ri) => { const mz = filledRows.length === 0 && ri === 0; /* bez vyplneného riadku zvýrazniť prvý */ return (
+            {checked.map(({ r, bad }, ri) => (
               <tr key={r.key}>
-                <td data-label="Počet ks *"><input type="number" data-miss={(mz && !r.pocetKusov.trim()) || undefined} value={r.pocetKusov} onChange={(e) => updateRow(r.key, "pocetKusov", e.target.value)} style={{ width: "100%", minWidth: 65 }} /></td>
-                <td data-label="Číslo dielu *"><input data-miss={(mz && !r.cisloDielu.trim()) || undefined} value={r.cisloDielu} onChange={(e) => updateRow(r.key, "cisloDielu", e.target.value)} style={{ width: "100%", minWidth: 100 }} /></td>
-                <td data-label="Popis dielu *"><input data-miss={(mz && !r.popisDielu.trim()) || undefined} value={r.popisDielu} onChange={(e) => updateRow(r.key, "popisDielu", e.target.value)} style={{ width: "100%", minWidth: 160 }} /></td>
-                <td data-label="Určenie *">
-                  <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                    <select
-                      data-miss={(mz && !r.urcenieTyp) || undefined}
-                      value={r.urcenieTyp}
-                      onChange={(e) => { updateRow(r.key, "urcenieTyp", e.target.value); updateRow(r.key, "urcenieStrojId", ""); updateRow(r.key, "urcenieStrojText", ""); updateRow(r.key, "urcenieExternaText", ""); }}
-                      style={{ width: "100%", minWidth: 150 }}
-                    >
-                      <option value="">— vybrať —</option>
-                      <option value="stroj">Konkrétny stroj</option>
-                      <option value="sklad">Na sklad</option>
-                      <option value="externa">Externá zákazka</option>
-                    </select>
-                    {r.urcenieTyp === "stroj" && (
-                      <>
-                        <div className={r.urcenieStrojText && !r.urcenieStrojId ? "ss-bad" : undefined} style={{ minWidth: 150 }}>
-                          <SearchSelect
-                            free
-                            aria-label="Stroj"
-                            value={r.urcenieStrojText}
-                            placeholder="Píšte sériové číslo alebo model…"
-                            options={machineOptions.map((m) => ({ value: m.code, label: `${m.code} — ${m.type || ""}${m.depo ? ` · ${m.depo}` : ""}` }))}
-                            onChange={(text) => {
-                              const match = machineOptions.find((m) => (m.code || "").trim().toLowerCase() === text.trim().toLowerCase());
-                              updateRow(r.key, "urcenieStrojText", text);
-                              updateRow(r.key, "urcenieStrojId", match ? match.id : "");
-                            }}
-                          />
-                        </div>
-                        {r.urcenieStrojText && !r.urcenieStrojId && (
-                          <span className="fhint" style={{ color: "var(--danger-text)", marginTop: 0 }}>Vyberte stroj zo zoznamu</span>
-                        )}
-                      </>
-                    )}
-                    {r.urcenieTyp === "externa" && (
-                      <input
-                        value={r.urcenieExternaText}
-                        placeholder="Ktorá externá zákazka? *"
-                        onChange={(e) => updateRow(r.key, "urcenieExternaText", e.target.value)}
-                        style={{ width: "100%", minWidth: 150, borderColor: !r.urcenieExternaText.trim() ? "var(--danger)" : undefined }}
-                      />
-                    )}
-                  </div>
-                </td>
-                <td data-label="Dodávateľ"><input value={r.dodavatel} onChange={(e) => updateRow(r.key, "dodavatel", e.target.value)} style={{ width: "100%", minWidth: 100 }} /></td>
-                <td data-label="Číslo položky"><input value={r.cisloPolozky} onChange={(e) => updateRow(r.key, "cisloPolozky", e.target.value)} style={{ width: "100%", minWidth: 100 }} /></td>
-                <td data-label="Poznámka"><input value={r.poznamka} onChange={(e) => updateRow(r.key, "poznamka", e.target.value)} style={{ width: "100%", minWidth: 130 }} /></td>
-                <td className="td-actions">
-                  <button className="btn btn-outline" style={{ minWidth: 40, minHeight: 40, padding: 0, borderColor: "var(--field-line)", color: "var(--text-dim)" }} title="Odstrániť riadok" aria-label="Odstrániť riadok" onClick={() => removeRow(r.key)}>✕</button>
+                <td className="spn-rn" aria-hidden="true">{ri + 1}</td>
+                {SPN_COLS.map((c, ci) => (
+                  <td key={c.k} data-label={c.l} className={bad[c.k] ? "spn-bad" : (warns[ri] && c.k === "cisloDielu") || (c.k === "urc" && tkWarn(checked[ri])) ? "spn-warn" : undefined} title={bad[c.k] || (c.k === "cisloDielu" && warns[ri]) || (c.k === "urc" && tkWarn(checked[ri])) || undefined}>
+                    <input data-r={ri} data-c={ci} value={r[c.k]} aria-label={`${c.l.replace(" *", "")} — riadok ${ri + 1}`} aria-invalid={bad[c.k] ? true : undefined}
+                      inputMode={c.k === "pocetKusov" ? "decimal" : undefined} list={c.k === "urc" ? "spn-urc" : undefined} placeholder={c.k === "urc" && allParsed && !allParsed.err ? (allParsed.strojKod || "").split(" · ")[0] || urcenieLabel(allParsed) : undefined}
+                      onChange={(e) => updateRow(r.key, c.k, e.target.value)}
+                      onBlur={c.k === "cisloDielu" ? () => setRows((rs) => fillPopis(rs)) : undefined} />
+                  </td>
+                ))}
+                <td className="td-actions spn-x">
+                  {!spnBlank(r) && <button type="button" className="btn btn-ghost" style={{ minWidth: 32, minHeight: 32, padding: 0, color: "var(--text-dim)" }} title="Odstrániť riadok" aria-label={`Odstrániť riadok ${ri + 1}`} onClick={() => { setPasted(null); setRows((rs) => rs.filter((x) => x.key !== r.key)); }}>✕</button>}
                 </td>
               </tr>
-            ); })}
+            ))}
           </tbody>
         </table>
       </div>
-
-      <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 16 }}>
-        <button className="btn btn-outline" style={{ minHeight: 44 }} onClick={addRow}>+ Pridať riadok</button>
-        {!canManage && (
-          <span className="fhint" style={{ marginTop: 0 }}>
-            Požiadavka pôjde na schválenie vedúcemu/dispečerovi servisu.
-          </span>
-        )}
-      </div>
-      <FormFoot missing={[!depo.trim() && "depo", filledRows.length === 0 && "aspoň jeden vyplnený riadok", partialRowNums.length > 0 && `dokončiť riadok ${partialRowNums.join(", ")}`].filter(Boolean)}>
+      {pasted && (
+        <div className="fhint" style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          Vložené {plural(pasted.n, "riadok", "riadky", "riadkov")} z Excelu
+          <button type="button" className="sp-link" onClick={() => { setRows(pasted.prev); setPasted(null); }}>Späť</button>
+        </div>
+      )}
+      {(warns.some(Boolean) || checked.some((x) => x.manyTk)) && <div className="spn-msg spn-msg-warn">{warns.filter(Boolean).map((w) => <div key={w}>{w}</div>)}{checked.map((x, i) => x.manyTk && <div key={`tk${i}`}>Riadok {i + 1}: {tkWarn(x)} ({(x.u.strojKod || "").split(" · ")[0]}).</div>)}</div>}
+      {errs.length > 0 && <div className="spn-msg spn-msg-err">{errs[0]}{errs.length > 1 ? ` (+${errs.length - 1})` : ""}</div>}
+      {!canManage && <div className="fhint" style={{ marginBottom: 8 }}>Požiadavka pôjde na schválenie vedúcemu/dispečerovi servisu.</div>}
+      <FormFoot missing={[!depo.trim() && "depo", filled.length === 0 && "aspoň jeden vyplnený riadok", errs.length > 0 && "opraviť chyby v riadkoch"].filter(Boolean)}>
         <button className="btn btn-accent" disabled={!canSave} onClick={handleSave}>
-          Odoslať {filledRows.length > 0 ? `(${filledRows.length} ${filledRows.length === 1 ? "položku" : filledRows.length < 5 ? "položky" : "položiek"})` : ""}
+          Odoslať {filled.length > 0 ? `(${filled.length} ${filled.length === 1 ? "položku" : filled.length < 5 ? "položky" : "položiek"})` : ""}
         </button>
       </FormFoot>
     </Modal>
@@ -40250,9 +40416,9 @@ function MachineModelsView({ machineModels, onUpdate, onDelete }) {
           {missingCount} {missingCount === 1 ? "model nemá" : "modelov nemá"} zatiaľ doplnenú kategóriu.
         </div>
       )}
-      <div className="tbar erp-sticky" ref={erpStickyRef}>
-        <SearchInput placeholder="Hľadať model… (viac oddeľte čiarkou)" value={search} onChange={setSearch} style={{ minWidth: 300 }} />
-        <SortSelect ls={ls} cols={[["model", "Model"], ["kategoria", "Kategória"], ["vyska", "Pracovná výška"]]} when="1280" />
+      <div className="erp-sticky" ref={erpStickyRef}>
+        <FilterBar search={<SearchInput placeholder="Hľadať model… (viac oddeľte čiarkou)" value={search} onChange={setSearch} />}
+          sort={<SortSelect ls={ls} when="always" cols={[["model", "Model"], ["kategoria", "Kategória"], ["vyska", "Pracovná výška"]]} />} />
       </div>
       <div className="panel table-wrap jobs-wrap" style={{ padding: 0, boxShadow: "none", borderRadius: 12 }}>
         <table className="table-cards jobs-table models-table tc1279 erp-thead" style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -41338,22 +41504,46 @@ function TodayView({ onAssignDamage, onHistory, onEventHours, saleTickets, block
   );
 }
 
-// Riadok technika v „Technici dnes“ — úlohy rátané ako na Dnes technika (isWork): len otvorené,
+// Vyťaženie technika dnes — úlohy rátané ako na Dnes technika (isWork): len otvorené,
 // bez tiketov vyriešených alebo „Čaká na diely“ (rozhodnutie DS13/C12/C15b).
-function techTodayRow(t, { assignments, damages, weeklyDuty, hasServiceProtocol, today, onGo }) {
+function techDayLoad(t, { assignments, damages, hasServiceProtocol, today }) {
   const mineA = (assignments || []).filter((a) => a.technicianId === t.id);
   const work = (a) => a.kind === "kontrolaStroja" || !a.kind;
   const isOpen = (a) => (a.kind === "kontrolaStroja" ? !a.resolved : !hasServiceProtocol(a));
   const parked = (a) => { const d = a.damageId && (damages || []).find((x) => x.id === a.damageId); return !!d && (d.resolved || d.stav === "caka_diely"); };
   const openWork = (a) => work(a) && isOpen(a) && !parked(a);
-  const day = mineA.filter((a) => a.date === today && openWork(a));
-  const done = mineA.filter((a) => a.date === today && work(a) && !isOpen(a)).length;
-  const late = mineA.filter((a) => a.date < today && openWork(a)).length;
   const away = mineA.find((a) => a.date === today && ["dovolenka", "pn"].includes(a.kind));
-  const duty = (weeklyDuty || []).some((w) => w.technicianId === t.id && w.weekStart <= today && (w.weekEnd || addDaysISO(w.weekStart, 6)) >= today);
-  return { key: t.id, tag: DEPO_SHORT_LABELS[t.depo] || t.depo || "—", tone: "dim", title: t.name, load: away ? null : day.length,
-    sub: away ? (away.kind === "pn" ? "PN / doktor" : "dovolenka") : [day.length || !late ? `${plural(day.length, "úloha", "úlohy", "úloh")}${!day.length && !late ? " · voľný" : ""}` : "", late ? `${plural(late, "otvorená", "otvorené", "otvorených")} po termíne` : "", done ? `${done} hotové` : "", duty ? "služba na telefóne" : ""].filter(Boolean).join(" · "),
-    actions: [{ label: "Plán", onClick: () => onGo({ module: "servis", view: "plan", plannerDate: today, technicianFilter: t.id }) }] }; // tlačidlo bez šípky (1.1.28, B4)
+  return { day: mineA.filter((a) => a.date === today && openWork(a)).length, late: mineA.filter((a) => a.date < today && openWork(a)).length, away: away?.kind || null };
+}
+// Technici dnes jedným riadkom (1.1.29, náčrt navrh3): všetky depá = súhrn po depách, jedno depo = krstné mená so stavom; ťuk → Plán servisu.
+function TodayTechLine({ techs, title, ctx, onGo, depo, className }) {
+  const today = ctx.today;
+  const L = techs.map((t) => ({ t, ...techDayLoad(t, ctx) }));
+  const free = (x) => !x.away && !x.day && !x.late;
+  const sum = (l) => [l.filter(free).length && plural(l.filter(free).length, "voľný", "voľní", "voľných"), l.filter((x) => x.late).length && `${l.filter((x) => x.late).length} po termíne`].filter(Boolean);
+  const plan = (o) => onGo({ module: "servis", view: "plan", plannerDate: today, keepPlan: true, ...o });
+  const first = (n) => String(n || "").split(/\s+/).filter((w) => w && !w.endsWith("."));
+  const fn = (t) => { const w = first(t.name); const dup = techs.some((o) => o !== t && first(o.name)[0] === w[0]); return dup && w[1] ? `${w[0]} ${w[1][0]}.` : w[0] || t.name; };
+  const state = (x) => (x.away ? <span>{x.away === "pn" ? "PN" : "dovolenka"}</span> : x.late ? <span style={{ color: "var(--danger-text)" }}>{x.late} po termíne</span> : x.day ? <span>{plural(x.day, "úloha", "úlohy", "úloh")}</span> : <span style={{ color: "var(--ok)" }}>voľný</span>);
+  const tone = (txt) => (/voľn/.test(txt) ? "var(--ok)" : /po termíne/.test(txt) ? "var(--danger-text)" : undefined);
+  const byDepo = depo ? [] : DEPO_OPTIONS.map((d) => [d, L.filter((x) => x.t.depo === d)]).filter(([, l]) => l.length);
+  const total = sum(L);
+  // Služba na telefóne (1.1.29, Rado: vrátiť „vkusne“) — kto má tento týždeň službu, ako nenápadný štítok na začiatku riadku.
+  const onDuty = (t) => (ctx.weeklyDuty || []).some((w) => w.technicianId === t.id && w.weekStart && w.weekStart <= today && (w.weekEnd || addDaysISO(w.weekStart, 6)) >= today);
+  const duty = techs.filter(onDuty);
+  return (
+    <div className={`panel today-techline${className ? " " + className : ""}`} data-techline="1">
+      <span className="ttl-h">{title}<span className="ttl-n"> · {techs.length}</span></span>{/* počet na telefóne v .ttl-short, nie dvakrát */}
+      {duty.length > 0 && <button type="button" className="ttl-duty" onClick={() => plan({ technicianFilter: duty[0].id })} title="Služba na telefóne tento týždeň" aria-label={`Služba na telefóne: ${duty.map((t) => t.name).join(", ")}`}><span className="ttl-duty-k">Služba</span> {duty.map((t) => `${fn(t)}${depo ? "" : ` (${DEPO_SHORT_LABELS[t.depo] || t.depo || "—"})`}`).join(", ")}</button>}
+      <span className="ttl-full">
+        {!techs.length && <span>Žiadni technici.</span>}
+        {depo ? L.map((x) => <button key={x.t.id} type="button" className="ttl-i" onClick={() => plan({ technicianFilter: x.t.id })} aria-label={`Plán servisu: ${x.t.name}`}>{fn(x.t)} · {state(x)}</button>)
+          : byDepo.map(([d, l]) => { const s = sum(l); return <button key={d} type="button" className="ttl-i" onClick={() => plan({ depo: d })} aria-label={`Plán servisu: depo ${d}`}><b className="ttl-d">{DEPO_SHORT_LABELS[d] || d}</b> {l.length} · {s.length ? s.map((p, k) => <React.Fragment key={k}>{k ? " · " : ""}<span style={{ color: tone(p) }}>{p}</span></React.Fragment>) : "všetci majú úlohy"}</button>; })}
+      </span>
+      <button type="button" className="ttl-short" onClick={() => plan(depo ? { depo } : {})}>{plural(techs.length, "technik", "technici", "technikov")}{total.map((p) => ` · ${p}`).join("")} ›</button>
+      <button type="button" className="sp-link ttl-go" onClick={() => plan(depo ? { depo } : {})}>Plán servisu ›</button>
+    </div>
+  );
 }
 // Vedúci technik BA: checker bez zástupu a technici dnes — len jeho depá (BA, NR), ako v servisnej kancelárii.
 const LEAD_TECH_DEPOS = ["Bratislava", "Nitra"];
@@ -41393,9 +41583,7 @@ function LeadTechTodayPanel({ saleTickets, machineById, today, tomorrow, assignm
           title: saleMachineLabel(d, machineById), sub: [!d.technicianId && !(d.technicianIds || []).length ? "nepridelené" : "pridelené", d.handoverDate ? `odovzdanie ${fmtDate(d.handoverDate)}` : ""].filter(Boolean).join(" · "),
           actions: [{ label: "Otvoriť", onClick: () => onGo({ module: "servis", view: "predaj" }) }] }))} />
       )}
-      <TodayList title="Technici dnes (BA, NR)" empty="Žiadni technici." rows={techs.map((t) => {
-        return techTodayRow(t, { assignments, damages, weeklyDuty, hasServiceProtocol, today, onGo });
-      })} />
+      <div style={{ marginTop: 14 }}><TodayTechLine title="Technici dnes (BA, NR)" techs={techs} ctx={{ assignments, damages, hasServiceProtocol, today, weeklyDuty }} onGo={onGo} /></div>
     </>
   );
 }
@@ -41849,7 +42037,7 @@ function TodayLinks({ tiles }) {
     </nav>
   );
 }
-function TodayGroups({ rows, links, empty, userId }) {
+function TodayGroups({ rows, links, empty, userId, split }) {
   const closedKey = `dnes_zbalene_${userId || "anon"}`; // pre používateľa — zdieľané PC (kolo 1.1.4, T1)
   const [closed, setClosed] = useState(() => { try { return JSON.parse(localStorage.getItem(closedKey) || "null"); } catch { return null; } });
   const groups = [];
@@ -41871,20 +42059,18 @@ function TodayGroups({ rows, links, empty, userId }) {
   const toggle = (g) => setClosed((c) => { const next = { ...(c || {}), [g.key]: !isClosed(g) }; try { localStorage.setItem(closedKey, JSON.stringify(next)); } catch { /* súkromné okno */ } return next; });
   // Prázdne = jeden riadok, nie polovica obrazovky (1.1.28, B3).
   if (!rows.length) return <div><div className="today-sec">Na vybavenie</div><div className="panel today-empty1" data-empty="1">{empty || "✓ Všetko vybavené"}</div></div>;
-  return (
-    <div className="today-groups">
-      {shown.map((g, i) => {
+  const one = (g, head) => {
         const open = !isClosed(g);
         const tone = g.key === "posud" ? "info" : g.key === "caka" ? "warn" : g.tier === 0 ? "red" : g.tier === 1 ? "warn" : "info";
         const go = links?.[g.key];
         return (
           <React.Fragment key={g.key}>
-            {(i === 0 || shown[i - 1].tier !== g.tier) && <div className="today-sec" role="heading" aria-level={2}>{g.tier === -1 ? "Protokoly" : TODAY_TIER_LABEL[g.tier]}</div>}
+            {head && <div className="today-sec" role="heading" aria-level={2}>{head}</div>}
             <div className="panel today-grp" data-group={g.key}>
               <div className="today-grp-h">
                 <button type="button" className="today-grp-t" aria-expanded={open} onClick={() => toggle(g)}>
                   <span className="today-grp-n" style={{ background: TONE_BG[tone], color: TONE[tone] }}>{g.key === "caka" ? g.rows.length : g.rows.filter((r) => !r.noCount).length}</span>
-                  <span className="today-grp-l">{g.title}{g.key === "tik" && <span style={{ fontWeight: 400, fontSize: 13, color: "var(--text-dim)" }}> · najstaršie hore</span>}{g.key === "posud" && <span style={{ fontWeight: 400, fontSize: 13, color: "var(--text-dim)" }}> · technik odovzdal protokol</span>}{g.key === "caka" && <span style={{ fontWeight: 400, fontSize: 13, color: "var(--text-dim)" }}> · diely, externý servis — platforma sleduje</span>}</span>
+                  <span className="today-grp-l">{g.title}{g.key === "tik" && <span style={{ fontWeight: 400, fontSize: 13, color: "var(--text-dim)" }}>{split && <span className="tg-full"> · poruchy, externé, príprava</span>} · najstaršie hore</span>}{g.key === "posud" && <span style={{ fontWeight: 400, fontSize: 13, color: "var(--text-dim)" }}> · technik odovzdal protokol</span>}{g.key === "caka" && <span style={{ fontWeight: 400, fontSize: 13, color: "var(--text-dim)" }}> · diely, externý servis — platforma sleduje</span>}</span>
                   <span className="today-grp-c" aria-hidden="true">{open ? "⌃" : "⌄"}</span>
                 </button>
                 {go && <button type="button" className="sp-link today-grp-go" onClick={go} aria-label={`Otvoriť zoznam: ${g.title}`}><span className="tg-full">Otvoriť zoznam</span><span className="tg-short">Zoznam</span> ›</button>}
@@ -41893,7 +42079,29 @@ function TodayGroups({ rows, links, empty, userId }) {
             </div>
           </React.Fragment>
         );
-      })}
+  };
+  // 1.1.29 (kancelária servisu, náčrt navrh3): vľavo Protokoly (Na posúdenie), vpravo Dnes vybaviť a pod tým zbalené Čaká; úzke okno pod sebou.
+  // Dva stĺpce len s protokolmi na posúdenie; bez nich by ľavý stĺpec ostal prázdny a všetko by bolo natlačené vpravo (1.1.29, D2).
+  const posud = shown.filter((g) => g.key === "posud");
+  if (split && posud.length) {
+    const caka = shown.filter((g) => g.key === "caka"), rest = shown.filter((g) => g.key !== "posud" && g.key !== "caka");
+    return (
+      <div className="today-groups today-split">
+        <div className="today-split-l">
+          <div className="today-sec" role="heading" aria-level={2}>Protokoly</div>
+          {posud.map((g) => one(g))}
+        </div>
+        <div className="today-split-r">
+          <div className="today-sec" role="heading" aria-level={2}>Dnes vybaviť</div>
+          {rest.length ? rest.map((g) => one(g)) : <div className="panel today-none">{empty || "✓ Všetko vybavené"}</div>}
+          {caka.map((g) => one(g))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="today-groups">
+      {shown.map((g, i) => one(g, (i === 0 || shown[i - 1].tier !== g.tier) && (g.tier === -1 ? "Protokoly" : TODAY_TIER_LABEL[g.tier])))}
     </div>
   );
 }
@@ -41917,6 +42125,7 @@ function todayOfficeModel({ isMyStock, obchF, formDrafts, onResumeFormDraft, onD
   const tiles = [];
   const rows = [];
   let side = null;
+  let techLine = null; // 1.1.29: technici servisu jedným riadkom (namiesto panelu vpravo)
 
   // Výdaj dielov pridelený mne na odovzdanie (dispečer, obchodník… — rovnako ako technik/šofér na ich „Dnes“).
   phMineWaiting(partHandovers, myEmployee, tomorrow).forEach((p) => rows.push({ key: "ph-" + p.id, tag: "VÝDAJ DIELOV", tone: "warn",
@@ -42054,9 +42263,11 @@ function todayOfficeModel({ isMyStock, obchF, formDrafts, onResumeFormDraft, onD
     const closeReady = (d) => TICKET_CLOSE_TYPES.has(d.type) && flow(d)?.state === "posudenie";
     
     // Externá zákazka bez depa sa ráta pri každom depe — rovnako ako v Pláne servisu (nestratí sa).
-    const unassigned = (damages || []).filter((d) => (inDepo(dDepo(d)) || (d.type === "externa" && !d.assignedDepo)) && (open(d) || (openRev(d) && d.overdue)) && !d.technicianId && !(d.technicianIds || []).length && !closeReady(d) && flow(d)?.state !== "caka").sort(byKeys("dateReported", "createdAt"));
+    // 1.1.29 (Rado 12. 12.): revízie a úradné skúšky nie sú medzi Nepridelenými — sú v tlačidlách hore (po termíne / do 30 dní / ÚS).
+    const notRevUs = (d) => d.type !== "revizia" && d.type !== "uradnaSkuska";
+    const unassigned = (damages || []).filter((d) => notRevUs(d) && (inDepo(dDepo(d)) || (d.type === "externa" && !d.assignedDepo)) && (open(d) || (openRev(d) && d.overdue)) && !d.technicianId && !(d.technicianIds || []).length && !closeReady(d) && flow(d)?.state !== "caka").sort(byKeys("dateReported", "createdAt"));
     // Pridelený tiket bez termínu a bez protokolu na posúdenie (doteraz „Bez termínu“) je Nový — medzi nepridelenými s tlačidlom Naplánovať (1.1.28 tikety).
-    const noTerm = (damages || []).filter((d) => (inDepo(dDepo(d)) || (d.type === "externa" && !d.assignedDepo)) && (open(d) || openRev(d)) && damageHasTech(d) && flow(d)?.state === "novy").sort(byKeys("dateReported", "createdAt"));
+    const noTerm = (damages || []).filter((d) => notRevUs(d) && (inDepo(dDepo(d)) || (d.type === "externa" && !d.assignedDepo)) && (open(d) || openRev(d)) && damageHasTech(d) && flow(d)?.state === "novy").sort(byKeys("dateReported", "createdAt"));
     const scope = (d) => inDepo(dDepo(d)) || (!dDepo(d) && (d.type === "externa" || d.type === "predaj"));
     const toClose = (damages || []).filter((d) => scope(d) && closeReady(d));
     const showUndone = isAdminUser(user) || ["dispecer_servisu", "veduci_servisu"].includes(user?.role);
@@ -42181,15 +42392,9 @@ function todayOfficeModel({ isMyStock, obchF, formDrafts, onResumeFormDraft, onD
     noSub.forEach((x) => rows.push({ key: "sub-" + x.depo, tag: "ZÁSTUP", tone: "warn", title: `${empById[x.base]?.name || "Checker"} — ${x.kind === "pn" ? "PN / doktor" : "dovolenka"} ${x.day === today ? "dnes" : "zajtra"}`,
       sub: `checker ${x.depo} bez zástupu`, actions: [{ label: "Nastaviť", onClick: () => onGo({ module: "servis", view: "plan", plannerDate: x.day }) }] }));
     toBill.forEach(pushBill);
-    if (!side) {
-      const techs = (employees || []).filter((e) => (e.role === "technik" || e.role === "veduci_technik_ba") && !e.archived && inDepo(e.depo))
-        .sort(byKeys("depo", "name"));
-      side = (
-        <TodayList title="Technici dnes" empty="Žiadni technici." rows={techs.map((t) => {
-          return techTodayRow(t, { assignments, damages, weeklyDuty, hasServiceProtocol, today, onGo });
-        })} />
-      );
-    }
+    const techs = (employees || []).filter((e) => (e.role === "technik" || e.role === "veduci_technik_ba") && !e.archived && inDepo(e.depo))
+      .sort(byKeys("depo", "name"));
+    techLine = (cls) => <TodayTechLine className={cls} title={srvDepo ? `Technici ${DEPO_SHORT_LABELS[srvDepo] || srvDepo}` : "Technici dnes"} depo={srvDepo} techs={techs} ctx={{ assignments, damages, hasServiceProtocol, today, weeklyDuty }} onGo={onGo} />;
   }
 
   // ───────── Obchodník: jeho zákazky ─────────
@@ -42217,7 +42422,7 @@ function todayOfficeModel({ isMyStock, obchF, formDrafts, onResumeFormDraft, onD
 
   // Fakturant požičovne: ERP podklady sú priamo pod nadpisom (erpPozPanel) — dlaždica s tým istým číslom zrušená (1.1.5, Rado 4. 12.).
 
-  return { tiles, rows, side };
+  return { tiles, rows, side, techLine };
 }
 
 // Dnes dispečera/vedúceho požičovne: koľko strojov bude vonku / v poruche / rezervovaných / voľných na 14 dní (návrh 5).
@@ -42311,7 +42516,7 @@ function TodayOffice(props) {
   const role = user?.role;
   const srvDepoSeg = role === "veduci_servisu" || role === "dispecer_servisu";
   const [srvDepo, setSrvDepo] = useDepoMemo("dnes-servis");
-  const { tiles: rawTiles, rows, side } = todayOfficeModel({ ...props, srvDepo: srvDepoSeg ? srvDepo : null });
+  const { tiles: rawTiles, rows, side, techLine } = todayOfficeModel({ ...props, srvDepo: srvDepoSeg ? srvDepo : null });
   const tiles = rawTiles.filter((t) => !todayTileGroup(t));
   const links = Object.fromEntries(rawTiles.map((t) => [todayTileGroup(t), t]).filter(([g, t]) => g && g[4] && t.onClick).map(([g, t]) => [g[0], t.onClick]));
   const admin = isAdminUser(user);
@@ -42322,26 +42527,27 @@ function TodayOffice(props) {
   const mineNote = poz && !admin && !fakPoz && role !== "veduci_pozicovne" ? ` · moje zákazky${mySubstitutedNames.length ? ` + zástup: ${mySubstitutedNames.join(", ")}` : ""}` : "";
   return (
     <div style={{ maxWidth: 1240, marginInline: "auto" }}>{/* na širokej obrazovke (1920) v strede, nie prázdny pás vpravo (1.1.0, D-17) */}
-      <div className="dnes-hero" style={{ marginBottom: 12 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          <h1 tabIndex={-1} style={{ margin: 0, fontSize: 24 }}>{fakPoz ? "Dnes · Fakturácia" : "Dnes"}</h1>
-          <div style={{ flex: 1 }} />
-          {admin && onAskDaily && <button className="btn btn-ghost" onClick={onAskDaily}><NavIcon id="bublina" size={16} /> Čo vyriešiť dnes?</button>}
-          {sales && obchF && <ObchSel f={obchF} />}
-        </div>
-        <div className="dnes-sub" style={{ fontSize: 13, color: "var(--text-dim)" }}>{weekday.charAt(0).toUpperCase() + weekday.slice(1)} {fmtDate(today)}{srvDepoSeg ? ` · ${srvDepo ? `depo ${srvDepo}` : "všetky depá"}` /* 1.1.21 (M18): aktívny filter, nie depo zamestnanca */ : myEmployee?.depo && !fakPoz ? ` · depo ${myEmployee.depo}` : ""}{mineNote}</div>
-        {!fakPoz && role !== "fakturant_servis" && <DepoWeather depo={(srvDepoSeg && srvDepo) || myEmployee?.depo} />}
+      {/* 1.1.29 (Rado 12. 12.): tenká hlavička pre všetky kancelárske roly — „Dnes · dátum · depo“, počasie vpravo, bez fotky */}
+      <div className="dnes-hero dnes-thin" style={{ marginBottom: 12 }}>
+        <h1 tabIndex={-1} style={{ margin: 0, fontSize: 22 }}>{fakPoz ? "Dnes · Fakturácia" : "Dnes"}</h1>
+        <span className="dnes-sub" style={{ fontSize: 14, color: "var(--text-dim)" }}>{weekday.charAt(0).toUpperCase() + weekday.slice(1)} {fmtDate(today)}{srvDepoSeg ? ` · ${srvDepo ? `depo ${srvDepo}` : "všetky depá"}` /* 1.1.21 (M18): aktívny filter, nie depo zamestnanca */ : myEmployee?.depo && !fakPoz ? ` · depo ${myEmployee.depo}` : ""}{mineNote && <span className="dnes-mine">{mineNote}</span>}</span>{/* 1.1.29 (D8): na telefóne bez „moje zákazky“ — hlavička na 2 riadky */}
+        <div style={{ flex: 1 }} />
+        {admin && onAskDaily && <button className="btn btn-ghost dnes-ask" onClick={onAskDaily} aria-label="Čo vyriešiť dnes?"><NavIcon id="bublina" size={16} /><span className="who-hide-mobile"> Čo vyriešiť dnes?</span></button>}
+        {sales && obchF && <ObchSel f={obchF} />}
+        {!fakPoz && role !== "fakturant_servis" && <DepoWeather depo={(srvDepoSeg && srvDepo) || myEmployee?.depo} compact />}
       </div>
       <InstallBand />
       {!fakPoz && role !== "fakturant_servis" && !(srvDepoSeg && !srvDepo) && whoPanel /* fakturant rieši všetky depá — pás depa nepotrebuje; pri „všetky depá“ ani servis (1.1.28, B4) */}
       {srvDepoSeg && <div style={{ marginBottom: 14 }}><DepoSeg value={srvDepo} onChange={setSrvDepo} /></div>}
       <TodayLinks tiles={tiles} />
+      {techLine?.("ttl-top")}
       {fakPoz ? (<>{rows.length > 0 && <div style={{ marginBottom: 16 }}><TodayList title="Na vybavenie" rows={rows} empty="" /></div>}{erpPozPanel}</>) : (
-        <div className="resp-grid today-cols" style={{ display: "grid", gridTemplateColumns: side ? "minmax(0, 1.4fr) minmax(0, 1fr)" : "1fr", gap: 16, alignItems: "start" }}>
-          <TodayGroups userId={user?.id} rows={rows} links={links} empty={_lateEmpty.has("jobs") ? "Zákazky sa ešte načítavajú…" : sales ? "✓ Nič netreba vybaviť" : "✓ Všetko vybavené"} />
+        <div className="resp-grid today-cols" style={{ display: "grid", gridTemplateColumns: side && !techLine ? "minmax(0, 1.4fr) minmax(0, 1fr)" : "1fr", gap: 16, alignItems: "start" }}>
+          <TodayGroups userId={user?.id} rows={rows} links={links} split={!!techLine} empty={_lateEmpty.has("jobs") ? "Zákazky sa ešte načítavajú…" : sales ? "✓ Nič netreba vybaviť" : "✓ Všetko vybavené"} />
           {side && <div><div className="today-sec today-side-h" role="heading" aria-level={2}>Prehľad dňa</div>{side}</div>}
         </div>
       )}
+      {techLine?.("ttl-bottom")}
       {poz && !fakPoz && <FleetOutlook {...props} />}{/* flotila ako úzky pás dole — najprv čo treba vyriešiť a prepravy (1.1.28, B3) */}
     </div>
   );
@@ -43007,7 +43213,242 @@ function exportSparePartsCSV(rows, filename) {
 }
 
 const SP_PAGE = 200;
-function SparePartsView({ spareParts, machines, myEmployee, user, today, targetDepo, onTargetDepoConsumed, onAdd, onApprove, onApproveBulk, onReject, onRestore, onUpdate, onDelete, onImport }) {
+// Značka Dodané je od 1.1.3 (3. 12. 2026) — staršie objednávky (aj import histórie) ju nemajú, preto sa ako „otvorené“ (vždy viditeľné) neberú, riadi ich Obdobie ako doteraz.
+const SP_DODANE_OD = "2026-12-03";
+// 1.1.29: čiastočné dodanie — dodaneKs (prišlo kusov); diel je dodaný až s dodaneAt (nastaví sa, keď prišlo všetko — step153 sa nemení).
+const spKs = (p) => Math.max(1, _num(p.pocetKusov) || 1);
+const spGot = (p) => (p.dodaneAt ? spKs(p) : Math.min(spKs(p), Math.max(0, _num(p.dodaneKs) || 0)));
+const spName = (p) => p.popisDielu || p.cisloDielu || "diel";
+// Tabuľka krokov Na schválenie / Na objednanie (1.1.29, Rado 12. 12.): rovnaké stĺpce, pevné šírky, 13 px — bez vodorovného posuvníka pri 1280 px.
+const SPG_BASE = [
+  { k: "dodavatel", l: "Dodávateľ", w: "12%" },
+  { k: "cisloPolozky", l: "Pol.", t: "Číslo položky", w: "5%" },
+  { k: "pocetKusov", l: "Ks", t: "Počet kusov", w: "5%" },
+  { k: "cisloDielu", l: "Číslo dielu", w: "11%" },
+  { k: "popisDielu", l: "Popis dielu", w: "19%" },
+  { k: "poznamka", l: "Poznámka", w: "11%" },
+  { k: "urcenie", l: "Určenie", ro: true, w: "12%" },
+];
+const SPG_EXTRA = {
+  sch: [{ k: "depo", l: "Depo", ro: true, w: "10%" }, { k: "requestedBy", l: "Žiadal", ro: true, w: "10%" }], // rovnaké šírky ako Na objednanie (v6)
+  obj: [{ k: "datumObjednania", l: "Dátum obj.", t: "Dátum objednania", w: "10%" }, { k: "nakupnaObjednavka", l: "Nákupná obj.", t: "Nákupná objednávka", w: "10%" }],
+};
+const spCellText = (p, k) => (k === "urcenie" ? (p.urcenie?.typ ? urcenieLabel(p.urcenie) : "") : k === "datumObjednania" ? (p.datumObjednania ? fmtDate(p.datumObjednania) : "") : String(p[k] ?? ""));
+// Text z bunky/schránky → hodnota poľa (undefined = neplatné, preskočiť).
+const SPG_BAD = { pocetKusov: "Počet kusov musí byť kladné číslo, napr. 2 alebo 1,5.", datumObjednania: "Dátum objednania zadajte v tvare D. M. RRRR, napr. 9. 12. 2026.", cisloDielu: "Číslo dielu nesmie byť prázdne.", popisDielu: "Popis dielu nesmie byť prázdny." };
+const spFromText = (k, v) => { const t = String(v ?? "").trim();
+  if ((k === "cisloDielu" || k === "popisDielu") && !t) return undefined; // povinné (1.1.29 S-09)
+  if (k === "pocetKusov") { const n = Number(t.replace(",", ".")); return t && Number.isFinite(n) && n > 0 && /^\d+([.,]\d+)?$/.test(t) ? t : undefined; } // 1.1.29 S4: Ks len kladné číslo („2 ks“, 0, prázdne sa neuloží)
+  if (k !== "datumObjednania") return t; return t ? parseSkDate(t) || undefined : ""; };
+
+function SpGrid({ mode, groups, tail, edit, canSel, sel, setSel, actions, sub, onPatch, narrow }) {
+  const cols = [...SPG_BASE, ...SPG_EXTRA[mode]];
+  const flat = groups.flatMap((g) => g.rows);
+  const [range, setRange] = useState(null); // { r0, c0, r1, c1 } — riadok = poradie v tabuľke, stĺpec = index v cols
+  const tblRef = useRef(null);
+  const rg = range && { r0: Math.min(range.r0, range.r1), r1: Math.max(range.r0, range.r1), c0: Math.min(range.c0, range.c1), c1: Math.max(range.c0, range.c1) };
+  // Zmena dodávateľa presunie riadok do inej skupiny — oblasť podľa poradia by ukazovala na iné diely (D2).
+  const patch = (list, msg) => { const r = onPatch(list, msg); if (list.some((x) => "dodavatel" in x.patch)) setRange(null); return r; };
+  const st = useRef({}); st.current = { flat, rg, cols, onPatch: patch };
+  // Text bunky — upraviteľná podľa poľa v tabuľke (aj nenapísané do konca), inak uložená hodnota.
+  const textAt = (r, c) => { const inp = tblRef.current?.querySelector(`td[data-r="${r}"][data-c="${c}"] input`); return inp ? inp.value : spCellText(st.current.flat[r] || {}, st.current.cols[c].k); };
+  useEffect(() => {
+    if (!edit) return undefined;
+    const inGrid = () => { const a = document.activeElement; return !a || a === document.body || !!tblRef.current?.contains(a); };
+    const onCopy = (e) => {
+      const { rg } = st.current; if (!rg || !inGrid()) return;
+      const a = document.activeElement;
+      if (rg.r0 === rg.r1 && rg.c0 === rg.c1 && a?.tagName === "INPUT" && a.selectionStart !== a.selectionEnd) return; // označený text v bunke — bežné kopírovanie
+      const lines = [];
+      for (let r = rg.r0; r <= rg.r1; r++) { const row = []; for (let c = rg.c0; c <= rg.c1; c++) row.push(spXl(textAt(r, c).replace(/[\t\n]/g, " "))); lines.push(row.join("\t")); }
+      e.clipboardData.setData("text/plain", lines.join("\n")); e.preventDefault();
+    };
+    const onDown = (e) => { if (!tblRef.current?.contains(e.target)) setRange(null); };
+    const onKey = (e) => {
+      const { rg, flat, cols, onPatch } = st.current;
+      if (!rg || !inGrid()) return;
+      if (e.key === "Escape" && (rg.r0 !== rg.r1 || rg.c0 !== rg.c1)) { setRange(null); return; }
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "d" || rg.r1 === rg.r0) return;
+      e.preventDefault(); // Ctrl+D — vyplniť nadol hodnotou z prvého riadku oblasti (Určenie sa preskočí)
+      const by = {};
+      for (let c = rg.c0; c <= rg.c1; c++) {
+        const k = cols[c].k; if (cols[c].ro) continue;
+        const v = spFromText(k, textAt(rg.r0, c)); if (v === undefined) continue;
+        for (let r = rg.r0 + 1; r <= rg.r1; r++) { const p = flat[r]; if (p && String(p[k] ?? "") !== v) (by[p.id] ||= {})[k] = v; }
+      }
+      const list = Object.entries(by).map(([id, patch]) => ({ id, patch }));
+      if (list.length) onPatch(list, "Vyplnené nadol");
+    };
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("copy", onCopy); document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [edit]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cellOf = (e) => { const td = e.target.closest?.("td[data-r]"); return td && tblRef.current?.contains(td) ? { r: +td.dataset.r, c: +td.dataset.c } : null; };
+  const focusCell = (r, c) => tblRef.current?.querySelector(`td[data-r="${r}"][data-c="${c}"] input`)?.focus();
+  const onPaste = (e) => {
+    const at = cellOf(e); const txt = e.clipboardData?.getData("text") || "";
+    if (!at || (!txt.includes("\t") && !txt.includes("\n"))) return;
+    e.preventDefault();
+    const a = document.activeElement; // rozpísaná bunka sa uloží teraz — po opustení by prepísala vloženú hodnotu (D3)
+    if (a?.tagName === "INPUT" && tblRef.current?.contains(a)) { a.blur(); a.focus({ preventScroll: true }); }
+    let lines = spParseTsv(txt);
+    const head = spHeadMap(lines[0]); // s hlavičkou podľa názvov stĺpcov (aj Dátum obj., Nákupná obj.), bez nej podľa poradia od bunky
+    if (head) lines = lines.slice(1);
+    const by = {}; let n = 0, bad = 0;
+    lines.forEach((vals, i) => {
+      const p = flat[at.r + i];
+      vals.forEach((v, j) => {
+        const col = head ? cols.find((c) => c.k === (head[j] === "urc" ? "urcenie" : head[j])) : cols[at.c + j];
+        if (!col || col.ro) { if (!head && !col && v.trim()) bad++; return; } // Určenie len na čítanie — jeho hodnota sa preskočí (stĺpce ostanú zarovnané ako pri kopírovaní)
+        const val = p ? spFromText(col.k, v) : undefined;
+        if (val === undefined) { if (v.trim() || p) bad++; return; } // riadok navyše alebo neplatná hodnota
+        n++; if (String(p[col.k] ?? "") !== val) (by[p.id] ||= {})[col.k] = val;
+      });
+    });
+    const list = Object.entries(by).map(([id, patch]) => ({ id, patch }));
+    const msg = `Vložené ${plural(n, "bunka", "bunky", "buniek")} z Excelu${bad ? ` · ${plural(bad, "bunka sa nedala", "bunky sa nedali", "buniek sa nedalo")} vložiť` : ""}`;
+    if (list.length) patch(list, msg); else if (bad) showNotice(msg);
+  };
+  const onKeyDown = (e) => {
+    const at = cellOf(e); if (!at || e.target.tagName !== "INPUT") return;
+    if (e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp")) { // Shift+šípky rozšíria oblasť (klávesnica, D11)
+      e.preventDefault(); const r1 = Math.max(0, Math.min(flat.length - 1, (range?.r1 ?? at.r) + (e.key === "ArrowDown" ? 1 : -1)));
+      setRange((g) => ({ ...(g || { r0: at.r, c0: at.c, c1: at.c }), r1 })); return;
+    }
+    if (e.key === "Enter" || (e.key === "ArrowDown" && !e.altKey)) { e.preventDefault(); focusCell(at.r + 1, at.c); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); focusCell(at.r - 1, at.c); }
+  };
+  const allSel = canSel && flat.length > 0 && flat.every((p) => sel.has(p.id));
+  const toggle = (id, on) => setSel((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
+  const ckAll = canSel && <input type="checkbox" className="spx-ck" checked={allSel} title="Označiť všetko" aria-label="Označiť všetky riadky" onChange={(e) => setSel(e.target.checked ? new Set(flat.map((p) => p.id)) : new Set())} />;
+  const ckOne = (p) => canSel && <input type="checkbox" className="spx-ck" checked={sel.has(p.id)} aria-label={`Vybrať ${spName(p)}`} onChange={(e) => toggle(p.id, e.target.checked)} />;
+
+  if (narrow) { // Telefón: kartičky po riadkoch, jedno tlačidlo — bez skratiek ako v Exceli
+    const card = (p, rej) => (
+      <div key={p.id} id={`sp-${p.id}`} className={`spx-card${rej ? " spx-rej" : ""}`}>
+        <div className="spx-card-h">{!rej && canSel && <label className="spx-hit">{ckOne(p)}</label>}<b>{p.popisDielu || "—"}</b><span className="tnum">{p.pocetKusov || "—"} ks</span></div>
+        <div className="cell-sub">{p.cisloDielu || "—"}{p.dodavatel ? ` · ${p.dodavatel}` : ""}{p.nakupnaObjednavka ? ` · NO ${p.nakupnaObjednavka}` : ""}</div>
+        <div className="cell-sub">{urcenieLabel(p.urcenie)}{mode === "sch" && p.requestedBy ? ` · ${p.requestedBy}` : ""}</div>
+        {rej ? <div className="cell-sub" style={{ color: "var(--danger-text)" }}>Zamietnuté: {p.rejectionReason || "—"}</div> : sub?.(p)}
+        <div className="spx-card-a">{actions(p, rej)}</div>
+      </div>
+    );
+    return (
+      <div className="spx-cards">
+        {canSel && flat.length > 1 && <label className="spx-all">{ckAll} Označiť všetko</label>}
+        {groups.map((g) => <React.Fragment key={g.key}>{g.head && <div className="spx-gr">{g.head}</div>}{g.rows.map((p) => card(p))}</React.Fragment>)}
+        {tail && <>{<div className="spx-gr">{tail.head}</div>}{tail.rows.map((p) => card(p, true))}</>}
+      </div>
+    );
+  }
+  const row = (p, ri, rej) => (
+    <tr key={p.id} id={`sp-${p.id}`} className={rej ? "spx-rej" : undefined}>
+      <td className="spx-c0">{!rej && ckOne(p)}</td>
+      {cols.map((c, ci) => {
+        const rs = !rej && rg && ri >= rg.r0 && ri <= rg.r1 && ci >= rg.c0 && ci <= rg.c1 ? " spx-rs" : "";
+        const pos = rej ? {} : { "data-r": ri, "data-c": ci };
+        if (edit && !rej && !c.ro) return (
+          <td key={c.k} {...pos} className={`spx-in${rs}${c.k === "dodavatel" && !String(p.dodavatel || "").trim() ? " spx-nosup" : ""}`}>
+            <BlurInput className="spx-cell" value={spCellText(p, c.k)} aria-label={c.t || c.l} title={spCellText(p, c.k)} list={c.k === "dodavatel" ? "spx-suppliers" : undefined} placeholder={c.k === "datumObjednania" ? "D. M. RRRR" : undefined}
+              onCommit={(v) => { const val = spFromText(c.k, v); if (val === undefined) { showNotice(SPG_BAD[c.k]); return false; } return patch([{ id: p.id, patch: { [c.k]: val } }]); }} />
+          </td>
+        );
+        let v;
+        if (rej && c.k === "depo") v = <span className="spill spill-problem">Zamietnuté</span>;
+        else if (rej && c.k === "requestedBy") v = <span style={{ color: "var(--danger-text)" }}>„{p.rejectionReason || "—"}“</span>;
+        else if (c.k === "urcenie") v = <span className="spx-clamp">{urcenieLabel(p.urcenie)}</span>;
+        else if (c.k === "popisDielu") v = <><b className="spx-clamp">{p.popisDielu || "—"}</b>{!rej && sub?.(p)}</>;
+        else v = spCellText(p, c.k) || <span className="spx-dim">—</span>;
+        return <td key={c.k} {...pos} className={`spx-ro${rs}`} title={spCellText(p, c.k)}>{v}</td>;
+      })}
+      <td className="spx-act">{actions(p, rej)}</td>
+    </tr>
+  );
+  let ri = 0;
+  return (
+    <div className="spx-wrap">
+      <table ref={tblRef} tabIndex={edit ? -1 : undefined} className={`spx-grid${edit ? " spx-ed" : ""}`} onPaste={edit ? onPaste : undefined} onKeyDown={edit ? onKeyDown : undefined}
+        onMouseDown={edit ? (e) => { const at = cellOf(e); if (!at) return; if (e.shiftKey && range) { e.preventDefault(); setRange({ ...range, r1: at.r, c1: at.c }); } else setRange({ r0: at.r, c0: at.c, r1: at.r, c1: at.c }); } : undefined}
+        onMouseOver={edit ? (e) => { if (!(e.buttons & 1) || !range) return; const at = cellOf(e); if (at && (at.r !== range.r1 || at.c !== range.c1)) setRange({ ...range, r1: at.r, c1: at.c }); } : undefined}
+        onFocus={edit ? (e) => { const at = cellOf(e); if (at && !(rg && at.r >= rg.r0 && at.r <= rg.r1 && at.c >= rg.c0 && at.c <= rg.c1)) setRange({ r0: at.r, c0: at.c, r1: at.r, c1: at.c }); } : undefined}>
+        <colgroup><col style={{ width: 34 }} />{cols.map((c) => <col key={c.k} style={{ width: c.w }} />)}<col style={{ width: 134 }} /></colgroup>
+        <thead>
+          <tr>
+            <th className="spx-c0">{ckAll || <span className="sr-only">Výber</span>}</th>
+            {cols.map((c, ci) => (
+              <th key={c.k} title={edit ? `${c.t || c.l} — klik označí stĺpec` : c.t} className={edit ? "spx-colsel" : undefined} tabIndex={edit ? 0 : undefined}
+                onMouseDown={edit ? (e) => { e.preventDefault(); tblRef.current?.focus({ preventScroll: true }); if (!flat.length) return; setRange(e.shiftKey && range ? { ...range, c1: ci, r0: 0, r1: flat.length - 1 } : { r0: 0, r1: flat.length - 1, c0: ci, c1: ci }); } : undefined}
+                onKeyDown={edit ? (e) => { if ((e.key !== "Enter" && e.key !== " ") || !flat.length) return; e.preventDefault(); setRange(e.shiftKey && range ? { ...range, c1: ci, r0: 0, r1: flat.length - 1 } : { r0: 0, r1: flat.length - 1, c0: ci, c1: ci }); } : undefined}>
+                {c.l}
+              </th>
+            ))}
+            <th><span className="sr-only">Akcie</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {groups.map((g) => (
+            <React.Fragment key={g.key}>
+              {g.head && <tr className="spx-gr"><td colSpan={cols.length + 2}>{g.head}</td></tr>}
+              {g.rows.map((p) => row(p, ri++))}
+            </React.Fragment>
+          ))}
+          {tail && <><tr className="spx-gr"><td colSpan={cols.length + 2}>{tail.head}</td></tr>{tail.rows.map((p) => row(p, -1, true))}</>}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// Potvrdiť dodanie — počet „Prišlo“ pri každom dieli; menej = čiastočné dodanie (diel ostáva Objednané so „zostáva N ks“).
+function SpReceiveModal({ parts, onClose, onConfirm }) {
+  const [v, setV] = useState(() => Object.fromEntries(parts.map((p) => [p.id, { on: true, n: String(spKs(p) - spGot(p)) }])));
+  const set = (id, x) => setV((o) => ({ ...o, [id]: { ...o[id], ...x } }));
+  const no = parts[0]?.nakupnaObjednavka;
+  const notes = parts.map((p) => { const left = spKs(p) - spGot(p), n = Math.max(0, Math.min(left, _num(v[p.id].n) || 0)); return v[p.id].on && n > 0 && n < left ? `${spName(p)}: prišlo ${n} z ${left} — zvyšok ostane „Objednané · zostáva ${left - n} ks“.` : ""; }).filter(Boolean);
+  const any = parts.some((p) => v[p.id].on && (_num(v[p.id].n) || 0) > 0);
+  return (
+    <Modal title={`Potvrdiť dodanie${no && parts.every((p) => p.nakupnaObjednavka === no) ? ` · NO ${no}` : ""}`} onClose={onClose}>
+      <div className="cell-sub" style={{ marginBottom: 8 }}>Zaškrtnite, čo prišlo, a upravte počet, ak prišlo menej.</div>
+      <div className="spx-rl spx-rl-h"><span /><span>Diel</span><span>Zostáva</span><span>Prišlo</span></div>
+      {parts.map((p) => { const left = spKs(p) - spGot(p), n = _num(v[p.id].n) || 0; return (
+        <div key={p.id} className="spx-rl">
+          <label className="spx-ckw"><input type="checkbox" className="spx-ck" checked={v[p.id].on} aria-label={`Prišlo: ${spName(p)}`} onChange={(e) => set(p.id, { on: e.target.checked })} /></label>
+          <span><b className="spx-rl-n">{p.popisDielu || "—"}</b><div className="cell-sub">{p.cisloDielu || ""}{p.urcenie?.typ ? ` · ${urcenieLabel(p.urcenie)}` : ""}</div></span>
+          <span className="tnum">{left} ks</span>
+          <input type="number" min="0" max={left} value={v[p.id].n} className={n < left ? "spx-part" : undefined} aria-label={`Prišlo kusov: ${spName(p)}`} onChange={(e) => set(p.id, { n: e.target.value })} />
+        </div>
+      ); })}
+      {notes.length > 0 && <div className="fhint" style={{ color: "var(--warn)" }}>{notes.map((t) => <div key={t}>{t}</div>)}</div>}
+      <FormFoot confirm missing={any ? [] : ["počet kusov, ktoré prišli"]} left={<button type="button" className="btn btn-ghost spx-allin" onClick={() => setV(Object.fromEntries(parts.map((p) => [p.id, { on: true, n: String(spKs(p) - spGot(p)) }])))}>Všetko prišlo</button>}>
+        <button type="button" className="btn btn-accent" disabled={!any} onClick={() => onConfirm(parts.map((p) => ({ p, n: v[p.id].on ? Math.max(0, Math.min(spKs(p) - spGot(p), _num(v[p.id].n) || 0)) : 0 })).filter((x) => x.n > 0))}>Potvrdiť dodanie</button>
+      </FormFoot>
+    </Modal>
+  );
+}
+
+// Objednať — dodávateľ a číslo nákupnej objednávky povinné (ako doteraz); okno sa pýta len na to, čo v riadkoch chýba.
+function SpOrderModal({ parts, suppliers, today, onClose, onConfirm }) {
+  const needSup = parts.some((p) => !String(p.dodavatel || "").trim());
+  const needNo = parts.some((p) => !String(p.nakupnaObjednavka || "").trim());
+  const [dod, setDod] = useState(() => parts.find((p) => String(p.dodavatel || "").trim())?.dodavatel || "");
+  const [no, setNo] = useState(() => parts.find((p) => String(p.nakupnaObjednavka || "").trim())?.nakupnaObjednavka || "");
+  const [datum, setDatum] = useState(today);
+  const missing = [needSup && !dod.trim() && "dodávateľ", needNo && !no.trim() && "číslo nákupnej objednávky"].filter(Boolean);
+  return (
+    <Modal title={`Objednať ${plural(parts.length, "diel", "diely", "dielov")}`} onClose={onClose}>
+      {needSup && <Field label="Dodávateľ *"><input value={dod} list="spx-suppliers-o" data-miss={!dod.trim() || undefined} onChange={(e) => setDod(e.target.value)} style={{ width: "100%" }} /><datalist id="spx-suppliers-o">{suppliers.map((s) => <option key={s} value={s} />)}</datalist></Field>}
+      {needNo && <Field label="Číslo nákupnej objednávky *"><input value={no} data-miss={!no.trim() || undefined} onChange={(e) => setNo(e.target.value)} autoComplete="off" style={{ width: "100%" }} /></Field>}
+      <Field label="Dátum objednania"><DateField value={datum} onChange={(e) => setDatum(e.target.value)} /></Field>
+      <div className="cell-sub" style={{ margin: "4px 0 10px" }}>{parts.map((p) => `${spName(p)} (${p.pocetKusov || "—"} ks${p.dodavatel ? ` · ${p.dodavatel}` : ""})`).join(" · ")}</div>
+      <FormFoot confirm missing={missing}>
+        <button type="button" className="btn btn-accent" disabled={missing.length > 0} onClick={() => onConfirm({ dod: dod.trim(), no: no.trim(), datum: datum || today })}>Objednať</button>
+      </FormFoot>
+    </Modal>
+  );
+}
+
+function SparePartsView({ spareParts, machines, myEmployee, user, today, targetDepo, onTargetDepoConsumed, focusPart, onAdd, onApprove, onApproveBulk, onReject, onRestore, onUpdate, onNotifyOrdered, onDelete, onImport, damages = [] }) {
   const canManage = can(user, "sparepart_manage");
   const myDepo = myEmployee?.depo || "";
   // "Vedúci technik" role vidí/objednáva len na svoje depá (napr. BA + NR),
@@ -43016,70 +43457,91 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
   const depoOptions = [...(allowedDepos || DEPO_OPTIONS.filter((d) => d !== "Externé")), ...(!allowedDepos && spareParts.some((p) => !p.depo) ? [""] : [])];
   // Najprv vlastné depo (ak ho smie spravovať), inak prvé povolené.
   const canPickDepo = canManage || !!allowedDepos; // vedúci technik BA žiada na BA aj NR
-  const [activeDepo, setActiveDepo] = useState(canPickDepo ? (depoOptions.includes(myDepo) ? myDepo : depoOptions[0]) : myDepo);
-  const [dodavatelFilter, setDodavatelFilter] = useState(null); // null = všetko zaškrtnuté (predvolené)
+  const defDepo = canManage && !allowedDepos ? null : canPickDepo ? (depoOptions.includes(myDepo) ? myDepo : depoOptions[0]) : myDepo;  // 1.1.29 (Rado 13. 12.): dispečing/vedúci servisu predvolene všetky depá; (D7): predvolené depo nie je filter navyše; Zrušiť filtre ho vráti
+  const [activeDepo, setActiveDepo] = useState(defDepo);
   const [periodMode, setPeriodMode] = useState("month"); // month | all | custom
   const [customStart, setCustomStart] = useState(today.slice(0, 8) + "01");
   const [customEnd, setCustomEnd] = useState(today);
   const [showAdd, setShowAdd] = useState(false);
   const [rejectingId, setRejectingId] = useState(null);
-  const [uncheckedPendingIds, setUncheckedPendingIds] = useState(() => new Set()); // pri hromadnom schválení — odškrtnuté id sa vynechajú
   const [confirmMessage, setConfirmMessage] = useState(null); // krátky zatvárateľný pás po odoslaní požiadavky
   const [searchQuery, setSearchQuery] = useState(""); // vyhľadávanie histórie naprieč všetkými depami a celým časom
   const [pageState, setPageState] = useState({ key: "", n: SP_PAGE }); // koľko riadkov ukázať pri „Všetko“ / hľadaní
   const [showImport, setShowImport] = useState(false);
+  // 1.1.29: kroky Na schválenie · Na objednanie · Objednané a dodané (null = podľa toho, kde niečo čaká)
+  const [stepPick, setStepPick] = useState(null);
+  const [sel, setSel] = useState(() => new Set());
+  const [showRej, setShowRej] = useState(!canManage); // technik vidí dôvody zamietnutia hneď
+  const [orderIds, setOrderIds] = useState(null);
+  const [recvIds, setRecvIds] = useState(null);
+  const [toast, setToast] = useState(null); // { msg, undo }
+  useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToast(null), 7000); return () => clearTimeout(t); }, [toast]);
+  const [narrow, setNarrow] = useState(() => typeof matchMedia === "function" && matchMedia("(max-width: 900px)").matches);
+  useEffect(() => { if (typeof matchMedia !== "function") return undefined; const mq = matchMedia("(max-width: 900px)"); const f = () => setNarrow(mq.matches); mq.addEventListener?.("change", f); return () => mq.removeEventListener?.("change", f); }, []);
 
   // Prišli sme sem kliknutím na notifikáciu o konkrétnom diele — prepneme
   // rovno na jeho depo, nech ho vedúci/dispečer nemusí ručne hľadať.
   useEffect(() => {
     if (targetDepo && canPickDepo && (!allowedDepos || allowedDepos.includes(targetDepo))) {
       setActiveDepo(targetDepo);
-      setDodavatelFilter(null);
       onTargetDepoConsumed?.();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [targetDepo]);
+  // … a na krok, v ktorom diel je (aj keď sa diely načítajú až po kliknutí na upozornenie — D6).
+  const focusDone = useRef(null);
+  useEffect(() => {
+    const p = focusPart && focusDone.current !== focusPart && spareParts.find((x) => x.id === focusPart.id);
+    if (!p) return;
+    focusDone.current = focusPart;
+    setSearchQuery("");
+    setStepPick(p.stav === SPAREPART_STAV.OBJEDNANE ? "ord" : p.stav === SPAREPART_STAV.CAKA_NA_OBJEDNANIE ? "obj" : "sch");
+    if (p.stav === SPAREPART_STAV.ZAMIETNUTE) setShowRej(true);
+    if (p.stav === SPAREPART_STAV.OBJEDNANE && p.datumObjednania && p.datumObjednania < today.slice(0, 8) + "01") setPeriodMode("all");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusPart, spareParts]);
 
   const depo = canPickDepo ? activeDepo : myDepo;
   const { start, end } = periodBounds(periodMode, today, customStart, customEnd);
 
   const depoRows = spareParts.filter((p) => (depo == null ? depoOptions.includes(p.depo || "") : (p.depo || "") === depo)); // null = Všetky
-  // Filter obdobia sa týka LEN už objednaných položiek — nevybavené sa majú
-  // vidieť vždy, nech sa nestratia z dohľadu len preto, že prešiel mesiac.
-  const periodFiltered = periodMode === "all"
-    ? depoRows
-    : depoRows.filter((p) => p.stav !== SPAREPART_STAV.OBJEDNANE || !p.datumObjednania || (p.datumObjednania >= start && p.datumObjednania <= end));
+  // Filter obdobia sa týka LEN celých dodaných objednávok (nižšie pri orderGroups) — nevybavené aj otvorené
+  // (nedodané) objednávky sa majú vidieť vždy, nech sa nestratia z dohľadu len preto, že prešiel mesiac (1.1.29 S-01).
+  const rows = depoRows;
 
-  // Filter dodávateľa platí len pre „Čaká na objednanie“ — ostatné tabuľky sú samostatné (Rado 1. 12.).
-  const dodavatelOptions = [...new Set(periodFiltered.filter((p) => p.stav === SPAREPART_STAV.CAKA_NA_OBJEDNANIE).map((p) => p.dodavatel || ""))].sort();
-  const selectedDodavatelia = dodavatelFilter || new Set(dodavatelOptions);
-  const rows = periodFiltered;
-
-  const pending = rows.filter((p) => p.stav === SPAREPART_STAV.CAKA_NA_SCHVALENIE).sort(byKeys((p) => p.requestedAt || p.createdAt));
-  const zamietnute = rows.filter((p) => p.stav === SPAREPART_STAV.ZAMIETNUTE).sort(byKeys([(p) => p.requestedAt || p.createdAt, -1]));
-  // Objednané pod „Čaká na objednanie“, od najnovšieho (dátum objednania, potom číslo nákupnej objednávky), vlastné zoradenie — Rado 1. 12.
-  const objednane = rows
-    .filter((p) => p.stav === SPAREPART_STAV.OBJEDNANE)
-    .sort(byKeys("-datumObjednania", "-nakupnaObjednavka", "-createdAt"));
-  // Čaká na objednanie pod tým, zoradené podľa dodávateľa — nech sa dá kopírovať
-  // dodávateľ po dodávateľovi bez miešania s už objednanými vecami.
   const ls = useListSort("nahradne_diely");
-  const lsObj = useListSort("nahradne_diely_objednane");
   const spSort = { depo: (p) => p.depo, dodavatel: (p) => p.dodavatel, cisloPolozky: (p) => p.cisloPolozky, pocetKusov: (p) => _num(p.pocetKusov), cisloDielu: (p) => p.cisloDielu, popisDielu: (p) => p.popisDielu, poznamka: (p) => p.poznamka,
     urcenie: (p) => (p.urcenie !== undefined ? urcenieLabel(p.urcenie) : ""), stav: (p) => p.stav, datum: (p) => p.datumObjednania, nakupna: (p) => p.nakupnaObjednavka };
-  const objednaneShown = applyListSort(objednane, lsObj.sort, spSort);
-  const cakaNaObjednanie = applyListSort(rows
-    .filter((p) => p.stav === SPAREPART_STAV.CAKA_NA_OBJEDNANIE && selectedDodavatelia.has(p.dodavatel || ""))
-    .sort(byKeys("dodavatel")), ls.sort, spSort);
+  const pending = applyListSort(rows.filter((p) => p.stav === SPAREPART_STAV.CAKA_NA_SCHVALENIE).sort(byKeys((p) => p.requestedAt || p.createdAt)), ls.sort, spSort);
+  const zamietnute = rows.filter((p) => p.stav === SPAREPART_STAV.ZAMIETNUTE).sort(byKeys([(p) => p.requestedAt || p.createdAt, -1]));
+  const caka = applyListSort(rows.filter((p) => p.stav === SPAREPART_STAV.CAKA_NA_OBJEDNANIE).sort(byKeys((p) => p.requestedAt || p.createdAt)), ls.sort, spSort);
+  const objednaneAll = rows.filter((p) => p.stav === SPAREPART_STAV.OBJEDNANE);
+  const step = stepPick || (pending.length ? "sch" : caka.length ? "obj" : "ord");
+  useEffect(() => { setSel(new Set()); }, [activeDepo, searchQuery]); // 1.1.29: výber neprežije zmenu depa / hľadania (nech „Objednať vybrané“ neobjedná neviditeľné diely)
+  const goStep = (s) => { setStepPick(s); setSel(new Set()); };
 
-  const columns = [
-    { key: "dodavatel", label: "Dodávateľ" },
-    { key: "cisloPolozky", label: "Číslo položky", short: "Pol." }, // skratka v hlavičke: užší stĺpec, širšia Poznámka (1.1.18, Rado 6. 12.)
-    { key: "pocetKusov", label: "Počet kusov", short: "Ks" },
-    { key: "cisloDielu", label: "Číslo dielu" },
-    { key: "popisDielu", label: "Popis dielu" },
-    { key: "poznamka", label: "Poznámka" },
-  ];
+  // Na objednanie zoskupené podľa dodávateľa, „Bez dodávateľa“ dole (Rado 12. 12.).
+  const supOf = (p) => String(p.dodavatel || "").trim();
+  const supNames = [...new Set(caka.map(supOf))].sort((a, b) => (!a) - (!b) || a.localeCompare(b, "sk"));
+  const suppliers = [...new Set(spareParts.map(supOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, "sk")).slice(0, 300);
+  // Naposledy dodané na sklad depa — podľa čísla dielu (pri schvaľovaní).
+  const lastDelivered = useMemo(() => {
+    const m = new Map();
+    for (const p of spareParts) { if (!p.dodaneAt || !p.cisloDielu || (p.urcenie?.typ && p.urcenie.typ !== "sklad")) continue; /* len na sklad, nie pre stroj / externú (1.1.29 S-12) */ const k = `${p.depo}|${String(p.cisloDielu).trim().toLowerCase()}`; const o = m.get(k); if (!o || o.dodaneAt < p.dodaneAt) m.set(k, p); }
+    return m;
+  }, [spareParts]);
+
+  // Objednané a dodané — skupiny podľa nákupnej objednávky; otvorené hore, potom od najnovšej.
+  const inPeriod = (d) => periodMode === "all" || !d || (d >= start && d <= end);
+  const orderGroups = (() => {
+    const by = new Map();
+    objednaneAll.forEach((p) => { const k = String(p.nakupnaObjednavka || "").trim(); if (!by.has(k)) by.set(k, []); by.get(k).push(p); });
+    return [...by.entries()].map(([no, items]) => ({ no, items: items.sort(byKeys("cisloPolozky", "popisDielu")), open: items.filter((p) => !p.dodaneAt).length, date: items.reduce((m, p) => (p.datumObjednania > m ? p.datumObjednania : m), "") }))
+      .filter((g) => (g.open > 0 && g.date >= SP_DODANE_OD) || inPeriod(g.date)) // otvorená objednávka vždy, celá dodaná podľa obdobia
+      .sort((a, b) => (b.open > 0) - (a.open > 0) || (b.date || "").localeCompare(a.date || "") || b.no.localeCompare(a.no));
+  })();
+  const objednane = orderGroups.flatMap((g) => g.items);
+  const nOpen = orderGroups.reduce((a, g) => a + g.open, 0);
 
   // Vyhľadávanie histórie — v zvolenom depe, pri „Všetky“ naprieč depami (Rado 2. 12.; technik len svoje),
   // CELÝM časom, nezávisle od filtra obdobia.
@@ -43093,8 +43555,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
         .sort(byKeys([(p) => p.datumObjednania || p.requestedAt || p.createdAt, -1])), ls.sort, spSort) // od najnovšieho; import má rovnaký čas zadania, preto dátum objednania
     : [];
 
-  // „Všetko“, vlastný rozsah a hľadanie: prvých SP_PAGE riadkov, ďalšie na tlačidlo — 10 000 riadkov s poľami sa vykresľuje ~12 s (Rado 1. 12.).
-  // „Tento mesiac“ (sem vedú aj upozornenia na konkrétny diel) ostáva celý. Kopírovanie stĺpca a export berú všetky riadky.
+  // „Všetko“, vlastný rozsah a hľadanie: prvých SP_PAGE riadkov (pri objednávkach skupín), ďalšie na tlačidlo — 10 000 riadkov sa vykresľuje ~12 s (Rado 1. 12.).
   const pageKey = `${depo}|${periodMode}|${customStart}|${customEnd}|${q}`;
   const shown = periodMode === "month" && !q ? Infinity : pageState.key === pageKey ? pageState.n : SP_PAGE;
   const moreRows = (total) => total > shown && (
@@ -43104,183 +43565,97 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
       <button className="btn btn-ghost" onClick={() => setPageState({ key: pageKey, n: total })}>Zobraziť všetky</button>
     </div>
   );
-  // Kopírovanie stĺpca — malá sivá ikona priamo pri názve stĺpca.
-  const CP_BTN = { minHeight: 0, padding: "0 4px", fontSize: 13, border: "none", background: "transparent", color: "var(--text-dim)", fontWeight: 400 };
-  function renderGroupTable(groupRows, groupLabel, groupColor, showDodavatelFilter, gls) {
-    // Dátum objednania len ak ho niektorý riadok má/potrebuje — tabuľka sa tak zmestí na 1360 px.
-    const showDate = [...objednane, ...cakaNaObjednanie].some((p) => p.stav === SPAREPART_STAV.OBJEDNANE || p.datumObjednania); // obe tabuľky rovnaké stĺpce (k36)
-    return (
-      <div style={{ marginBottom: 20 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "16px 0 8px" }}>
-          <h2 className="today-sec" style={{ margin: 0 }}>
-            <span style={{ color: groupColor }}>●</span> {groupLabel} · {groupRows.length}
-          </h2>
-          {groupRows.length > 0 && (
-            <button
-              className="btn btn-outline"
-              style={{ minHeight: 32, fontSize: 13, padding: "2px 10px" }}
-              onClick={() => exportSparePartsCSV(groupRows, `nahradne-diely-${depo ?? "vsetky"}-${groupLabel.toLowerCase().replace(/\s+/g, "-")}.csv`)}
-            >
-              <NavIcon id="export" size={16} /> Export do Excelu
-            </button>
-          )}
-        </div>
-        <div className="panel table-wrap jobs-wrap" style={{ padding: 0, boxShadow: "none", borderRadius: 12 }}>
-          <table className="table-cards jobs-table sp-table sp-fixed tc1279 erp-thead" style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr>
-                {columns.map((c) => (
-                  <th key={c.key} className={`spc-${c.key}`} style={{ whiteSpace: "normal" }} aria-sort={sortAria(gls, c.key)}>
-                    <SortBtn ls={gls} k={c.key}>{c.short ? <abbr title={c.label} style={{ textDecoration: "none" }}>{c.short}</abbr> : c.label}</SortBtn>
-                    {c.key === "dodavatel" && showDodavatelFilter && (
-                      <ColumnFilterButton label="Dodávateľ" options={dodavatelOptions} selected={selectedDodavatelia} onChange={setDodavatelFilter} />
-                    )}
-                    {"\u00a0"}
-                    <button className="btn sp-cp" style={CP_BTN} title={`Kopírovať stĺpec ${c.label}`} onClick={(e) => copyColumn(groupRows, c.key, c.label, e)}>⧉</button>
-                  </th>
-                ))}
-                <th className="spc-urcenie" style={{ whiteSpace: "nowrap" }} aria-sort={sortAria(gls, "urcenie")}>
-                  <SortBtn ls={gls} k="urcenie">Určenie</SortBtn>{" "}
-                  <button className="btn sp-cp" style={CP_BTN} title="Kopírovať stĺpec Určenie" onClick={(e) => copyColumn(groupRows.map((p) => ({ urcenieText: urcenieLabel(p.urcenie) })), "urcenieText", "Určenie", e)}>⧉</button>
-                </th>
-                <SortTh ls={gls} k="stav" className="spc-stav" style={{ whiteSpace: "normal" }}>Stav objednania</SortTh>
-                {showDate && <SortTh ls={gls} k="datum" className="spc-datum" style={{ whiteSpace: "normal" }}>Dátum objednania</SortTh>}
-                <th className="spc-nakup" style={{ whiteSpace: "normal" }} aria-sort={sortAria(gls, "nakupna")}>
-                  <SortBtn ls={gls} k="nakupna">Nákupná objednávka</SortBtn>{"\u00a0"}
-                  <button className="btn sp-cp" style={CP_BTN} title="Kopírovať stĺpec Nákupná objednávka" onClick={(e) => copyColumn(groupRows, "nakupnaObjednavka", "Nákupná objednávka", e)}>⧉</button>
-                </th>
-                {canManage && <th className="spc-del"></th>}
-              </tr>
-            </thead>
-            <tbody>
-              {groupRows.length === 0 ? (
-                <tr><td className="td-plain" colSpan={columns.length + 3 + (showDate ? 1 : 0) + (canManage ? 1 : 0)} style={{ color: "var(--text-dim)" }}>Žiadne položky nezodpovedajú filtru.</td></tr>
-              ) : (
-                groupRows.slice(0, shown).map((p) => { const edit = canManage && p.stav !== SPAREPART_STAV.OBJEDNANE; return ( // objednaný diel je zamknutý — upraviť sa dá až po vrátení do „Čaká na objednanie“ (Rado 1. 12.)
-                  <tr key={p.id} id={`sp-${p.id}`}>
-                    {columns.map((c) =>
-                      edit ? (
-                        <td key={c.key} data-label={c.label}>
-                          <BlurInput
-                            type={c.key === "pocetKusov" ? "number" : "text"}
-                            value={String(p[c.key] ?? "")}
-                            aria-label={c.label}
-                            title={String(p[c.key] ?? "")}
-                            onCommit={(v) => onUpdate(p.id, { [c.key]: v })}
-                            style={{ fontSize: 13, width: "100%", minWidth: c.key === "pocetKusov" ? 48 : 72, maxWidth: c.key === "popisDielu" ? 160 : c.key === "pocetKusov" ? 60 : 100 }}
-                          />
-                        </td>
-                      ) : (
-                        <td key={c.key} data-label={c.label}>{p[c.key] || "—"}</td>
-                      )
-                    )}
-                    <td style={{ whiteSpace: "normal", overflowWrap: "break-word", minWidth: 110 }} data-label="Určenie">{urcenieLabel(p.urcenie)}</td>
-                    <td data-label="Stav objednania">
-                      {canManage ? (
-                        <select
-                          aria-label="Stav objednania"
-                          value={p.stav}
-                          onChange={async (e) => {
-                            const newStav = e.target.value;
-                            if (p.stav === SPAREPART_STAV.OBJEDNANE) {
-                              if (!(await askConfirm({ title: "Vrátiť do objednania?", message: `Diel ${p.cisloDielu || p.popisDielu || ""}${p.nakupnaObjednavka ? ` (objednávka ${p.nakupnaObjednavka})` : ""} sa presunie späť do „Čaká na objednanie“ a dá sa znova upravovať.`, confirmLabel: "Vrátiť do objednania" }))) return;
-                              onUpdate(p.id, { stav: newStav, dodaneAt: null, dodaneBy: null });
-                              return;
-                            }
-                            // Objednané len s dodávateľom a číslom objednávky (rozhodnutie 23. 10.).
-                            if (newStav === SPAREPART_STAV.OBJEDNANE && (!String(p.dodavatel || "").trim() || !String(p.nakupnaObjednavka || "").trim())) {
-                              showNotice(`Pred označením „Objednané“ doplňte ${[!String(p.dodavatel || "").trim() && "dodávateľa", !String(p.nakupnaObjednavka || "").trim() && "číslo nákupnej objednávky"].filter(Boolean).join(" a ")}.`);
-                              return;
-                            }
-                            if (newStav === SPAREPART_STAV.OBJEDNANE) document.querySelectorAll("#mateco-notices .mateco-notice").forEach((b) => { if (b.dataset.text?.startsWith("Pred označením „Objednané“")) b.remove(); }); // údaje doplnené — stará výzva preč
-                            onUpdate(p.id, newStav === SPAREPART_STAV.OBJEDNANE ? { stav: newStav, datumObjednania: today } : { stav: newStav });
-                          }}
-                          className={`spill ${p.stav === SPAREPART_STAV.OBJEDNANE ? "spill-done" : "spill-wait"}`}
-                          style={{ border: "none", fontFamily: "inherit", cursor: "pointer" }}
-                        >
-                          <option value={SPAREPART_STAV.CAKA_NA_OBJEDNANIE}>Čaká na objednanie</option>
-                          <option value={SPAREPART_STAV.OBJEDNANE}>Objednané</option>
-                        </select>
-                      ) : (
-                        <span className={`spill ${p.stav === SPAREPART_STAV.OBJEDNANE ? "spill-done" : "spill-wait"}`}>
-                          {p.stav}
-                        </span>
-                      )}
-                      {/* Dodané (1.1.3, Rado 3. 12.): posledný dodaný diel tiketu prepne tiket na „Diely dodané — naplánovať“ (DB step153). */}
-                      {p.stav === SPAREPART_STAV.OBJEDNANE && (p.dodaneAt ? (
-                        <div className="part-dodane" style={{ marginTop: 4, fontSize: 12 }}>
-                          <span className="spill spill-done">Dodané {fmtDate(baDayOf(p.dodaneAt))}</span>
-                          {canManage && <button type="button" className="sp-link" style={{ marginLeft: 6 }} onClick={() => onUpdate(p.id, { dodaneAt: null, dodaneBy: null })} aria-label={`Zrušiť dodané: ${p.popisDielu || p.cisloDielu || "diel"}`}>zrušiť</button>}
-                        </div>
-                      ) : canManage && (
-                        <button type="button" className="btn btn-ghost" style={{ marginTop: 4, minHeight: 32, fontSize: 13, whiteSpace: "nowrap" }} aria-label={`Dodané: ${p.popisDielu || p.cisloDielu || "diel"}`} onClick={() => onUpdate(p.id, { dodaneAt: new Date().toISOString() })}>Dodané</button>
-                      ))}
-                    </td>
-                    {showDate && <td data-label="Dátum objednania">
-                      {edit ? (
-                        <DateField aria-label="Dátum objednania" value={p.datumObjednania || ""} onChange={(e) => onUpdate(p.id, { datumObjednania: e.target.value })} style={{ fontSize: 12 }} />
-                      ) : (
-                        <span className="tnum">{p.datumObjednania ? fmtDate(p.datumObjednania) : "—"}</span>
-                      )}
-                    </td>}
-                    <td data-label="Nákupná objednávka">
-                      {edit ? (
-                        <BlurInput value={p.nakupnaObjednavka || ""} aria-label="Nákupná objednávka" onCommit={(v) => onUpdate(p.id, { nakupnaObjednavka: v })} style={{ fontSize: 12, width: "100%", minWidth: 80, maxWidth: 110 }} />
-                      ) : (
-                        <span className="tnum">{p.nakupnaObjednavka || "—"}</span>
-                      )}
-                    </td>
-                    {canManage && (
-                      <td className="td-actions">
-                        {edit && <button className="btn btn-ghost" style={{ padding: "2px 8px", color: "var(--danger)" }} title="Vymazať riadok" aria-label="Vymazať riadok" onClick={() => onDelete(p.id)}><NavIcon id="kos" size={16} /></button>}
-                      </td>
-                    )}
-                  </tr>
-                ); })
-              )}
-            </tbody>
-          </table>
-        </div>
-        {moreRows(groupRows.length)}
-      </div>
-    );
-  }
+
+  // Zmeny buniek (aj vloženie z Excelu, Ctrl+D) cez onUpdate — viac buniek naraz s možnosťou Späť.
+  // Bez signálu onUpdate vráti false (nič sa neuložilo, hlášku „Bez signálu…“ ukáže platforma) — žiadny toast úspechu (1.1.29 S-04).
+  const updateAll = (list, opt) => list.length > 0 && onUpdate(list[0].id, list[0].patch, opt) !== false && (list.slice(1).forEach(({ id, patch }) => onUpdate(id, patch, opt)), true);
+  const applyPatches = (list, msg) => {
+    const prev = list.map(({ id, patch }) => { const p = spareParts.find((x) => x.id === id); return { id, patch: Object.fromEntries(Object.keys(patch).map((k) => [k, p?.[k] ?? ""])) }; });
+    if (!updateAll(list)) return false;
+    if (msg) setToast({ msg, undo: () => updateAll(prev) });
+    return true;
+  };
+  const doOrder = (ps, { dod = "", no = "", datum = "" } = {}) => {
+    if (!updateAll(ps.map((p) => ({ id: p.id, patch: { stav: SPAREPART_STAV.OBJEDNANE, dodavatel: supOf(p) || dod, nakupnaObjednavka: String(p.nakupnaObjednavka || "").trim() || no, datumObjednania: p.datumObjednania || datum || today } })), { quiet: true })) return;
+    setSel(new Set()); setOrderIds(null); setStepPick("ord");
+    // Upozornenie žiadateľovi až po uplynutí „Späť“ — po Späť technikovi „objednané“ neostane (1.1.29 S-07).
+    const ids = ps.filter((p) => p.requestedBy).map((p) => p.id);
+    const tm = ids.length ? setTimeout(() => onNotifyOrdered?.(ids), 7500) : null;
+    setToast({ msg: `Objednané: ${plural(ps.length, "diel", "diely", "dielov")}`, undo: () => { if (updateAll(ps.map((p) => ({ id: p.id, patch: { stav: SPAREPART_STAV.CAKA_NA_OBJEDNANIE, dodavatel: p.dodavatel || "", nakupnaObjednavka: p.nakupnaObjednavka || "", datumObjednania: p.datumObjednania || "" } })))) clearTimeout(tm); } });
+  };
+  const orderParts = (ids) => {
+    const ps = ids.map((id) => spareParts.find((x) => x.id === id)).filter((p) => p && p.stav === SPAREPART_STAV.CAKA_NA_OBJEDNANIE);
+    if (!ps.length) return;
+    if (ps.every((p) => supOf(p) && String(p.nakupnaObjednavka || "").trim())) doOrder(ps); // číslo objednávky z riadku
+    else setOrderIds(ps.map((p) => p.id));
+  };
+  const backToOrder = async (p) => {
+    if (!(await askConfirm({ title: "Vrátiť do objednania?", message: `Diel ${p.cisloDielu || p.popisDielu || ""}${p.nakupnaObjednavka ? ` (objednávka ${p.nakupnaObjednavka})` : ""} sa presunie späť do „Na objednanie“ a dá sa znova upravovať. Číslo objednávky a dátum objednania sa vymažú${spGot(p) > 0 ? `, zruší sa aj „prišlo ${spGot(p)} ks“` : ""}.`, confirmLabel: "Vrátiť do objednania" }))) return;
+    // 1.1.29 S-08: bez starého čísla a dátumu — Objednať sa znova opýta na číslo objednávky
+    onUpdate(p.id, { stav: SPAREPART_STAV.CAKA_NA_OBJEDNANIE, nakupnaObjednavka: "", datumObjednania: "", dodaneAt: null, dodaneBy: null, dodaneKs: null });
+  };
+  // Prírastok „Prišlo“ — pri súbehu dvoch dispečerov ho zlúčenie pri ukladaní pripočíta k čerstvému riadku (mergeOnFresh, 1.1.29 S-02).
+  const receive = (list) => {
+    const nowIso = new Date().toISOString();
+    if (!updateAll(list.map(({ p, n }) => { const got = spGot(p) + n; return { id: p.id, patch: got >= spKs(p) ? { dodaneKs: got, dodaneAt: nowIso } : { dodaneKs: got } }; }))) return;
+    setRecvIds(null);
+    setToast({ msg: `Dodanie potvrdené (${list.length})` });
+  };
+  const copyErp = (ps, e) => copyColumn(ps.map((p) => ({ t: `${spXl(p.pocetKusov || "")}\t\t${spXl(p.cisloDielu || "")}` })), "t", "Kopírovať do ERP", e); // Ks · prázdny stĺpec · Číslo dielu (Rado 12. 12.)
+
+  const kebab = (acts) => <KebabMenu label="⋯" name="Ďalšie akcie" actions={acts} />;
+  const stavTag = (p) => {
+    const ks = spKs(p), got = spGot(p);
+    if (p.dodaneAt) return <><span className="spill spill-done">Dodané</span><div className="cell-sub">{[p.dodaneBy, fmtDate(baDayOf(p.dodaneAt))].filter(Boolean).join(" · ")}</div></>;
+    if (got > 0) return <><span className="spill spill-wait">Dodané {got} z {ks}</span><div className="cell-sub">zostáva {ks - got} ks</div></>;
+    return <span className="spill spill-active">Objednané</span>;
+  };
+
+  const stepCards = [
+    { k: "sch", t: "Na schválenie", n: pending.length, s: "od technikov · schvaľuje dispečer" },
+    { k: "obj", t: "Na objednanie", n: caka.length, s: "schválené · objednáva dispečer" },
+    { k: "ord", t: "Objednané a dodané", n: nOpen, s: `čaká na dodanie · ${objednane.length - nOpen} dodané` },
+  ];
+  const exportRows = step === "sch" ? [...pending, ...zamietnute] : step === "obj" ? caka : objednane;
+  const exportLabel = { sch: "na-schvalenie", obj: "na-objednanie", ord: "objednane" }[step];
 
   const erpStickyRef = useErpStickyHeight();
   return (
     <div>
       <div className="erp-sticky" ref={erpStickyRef}>{/* 1.1.28 (D4): depo a hľadanie ostávajú hore */}
-      <div className="tbar mbar">
-        {canPickDepo ? (
-          <>
-          <div className="seg" role="group" aria-label="Depo">
-            <button type="button" className={activeDepo == null ? "on" : ""} aria-pressed={activeDepo == null} onClick={() => { setActiveDepo(null); setDodavatelFilter(null); }}>Všetky</button>
-            {depoOptions.map((d) => (
-              <button key={d} type="button" className={activeDepo === d ? "on" : ""} aria-pressed={activeDepo === d} onClick={() => { setActiveDepo(activeDepo === d ? null : d); setDodavatelFilter(null); }}>
-                <span className="depo-chip-full">{d || "Bez depa"}</span><span className="depo-chip-short">{DEPO_SHORT_LABELS[d] || d || "Bez depa"}</span>
-                {(() => { const n = spareParts.filter((p) => (p.depo || "") === d && p.stav === SPAREPART_STAV.CAKA_NA_SCHVALENIE).length; return n ? <span className="seg-n" title="Čaká na schválenie">{n}</span> : null; })()}
-              </button>
-            ))}
-          </div>
-          <DepoSelMob value={activeDepo} onChange={(d) => { setActiveDepo(d == null ? null : d); setDodavatelFilter(null); }} options={depoOptions}
-            counts={Object.fromEntries(depoOptions.map((d) => [d, spareParts.filter((p) => (p.depo || "") === d && p.stav === SPAREPART_STAV.CAKA_NA_SCHVALENIE).length]))} />
-          </>
-        ) : (
-          <div style={{ fontSize: 15, fontWeight: 600 }}>Depo: {myDepo || "— nemáte priradené depo —"}</div>
+      {/* 1.1.29: akcie hore pri nadpise, filtre v jednotnom páse */}
+      <PageActions>
+        {(canManage || can(user, "sparepart_request")) && (
+          <button className="btn btn-accent" aria-label="Nová požiadavka" onClick={() => setShowAdd(true)}>+ <span className="who-hide-mobile">Nová požiadavka</span><span className="m-txt">Požiadavka</span></button>
         )}
-        {/* Mobil: hľadanie a zoradenie v tom istom riadku ako depo (1.1.15) */}
-        <span className="m-only"><SearchInput placeholder="Hľadať — číslo alebo popis dielu… (viac oddeľte čiarkou)" value={searchQuery} onChange={setSearchQuery} /></span>
-        <MobileFilters mobileOnly count={0}>
-          <SortSelect ls={ls} cols={[["dodavatel", "Dodávateľ"], ["cisloDielu", "Číslo dielu"], ["popisDielu", "Popis dielu"], ["pocetKusov", "Počet kusov"], ["urcenie", "Určenie"], ["stav", "Stav"], ["datum", "Dátum objednania"], ["nakupna", "Nákupná objednávka"]]} when="always" />
-        </MobileFilters>
-        <div className="mbar-act" style={{ display: "flex", gap: 8, marginLeft: "auto" }}>
-          {(canManage || can(user, "sparepart_request")) && (
-            <button className="btn btn-accent" onClick={() => setShowAdd(true)}>+ <span className="who-hide-mobile">Nová požiadavka</span><span className="m-txt">Požiadavka</span></button>
-          )}
-          <KebabMenu label="⋯" name="Ďalšie akcie" actions={[
-            isAdminUser(user) && !q && depo != null && { label: `Importovať históriu z Excelu (pre ${depo})`, onClick: () => setShowImport(true) },
-          ]} />
-        </div>
+        <KebabMenu label="⋯" name="Ďalšie akcie" actions={[
+          isAdminUser(user) && !q && depo != null && { label: `Importovať históriu z Excelu (pre ${depo})`, onClick: () => setShowImport(true) },
+        ]} />
+      </PageActions>
+      <FilterBar
+        search={<SearchInput placeholder={`Hľadať diel (číslo, popis) — ${depo != null ? depo || "bez depa" : "všetky depá"}… (viac oddeľte čiarkou)`} value={searchQuery} onChange={setSearchQuery} />}
+        depo={canPickDepo ? { value: activeDepo === "" ? DEPO_NONE : activeDepo ?? "", onChange: (d) => setActiveDepo(d === DEPO_NONE ? "" : d || null), options: depoOptions.map((d) => d || DEPO_NONE), // aj „Bez depa“
+          counts: (() => { const n = (d) => spareParts.filter((p) => (p.depo || "") === d && p.stav === SPAREPART_STAV.CAKA_NA_SCHVALENIE).length; // čakajúce na schválenie; "" = všetky depá
+            return { ...Object.fromEntries(depoOptions.map((d) => [d || DEPO_NONE, n(d)])), "": depoOptions.reduce((a, d) => a + n(d), 0) }; })() } : undefined}
+        sort={<SortSelect ls={ls} when="always" cols={[["dodavatel", "Dodávateľ"], ["cisloDielu", "Číslo dielu"], ["popisDielu", "Popis dielu"], ["pocetKusov", "Počet kusov"], ["urcenie", "Určenie"], ["stav", "Stav"], ["datum", "Dátum objednania"], ["nakupna", "Nákupná objednávka"]]} />}
+        active={(canPickDepo && activeDepo !== defDepo ? 1 : 0) + (periodMode !== "month" ? 1 : 0) + (q ? 1 : 0)}
+        onClear={() => { setActiveDepo(defDepo); setPeriodMode("month"); setSearchQuery(""); }}>
+        {!canPickDepo && <span style={{ fontSize: 14, fontWeight: 600 }}>Depo: {myDepo || "— nemáte priradené depo —"}</span>}
+        {!q && (
+          <select aria-label="Obdobie objednania" value={periodMode === "month" ? "" : periodMode} onChange={(e) => setPeriodMode(e.target.value || "month")}>
+            <option value="">Objednané: tento mesiac</option>
+            <option value="all">Objednané: všetko</option>
+            <option value="custom">Objednané: vlastný rozsah</option>
+          </select>
+        )}
+        {!q && periodMode === "custom" && (
+          <>
+            <DateField value={customStart} onChange={(e) => setCustomStart(e.target.value)} />
+            <span style={{ color: "var(--text-dim)" }}>—</span>
+            <DateField value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} />
+          </>
+        )}
+      </FilterBar>
       </div>
 
       {confirmMessage && (
@@ -43295,28 +43670,6 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
         </div>
       )}
 
-      <div className="tbar mbar-2" style={{ marginBottom: 4 }}>
-        <SearchInput placeholder={`Hľadať diel (číslo, popis) — ${depo != null ? depo || "bez depa" : "všetky depá"}… (viac oddeľte čiarkou)`} value={searchQuery} onChange={setSearchQuery} style={{ flex: "1 1 280px", maxWidth: 480 }} />
-        {q && <button className="btn btn-outline" onClick={() => setSearchQuery("")}>✕ Zrušiť hľadanie</button>}
-        <SortSelect ls={ls} cols={[["dodavatel", "Dodávateľ"], ["cisloDielu", "Číslo dielu"], ["popisDielu", "Popis dielu"], ["pocetKusov", "Počet kusov"], ["urcenie", "Určenie"], ["stav", "Stav"], ["datum", "Dátum objednania"], ["nakupna", "Nákupná objednávka"]]} />
-        {!q && (
-          <div className="seg" role="group" aria-label="Obdobie objednania">
-            {[["month", "Tento mesiac"], ["all", "Všetko"], ["custom", "Vlastný rozsah"]].map(([id, label]) => (
-              <button key={id} type="button" className={periodMode === id ? "on" : ""} aria-pressed={periodMode === id} onClick={() => setPeriodMode(id)}>
-                {id !== "custom" && <span className="who-hide-mobile">Objednané: </span>}{label}
-              </button>
-            ))}
-          </div>
-        )}
-        {!q && periodMode === "custom" && (
-          <>
-            <DateField value={customStart} onChange={(e) => setCustomStart(e.target.value)} />
-            <span style={{ color: "var(--text-dim)" }}>—</span>
-            <DateField value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} />
-          </>
-        )}
-      </div>
-      </div>
 
       {q ? (
         <div>
@@ -43346,8 +43699,8 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
                       <td data-label="Depo">{p.depo}</td>
                       <td style={{ whiteSpace: "normal", overflowWrap: "break-word", minWidth: 110 }} data-label="Určenie">{urcenieLabel(p.urcenie)}</td>
                       <td data-label="Stav">
-                        <span className={`spill ${p.stav === SPAREPART_STAV.OBJEDNANE ? "spill-done" : p.stav === SPAREPART_STAV.ZAMIETNUTE ? "spill-problem" : "spill-wait"}`}>
-                          {p.stav}
+                        <span className={`spill ${p.stav === SPAREPART_STAV.OBJEDNANE ? (p.dodaneAt ? "spill-done" : "spill-active") : p.stav === SPAREPART_STAV.ZAMIETNUTE ? "spill-problem" : "spill-wait"}`}>
+                          {p.stav === SPAREPART_STAV.OBJEDNANE && p.dodaneAt ? "Dodané" : p.stav}
                         </span>
                       </td>
                       <td data-label="Dátum objednania">{p.datumObjednania ? fmtDate(p.datumObjednania) : "—"}</td>
@@ -43367,121 +43720,93 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
         </div>
       ) : (
       <>
-      {pending.length > 0 && !canManage && (
-        <div style={{ marginBottom: 20 }}>
-          <h2 className="today-sec" style={{ margin: "16px 0 8px" }}><span style={{ color: "var(--warn)" }}>●</span> Čaká na schválenie · {pending.length}</h2>
-          <div className="panel" style={{ padding: "8px 14px", boxShadow: "none", borderRadius: 12 }}>
-            {pending.map((p) => (
-              <div key={p.id} id={`sp-${p.id}`} style={{ padding: "6px 0", borderBottom: "1px solid var(--border)" }}>
-                <b>{p.popisDielu || "—"}</b> · <span className="tnum">{p.pocetKusov || "—"} ks</span>
-                <div className="cell-sub">diel {p.cisloDielu || "—"}{p.urcenie ? ` · ${urcenieLabel(p.urcenie)}` : ""}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      {pending.length > 0 && canManage && (
-        <div style={{ marginBottom: 20 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "16px 0 8px", flexWrap: "wrap" }}>
-            <h2 className="today-sec" style={{ margin: 0 }}>
-              <span style={{ color: "var(--warn)" }}>●</span> Čaká na schválenie · {pending.length}
-            </h2>
-            {pending.length > 1 && (
-              <button
-                className="btn btn-outline"
-                style={{ minHeight: 32, fontSize: 13, padding: "2px 10px" }}
-                onClick={() => {
-                  onApproveBulk(pending.filter((p) => !uncheckedPendingIds.has(p.id)).map((p) => p.id));
-                  setUncheckedPendingIds(new Set());
-                }}
-              >
-                Schváliť vybrané ({pending.filter((p) => !uncheckedPendingIds.has(p.id)).length})
-              </button>
-            )}
-          </div>
-          <div className="panel table-wrap jobs-wrap" style={{ padding: 0, boxShadow: "none", borderRadius: 12 }}>
-            <table className="table-cards jobs-table sp-table sp-fixed tc1279 erp-thead" style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr>
-                  {pending.length > 1 && <th className="spc-vyber"><span className="sr-only">Vybrať</span></th>}
-                  <th className="m-only" />
-                  {columns.map((c) => <th key={c.key} className={c.key === "dodavatel" ? undefined : `spc-${c.key}`} style={{ whiteSpace: "nowrap" }}>{c.short ? <abbr title={c.label} style={{ textDecoration: "none" }}>{c.short}</abbr> : c.label}</th>)}
-                  <th className="spc-urcenie" style={{ whiteSpace: "nowrap" }}>Určenie</th>
-                  <th className="spc-akcie"></th>
-                </tr>
-              </thead>
-              <tbody>
-                {pending.map((p) => (
-                  <tr key={p.id} id={`sp-${p.id}`}>
-                    {pending.length > 1 && (
-                      <td data-label="Vybrať">
-                        <input
-                          type="checkbox"
-                          checked={!uncheckedPendingIds.has(p.id)}
-                          onChange={(e) =>
-                            setUncheckedPendingIds((prev) => {
-                              const next = new Set(prev);
-                              if (e.target.checked) next.delete(p.id); else next.add(p.id);
-                              return next;
-                            })
-                          }
-                        />
-                      </td>
-                    )}
-                    <td className="td-plain m-only">
-                      <span style={{ display: "flex", justifyContent: "space-between", width: "100%", gap: 8 }}><b>{p.popisDielu || "—"}</b><span className="tnum">{p.pocetKusov || "—"} ks</span></span>
-                      <div className="cell-sub">{p.dodavatel || "—"} · diel <b style={{ color: "var(--text)" }}>{p.cisloDielu || "—"}</b>{p.urcenie ? ` · ${urcenieLabel(p.urcenie)}` : ""}</div>
-                    </td>
-                    {columns.map((c) => <td key={c.key} className="who-hide-mobile" data-label={c.label}>{c.key === "cisloDielu" && p[c.key] ? <b>{p[c.key]}</b> : p[c.key] || "—"}</td>)}
-                    <td className="who-hide-mobile" style={{ whiteSpace: "normal", overflowWrap: "break-word", minWidth: 110 }} data-label="Určenie">{urcenieLabel(p.urcenie)}</td>
-                    <td style={{ whiteSpace: "nowrap" }} className="td-actions">
-                      <button className="btn btn-outline" onClick={() => onApprove(p.id)}>Schváliť</button>{" "}
-                      <button className="btn btn-ghost" style={{ color: "var(--danger)", borderColor: "var(--danger)" }} onClick={() => setRejectingId(p.id)}>Zamietnuť</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      <div className="spx-steps" role="tablist" aria-label="Kroky dielu">
+        {stepCards.map((s) => (
+          <button key={s.k} type="button" role="tab" aria-selected={step === s.k} className={`spx-step${step === s.k ? " on" : ""}`} onClick={() => goStep(s.k)}>
+            <b className="tnum">{s.n}</b><span className="spx-step-t">{s.t}</span><small>{s.s}</small>
+          </button>
+        ))}
+      </div>
 
-      {renderGroupTable(cakaNaObjednanie, "Čaká na objednanie", "var(--warn)", true, ls)}
-      {renderGroupTable(objednaneShown, "Objednané", "var(--ok)", false, lsObj)}
-      {zamietnute.length > 0 && (
-        <div style={{ marginBottom: 20 }}>
-          <h2 className="today-sec red" style={{ margin: "16px 0 8px" }}>
-            Zamietnuté · {zamietnute.length}
-          </h2>
-          <div className="panel table-wrap jobs-wrap" style={{ padding: 0, boxShadow: "none", borderRadius: 12 }}>
-            <table className="table-cards jobs-table" style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr>
-                  {columns.map((c) => <th key={c.key} style={{ whiteSpace: "nowrap" }}>{c.label}</th>)}
-                  <th style={{ whiteSpace: "nowrap" }}>Určenie</th>
-                  <th style={{ whiteSpace: "nowrap" }}>Dôvod</th>
-                  {canManage && <th><span className="sr-only">Akcie</span></th>}
-                </tr>
-              </thead>
-              <tbody>
-                {zamietnute.map((p) => (
-                  <tr key={p.id} id={`sp-${p.id}`}>
-                    {columns.map((c) => <td key={c.key} data-label={c.label}>{p[c.key] || "—"}</td>)}
-                    <td style={{ whiteSpace: "normal", overflowWrap: "break-word", minWidth: 110 }} data-label="Určenie">{urcenieLabel(p.urcenie)}</td>
-                    <td style={{ color: "var(--danger-text)" }} data-label="Dôvod">{p.rejectionReason}</td>
-                    {canManage && (
-                      <td style={{ whiteSpace: "nowrap" }} className="td-actions">
-                        <button className="btn btn-outline" onClick={() => onRestore(p.id)}>Obnoviť</button>{" "}
-                        <button className="btn btn-ghost" style={{ padding: "2px 8px", color: "var(--danger)" }} title="Vymazať riadok" aria-label="Vymazať riadok" onClick={() => onDelete(p.id)}><NavIcon id="kos" size={16} /></button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <div className="spx-bar-row">
+        {sel.size > 0 && canManage ? (
+          <div className="spx-selbar" role="region" aria-label="Výber">
+            <b>Vybrané {plural(sel.size, "diel", "diely", "dielov")}</b>
+            {step === "obj" ? <>
+              <button type="button" className="btn btn-outline" onClick={(e) => copyErp(caka.filter((p) => sel.has(p.id)), e)}>Kopírovať do ERP</button>
+              <button type="button" className="btn btn-outline" onClick={() => orderParts(caka.filter((p) => sel.has(p.id)).map((p) => p.id))}>Objednať vybrané</button>
+            </> : <button type="button" className="btn btn-outline" onClick={() => { const ids = pending.filter((p) => sel.has(p.id)).map((p) => p.id); onApproveBulk(ids); setSel(new Set()); setToast({ msg: `Schválené: ${plural(ids.length, "diel", "diely", "dielov")}` }); }}>Schváliť vybrané ({pending.filter((p) => sel.has(p.id)).length})</button>}
+            <button type="button" className="btn btn-ghost" onClick={() => setSel(new Set())}>Zrušiť výber</button>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="cell-sub">{step === "obj" && canManage && !narrow ? "Klik na hlavičku = celý stĺpec · Shift = oblasť · Ctrl+C / Ctrl+V ako v Exceli · Ctrl+D vyplniť nadol" : ""}</div>
+        )}
+        {exportRows.length > 0 && (
+          <button className="btn btn-outline" style={{ minHeight: 32, fontSize: 13, padding: "2px 10px", marginLeft: "auto" }} onClick={() => exportSparePartsCSV(exportRows, `nahradne-diely-${depo ?? "vsetky"}-${exportLabel}.csv`)}>
+            <NavIcon id="export" size={16} /> Export do Excelu
+          </button>
+        )}
+      </div>
+
+      {step === "sch" && (pending.length || zamietnute.length ? (
+        <SpGrid mode="sch" narrow={narrow} edit={false} canSel={canManage} sel={sel} setSel={setSel}
+          groups={[{ key: "p", rows: pending }]}
+          tail={zamietnute.length ? { head: <button type="button" className="sp-link" onClick={() => setShowRej((v) => !v)} aria-expanded={showRej}>{showRej ? "▾" : "▸"} Zamietnuté ({zamietnute.length})</button>, rows: showRej ? zamietnute : [] } : null}
+          sub={(p) => { const d = lastDelivered.get(`${p.depo}|${String(p.cisloDielu || "").trim().toLowerCase()}`); return d && d.id !== p.id ? <div className="cell-sub">Naposledy dodané na sklad {p.depo}: {d.pocetKusov || "—"} ks, {fmtDate(baDayOf(d.dodaneAt))}</div> : null; }}
+          actions={(p, rej) => !canManage ? null : rej
+            ? <><button type="button" className="btn btn-outline spx-b" onClick={() => onRestore(p.id)}>Obnoviť</button>{kebab([{ label: "Zmazať", onClick: () => onDelete(p.id) }])}</>
+            : <><button type="button" className="btn btn-outline spx-b" onClick={() => onApprove(p.id)}>Schváliť</button>{kebab([{ label: "Zamietnuť", onClick: () => setRejectingId(p.id) }])}</>}
+          onPatch={applyPatches} />
+      ) : <div className="spx-empty">Nič nečaká na schválenie.</div>)}
+
+      {step === "obj" && (caka.length ? (
+        <>
+          <SpGrid mode="obj" narrow={narrow} edit={canManage} canSel={canManage} sel={sel} setSel={setSel}
+            groups={supNames.map((nm) => { const g = caka.filter((p) => supOf(p) === nm); return { key: nm || "-", rows: g, head: (
+              <div className="spx-grin">
+                <b>{nm || "Bez dodávateľa"}</b><span className="cell-sub">{plural(g.length, "diel", "diely", "dielov")}{nm ? "" : " · doplňte dodávateľa"}</span>
+                <span style={{ flex: 1 }} />
+                {nm && canManage && <><button type="button" className="btn btn-outline spx-b" title="Skopíruje Ks, prázdny stĺpec a Číslo dielu na vloženie do ERP" onClick={(e) => copyErp(g, e)}>Kopírovať do ERP</button>
+                  <button type="button" className="btn btn-outline spx-b" onClick={() => orderParts(g.map((p) => p.id))}>Objednať všetko</button></>}
+              </div>
+            ) }; })}
+            actions={(p) => canManage && <><button type="button" className="btn btn-outline spx-b" onClick={() => orderParts([p.id])}>Objednať</button>{kebab([{ label: "Zmazať", onClick: () => onDelete(p.id) }])}</>}
+            onPatch={applyPatches} />
+          <datalist id="spx-suppliers">{suppliers.map((s) => <option key={s} value={s} />)}</datalist>
+        </>
+      ) : <div className="spx-empty">Všetko schválené je objednané.</div>)}
+
+      {step === "ord" && (orderGroups.length ? (
+        <>
+          <div className="spx-orders">
+            {orderGroups.slice(0, shown).map((g) => { const done = g.items.length - g.open; return (
+              <div key={g.no || "-"} className="spx-order">
+                <div className="spx-grin spx-order-h">
+                  <b>{g.no ? `NO ${g.no}` : "Bez čísla objednávky"}</b>
+                  {!g.open && <span className="spill spill-done">Dodaná celá</span>}
+                  <span>{[supOf(g.items[0]), g.date && `objednané ${fmtDate(g.date)}`].filter(Boolean).join(" · ")}</span>
+                  <span className="cell-sub">dodané {done} z {g.items.length}</span>
+                  <span className="spx-prog" aria-hidden="true"><i style={{ width: `${Math.round((done / g.items.length) * 100)}%` }} /></span>
+                  <span style={{ flex: 1 }} />
+                  {g.open > 0 && canManage && <button type="button" className="btn btn-outline spx-b" onClick={() => setRecvIds(g.items.filter((p) => !p.dodaneAt).map((p) => p.id))}>Potvrdiť dodanie ({g.open})</button>}
+                </div>
+                {g.items.map((p) => (
+                  <div key={p.id} id={`sp-${p.id}`} className="spx-orow">
+                    <div className="spx-od"><b>{p.popisDielu || "—"}</b><div className="cell-sub">{p.cisloDielu || "—"}</div></div>
+                    <div className="tnum">{p.pocetKusov || "—"} ks</div>
+                    <div className="spx-ou">{urcenieLabel(p.urcenie)}</div>
+                    <div className="spx-os">{stavTag(p)}</div>
+                    <div className="spx-oa">{canManage && (p.dodaneAt
+                      ? kebab([{ label: "Zrušiť dodanie", onClick: () => onUpdate(p.id, { dodaneAt: null, dodaneBy: null, dodaneKs: null }) }])
+                      : <><button type="button" className="btn btn-outline spx-b" onClick={() => setRecvIds([p.id])}>Potvrdiť dodanie</button>{kebab([{ label: "Vrátiť do objednania", onClick: () => backToOrder(p) }, spGot(p) > 0 && { label: "Zrušiť dodanie", onClick: () => onUpdate(p.id, { dodaneKs: null }) }])}</>)}</div>
+                  </div>
+                ))}
+              </div>
+            ); })}
+          </div>
+          {moreRows(orderGroups.length)}
+        </>
+      ) : <div className="spx-empty">Žiadne objednávky v zvolenom období.</div>)}
 
       {isAdminUser(user) && showImport && (
         <SparePartsImportButton depo={depo} spareParts={spareParts} onImport={onImport} onClose={() => setShowImport(false)} />
@@ -43489,16 +43814,32 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
       </>
       )}
 
+      {toast && (
+        <div className="spx-toast" role="status">
+          <span>{toast.msg}</span>
+          {toast.undo && <button type="button" onClick={() => { toast.undo(); setToast(null); }}>Späť</button>}
+        </div>
+      )}
+      {orderIds && (
+        <SpOrderModal parts={orderIds.map((id) => spareParts.find((x) => x.id === id)).filter(Boolean)} suppliers={suppliers} today={today}
+          onClose={() => setOrderIds(null)} onConfirm={(o) => doOrder(orderIds.map((id) => spareParts.find((x) => x.id === id)).filter(Boolean), o)} />
+      )}
+      {recvIds && (
+        <SpReceiveModal parts={recvIds.map((id) => spareParts.find((x) => x.id === id)).filter(Boolean)} onClose={() => setRecvIds(null)} onConfirm={receive} />
+      )}
       {showAdd && (
         <AddSparePartModal
           canManage={canPickDepo}
           defaultDepo={depo ?? (depoOptions.includes(myDepo) ? myDepo : depoOptions[0])}
           depoOptions={depoOptions}
           machines={machines}
+          spareParts={spareParts}
+          damages={damages}
           onClose={() => setShowAdd(false)}
           onSave={(data) => {
             if (onAdd(data) === false) return;
             setShowAdd(false);
+            if (canManage) setStepPick("obj"); // technikovi krok podľa stavu (po schválení sa sám presunie)
             if (!canManage) {
               setConfirmMessage(
                 data.length === 1
@@ -43512,7 +43853,7 @@ function SparePartsView({ spareParts, machines, myEmployee, user, today, targetD
       {rejectingId && (
         <RejectSparePartModal
           onClose={() => setRejectingId(null)}
-          onConfirm={(reason) => { onReject(rejectingId, reason); setRejectingId(null); }}
+          onConfirm={(reason) => { onReject(rejectingId, reason); setRejectingId(null); setSel((s) => { const n = new Set(s); n.delete(rejectingId); return n; }); }}
         />
       )}
     </div>
@@ -44104,29 +44445,31 @@ function AuditLogView({ profiles, employees = [], machines = [], jobs = [], dama
         diely, výdaj dielov, protokoly o odovzdaní, servisné protokoly, kontroly stroja, rezervácie, zamestnanci, roly a prístup účtov) — zaznamenáva sa priamo v databáze, nedá sa obísť z platformy.
       </p>
       <div className="erp-sticky" ref={erpStickyRef}>
-      <div className="tbar mbar">
-        <SortSelect ls={ls} cols={[["kedy", "Kedy"], ["kto", "Kto"], ["tabulka", "Tabuľka"]]} />
-        <MobileFilters count={(who ? 1 : 0) + (from ? 1 : 0) + (to ? 1 : 0) + (hideSystem ? 0 : 1)}>
-        <select aria-label="Kto" value={who} onChange={(e) => setWho(e.target.value)} style={{ minHeight: 40 }}>
-          <option value="">Všetci</option>
-          {[...profiles].sort((a, b) => (a.name || "").localeCompare(b.name || "", "sk")).map((p) => <option key={p.id} value={p.id}>{p.name || p.email}</option>)}
-        </select>
-        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14 }}>Od <DateField value={from} onChange={(e) => setFrom(e.target.value)} style={{ minHeight: 40 }} /></label>
-        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14 }}>do <DateField value={to} onChange={(e) => setTo(e.target.value)} style={{ minHeight: 40 }} /></label>
-        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14 }}>
+      <FilterBar
+        active={(tableFilter ? 1 : 0) + (who ? 1 : 0) + (from || to ? 1 : 0) + (hideSystem ? 0 : 1)}
+        onClear={() => { setTableFilter(""); setWho(""); setFrom(""); setTo(""); setHideSystem(true); }}
+        sort={<SortSelect ls={ls} when="always" cols={[["kedy", "Kedy"], ["kto", "Kto"], ["tabulka", "Tabuľka"]]} />}
+        moreActive={(from || to ? 1 : 0) + (hideSystem ? 0 : 1)}
+        more={<>{/* 1.1.29 (F7): 820–1279 px pod „Ďalšie filtre ▾“, nech sa pilulky neorežú */}
+        <FilterPill label="Obdobie" value={from || to ? `${from ? fmtDate(from) : "…"} – ${to ? fmtDate(to) : "…"}` : "všetko"} active={!!(from || to)}>
+          <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontSize: 14 }}>Od <DateField value={from} onChange={(e) => setFrom(e.target.value)} style={{ minHeight: 40 }} /></label>
+          <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, fontSize: 14 }}>do <DateField value={to} onChange={(e) => setTo(e.target.value)} style={{ minHeight: 40 }} /></label>
+        </FilterPill>
+        <label className={`fpill${!hideSystem ? " on" : ""}`}>
           <input type="checkbox" checked={hideSystem} disabled={!!who} onChange={(e) => setHideSystem(e.target.checked)} />
           Skryť systémové
         </label>
-        </MobileFilters>
-      </div>
-      <div className="tbar">
-        <div className="seg chip-scroll" role="group" aria-label="Tabuľka" style={{ flexWrap: "wrap" }}>
-          <button type="button" className={!tableFilter ? "on" : ""} aria-pressed={!tableFilter} onClick={() => setTableFilter("")}>Všetko</button>
-          {Object.entries(AUDIT_TABLE_LABELS).map(([t, label]) => (
-            <button key={t} type="button" className={tableFilter === t ? "on" : ""} aria-pressed={tableFilter === t} onClick={() => setTableFilter(tableFilter === t ? "" : t)}>{label}</button>
-          ))}
-        </div>
-      </div>
+        </>}
+      >
+        <select aria-label="Tabuľka" value={tableFilter} onChange={(e) => setTableFilter(e.target.value)}>
+          <option value="">Tabuľka: všetko</option>
+          {Object.entries(AUDIT_TABLE_LABELS).map(([t, label]) => <option key={t} value={t}>Tabuľka: {label}</option>)}
+        </select>
+        <select aria-label="Kto" value={who} onChange={(e) => setWho(e.target.value)}>
+          <option value="">Kto: všetci</option>
+          {[...profiles].sort((a, b) => (a.name || "").localeCompare(b.name || "", "sk")).map((p) => <option key={p.id} value={p.id}>{p.name || p.email}</option>)}
+        </select>
+      </FilterBar>
       </div>
       {error && (
         <div className="panel" style={{ padding: 20, color: "var(--danger)" }}>
@@ -44291,8 +44634,8 @@ function UserAdminModal({ profiles, employees = [], depoCheckers = {}, currentUs
       <div className="fhint" style={{ marginTop: -8, marginBottom: 14, fontSize: 14 }}>
         Noví ľudia sa registrujú sami na prihlasovacej obrazovke — tu im len prideľte rolu, prípadne ich deaktivujte/zmažte.
       </div>
-      <div className="tbar" onInput={instant} onChange={instant}>
-        <input type="search" aria-label="Hľadať používateľa" placeholder="Hľadať meno alebo email…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ minHeight: 40, flex: "1 1 240px", maxWidth: 360 }} />
+      <div className="fbar fb-nosheet" onInput={instant} onChange={instant}>{/* 1.1.29: pole Hľadať v rovnakom páse ako na stránkach */}
+        <input type="search" aria-label="Hľadať používateľa" placeholder="Hľadať meno alebo email…" value={search} onChange={(e) => setSearch(e.target.value)} style={{ minHeight: 40, flex: "1 1 240px", maxWidth: 360, background: "var(--panel)" }} />
       </div>
       {undo && (
         <div role="status" className="fnote fnote-g" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
@@ -44579,6 +44922,7 @@ function GlobalStyle() {
       @media (max-width: 560px) { .xcontact { grid-template-columns: 1fr auto !important; } .xcontact > input:nth-child(1) { grid-row: 1; grid-column: 1; } .xcontact > button { grid-row: 1; grid-column: 2; } .xcontact > input:nth-child(2), .xcontact > input:nth-child(3) { grid-column: 1 / -1; } }
       .sync-strip { background: var(--s-wait-bg); color: var(--s-wait); font-size: 14px; font-weight: 600; padding: 8px 24px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .sync-strip .sync-more { font-weight: 400; font-size: 13px; }
+      .sync-strip.push-lost { flex-wrap: nowrap; } .push-lost > span { min-width: 0; } .push-lost > .btn { flex: none; margin-left: auto; } /* 1.1.29: na 360 px text zalomený vľavo, tlačidlo vpravo vedľa neho */
       @media (max-width: 720px), (max-width: 1000px) and (pointer: coarse) and (hover: none), (max-width: 1000px) and (max-height: 500px) {
         .who-hide-mobile { display: none !important; }
         .today-col { max-width: none !important; } /* tablet/mobil na šírku: Dnes na celú šírku, bez prázdneho pásu vpravo */
@@ -44813,8 +45157,8 @@ function GlobalStyle() {
         table.tc900.jobs-compact td:nth-child(5) { grid-area: 1 / 3; overflow: visible; }
         table.tc900.jobs-compact td:nth-child(6) { grid-area: 2 / 3 / 4 / 4; display: flex !important; justify-content: flex-end; overflow: visible; }
       }
-      /* ERP podklady majú viac stĺpcov — karty už pod 1360 px (iPad na šírku; PC 1281–1359 s bočným menu by tabuľka pretiekla, 1.1.24). */
-      @media (max-width: 1359px) {
+      /* ERP podklady majú viac stĺpcov — karty už pod 1360 px (iPad na šírku; PC 1281–1359 s bočným menu by tabuľka pretiekla, 1.1.24). Rovnaká hranica ako pilulka Stav (ERP_CARDS_MQ). */
+      @media ${ERP_CARDS_MQ} {
         table.tc1280 thead { display: none; }
         table.tc1280, table.tc1280 tbody { display: block; width: 100%; }
         table.tc1280 tr { display: block; margin-bottom: 10px; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: var(--panel); }
@@ -45041,7 +45385,7 @@ function GlobalStyle() {
          zákazník, auto) — horný toolbar riadok oddelený čiarou, mierne
          záporný margin nech siaha až po okraj panelu ako pri iných kartách. */
       .modal-bar-t { display: none; }
-      .dmg-go, .fchip-mob { display: none; }
+      .dmg-go, .app-shell .fchip-mob { display: none; } /* .app-shell: neskoršie .fchip { display } nesmie čip „Moje ✕“ ukázať na PC (1.1.29) */
       .dmg-tap { cursor: pointer; }
       @media (max-width: 720px) {
         .dmg-tap { cursor: pointer; padding-right: 34px !important; }
@@ -45168,6 +45512,34 @@ function GlobalStyle() {
       .dnes-hero-field .dnes-sub { max-width: none; }
       @media (max-width: 720px) { .dnes-hero.dnes-hero-field:has(.dnes-report) .dnes-hero-row > div:empty { flex: 1 1 100%; height: 0; } .dnes-hero.dnes-hero-field:has(.dnes-report) .btn { flex: 1 1 0; min-width: 0; } } /* externý šofér: História a Výkaz pod dátumom (nie stlačené vedľa) */
       .dnes-weather.dw-line { margin-top: 6px; gap: 6px 10px; font-size: 14px; }
+      /* 1.1.29: tenká hlavička Dnes kancelárie (~44 px) — bez fotky, počasie vpravo */
+      .dnes-hero.dnes-thin { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 6px 14px; min-height: 44px; box-sizing: border-box; }
+      .dnes-hero.dnes-thin::before, .dnes-hero.dnes-thin::after { display: none; }
+      .dnes-hero.dnes-thin .dnes-sub, .dnes-hero.dnes-thin .dnes-weather { max-width: none; }
+      .dnes-hero.dnes-thin .dnes-weather.dw-line { margin-top: 0; }
+      .dnes-hero.dnes-thin .btn { min-height: 32px; padding-block: 2px; }
+      @media (max-width: 720px) { /* telefón: počasie a Obchodník / Čo vyriešiť v jednom 2. riadku (1.1.29, F12) */
+        .dnes-hero.dnes-thin .dnes-weather { order: 4; }
+        .dnes-hero.dnes-thin .dnes-mine { display: none; }
+        .dnes-hero.dnes-thin :is(.obch-sel, .dnes-ask) { order: 5; margin-left: auto; flex: none; max-width: 150px; text-overflow: ellipsis; overflow: hidden; height: 36px; min-height: 36px !important; }
+      }
+      /* 1.1.29: technici servisu jedným riadkom; riadok sa môže zalomiť, panel nie */
+      .today-techline { display: flex; align-items: center; flex-wrap: wrap; gap: 0 18px; padding: 4px 6px 4px 14px; margin-bottom: 12px; font-size: 14px; }
+      .ttl-h { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; font-size: 15px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+      .ttl-full { display: contents; }
+      .ttl-i, .ttl-short { background: none; border: 0; padding: 2px 0; font: inherit; color: var(--text); cursor: pointer; text-align: left; min-height: 28px; }
+      .ttl-i:hover, .ttl-short:hover { text-decoration: underline; }
+      .ttl-d { font-size: 12px; padding: 1px 6px; border-radius: 6px; background: var(--bg); margin-right: 2px; }
+      .ttl-short { display: none; flex: 1 0 auto; max-width: 100%; } /* 1.1.29 (D4): radšej zalomiť pod Službu, než zúžiť do stĺpca */
+      .today-techline .ttl-duty { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--panel-2, var(--bg)); color: var(--text); border-radius: 999px; padding: 2px 10px 2px 4px; font: inherit; font-size: 13px; min-height: 30px; cursor: pointer; }
+      .today-techline .ttl-duty-k { background: var(--info-bg); color: var(--info); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; }
+      .today-techline .ttl-go { margin-left: auto; white-space: nowrap; font-size: 14px; min-height: 36px; align-self: center; }
+      .ttl-bottom { display: none; }
+      .today-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 20px; align-items: start; }
+      .today-none { padding: 12px 14px; font-size: 14px; color: var(--text-dim); margin-bottom: 10px; }
+      @media (max-width: 1000px) { .today-split { grid-template-columns: 1fr; } .ttl-top { display: none; } .ttl-bottom { display: flex; margin-top: 6px; } }
+      @media (max-width: 720px) { .today-techline .ttl-full, .today-techline .ttl-go, .today-techline .ttl-n { display: none; } .today-techline .ttl-short { display: block; } }
+      @media (pointer: coarse) { .today-techline .ttl-i, .today-techline .ttl-short, .today-techline .ttl-go, .today-techline .ttl-duty { min-height: 44px; } } /* 1.1.29: dotykové ciele 44 px */
       .dw-line .dw-now { color: var(--text); }
       .dw-warn { position: relative; padding: 3px 10px; border-radius: var(--r-pill); background: var(--s-wait-bg); color: var(--s-wait); font-weight: 600; font-size: 13px; }
       .dnes-sum { font-size: 14px; color: var(--text-dim); margin: -4px 0 12px; }
@@ -45240,6 +45612,7 @@ function GlobalStyle() {
       @media (hover: hover) and (pointer: fine) { .tb-card:hover { border-color: var(--text-dim); } }
       .tb-h { display: flex; justify-content: space-between; gap: 6px; width: 100%; }
       .tb-t { font-size: 13.5px; overflow-wrap: anywhere; }
+      .tb-next { font-size: 13px; color: var(--text-dim); max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; } /* 1.1.29 (D1): 2 riadky, celé v karte tiketu */
       .tb-f { display: flex; justify-content: space-between; gap: 6px; width: 100%; font-size: 12px; color: var(--text-dim); }
       .tb-late { color: var(--danger-text); font-weight: 700; }
       .tb-empty { color: var(--text-dim); font-size: 13px; padding: 6px; }
@@ -45416,7 +45789,6 @@ function GlobalStyle() {
       .jobs-bar .jobs-depo { width: auto; min-width: 0; }
       .jobs-bar .jobs-tright button[aria-haspopup="menu"] { min-width: 44px; flex-shrink: 0; } /* tablet 1180: ⋯ sa nestlačí pod 44 px */
       @media (min-width: 901px) { .ua-wrap > table > thead th { position: sticky; top: 0; z-index: 2; background: var(--panel); } } /* Používatelia: hlavička ukotvená v okne */
-      @media (hover: hover) and (min-width: 901px) { .jobs-wrap:not(.tw-scroll) > table.erp-thead.sp-fixed thead th { position: sticky; top: calc(var(--header-h, 0px) + var(--erp-sticky-h, 0px)) !important; } } /* 1.1.28 (D4): ⧉ v hlavičke ostáva, hlavička aj tak ukotvená */
       @media (min-width: 901px) { .prepr-m section > .day-sec { position: sticky; top: calc(var(--header-h, 0px) + var(--erp-sticky-h, 0px)); z-index: 4; background: var(--bg); padding: 4px 0 6px; } } /* 1.1.28 (D2): nadpis dňa pod lištou */
       @media (max-width: 720px) { .app-shell .prepr-m > .prepr-stick { order: 1; } }
       .jobs-table th { font-family: 'Barlow Condensed', sans-serif; font-size: 14px; font-weight: 600; letter-spacing: .05em; background: var(--panel); padding: 12px; }
@@ -45435,27 +45807,102 @@ function GlobalStyle() {
         .jobs-table.erp-month th:first-child, .jobs-table.erp-month td:first-child { padding-left: 20px; }
         .jobs-table.erp-month th:last-child, .jobs-table.erp-month td:last-child { padding-right: 20px; }
       }
-      @media (min-width: 900px) { .sp-table th, .sp-table td { padding-left: 8px; padding-right: 8px; } } /* Náhradné diely: 11 stĺpcov na 1360 px */
-      /* Náhradné diely (k36): tri tabuľky s rovnakými šírkami stĺpcov pod sebou, hlavičky v jednom riadku; ⧉ len pri prechode myšou. */
-      @media (min-width: 1200px) {
-        .sp-fixed { table-layout: fixed; }
-        .sp-fixed th { white-space: nowrap !important; }
-        .sp-fixed .th-sort { display: inline-flex; max-width: 100%; } /* úzky stĺpec: oreže sa text, šípka zoradenia ostane vidieť (k68 V1) */
-        .sp-fixed .th-sort-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-        .sp-fixed .th-sort > [aria-hidden] { flex: none; white-space: pre; }
-        .sp-fixed th:has(.sp-cp) .th-sort { max-width: calc(100% - 26px); } /* miesto pre ⧉, nech pri prechode myšou neprekryje šípku */
-        .sp-fixed th.spc-dodavatel:has(.sp-cp) .th-sort { max-width: calc(100% - 50px); } /* + tlačidlo filtra — ⧉ ho nesmie prekryť, inak klik na filter kopíruje (Rado 1. 12.) */
-        .sp-fixed td :is(input, select) { min-width: 0 !important; max-width: 100% !important; }
-        .sp-fixed td:last-child, .sp-fixed th:last-child { padding-right: 8px; }
-        .sp-fixed .spc-vyber { width: 40px; } .sp-fixed .spc-dodavatel { width: 12%; } .sp-fixed .spc-cisloPolozky { width: 6.4%; } .sp-fixed .spc-pocetKusov { width: 6.4%; }
-        .sp-fixed .spc-cisloDielu { width: 7.4%; } .sp-fixed .spc-popisDielu { width: 8.4%; } .sp-fixed .spc-poznamka { width: 9.8%; } .sp-fixed .spc-urcenie { width: 10.5%; } .sp-fixed .spc-stav { width: 13.5%; } /* Určenie (stroj · model) sa zalamuje, Stav nezaberá zvyšok (Rado 1. 12.) */
-        .sp-fixed .spc-datum { width: 12%; } .sp-fixed .spc-nakup { width: 12.5%; } .sp-fixed .spc-del { width: 5.5%; } .sp-fixed .spc-akcie { width: 42.8%; }
+      /* Náhradné diely 1.1.29: kroky ako karty s počtom, tabuľka ako Excel (pevné šírky, 13 px, bez vodorovného posuvníka pri 1280 px), objednávky podľa NO. */
+      .spx-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin: 12px 0 10px; }
+      .spx-step { border: 0; border-right: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; padding: 12px 16px; cursor: pointer; min-height: 44px; }
+      .spx-step:last-child { border-right: 0; }
+      .spx-step:hover { background: var(--panel-2); }
+      .spx-step.on { background: var(--panel-2); box-shadow: inset 0 -3px 0 var(--text); }
+      .spx-step b { display: block; font-size: 28px; line-height: 1; font-weight: 800; }
+      .spx-step-t { font-weight: 700; display: block; margin-top: 2px; }
+      .spx-step small { display: block; color: var(--text-dim); font-size: 13px; }
+      .spx-bar-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 40px; margin-bottom: 8px; }
+      .spx-selbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--info-bg); color: var(--info); border: 1px solid var(--info); border-radius: 10px; padding: 4px 10px; }
+      .spx-selbar .btn { min-height: 34px; font-size: 13px; }
+      .spx-empty { padding: 28px; text-align: center; color: var(--text-dim); background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
+      .spx-wrap { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
+      .spx-grid { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+      .spx-grid th { background: var(--panel-2); border: 1px solid var(--border); border-top: 0; text-align: left; padding: 6px 4px; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: none; top: calc(var(--header-h, 0px) + var(--erp-sticky-h, 0px)); z-index: 5; }
+      .spx-grid .kebab-btn, .spx-oa .kebab-btn, .spx-grin .kebab-btn { min-height: 32px; min-width: 32px; padding: 0 6px; }
+      .spx-grid th.spx-colsel { cursor: pointer; }
+      .spx-grid:focus { outline: none; }
+      .spx-grid th.spx-colsel:hover { background: var(--info-bg); }
+      .spx-grid td { border: 1px solid var(--border); padding: 0; height: 38px; vertical-align: middle; background: var(--panel); }
+      .spx-grid tr > :first-child { border-left: 0; } .spx-grid tr > :last-child { border-right: 0; }
+      .spx-grid td.spx-ro { padding: 4px 6px; line-height: 1.25; overflow: hidden; overflow-wrap: anywhere; }
+      .spx-grid td.spx-c0 { text-align: center; padding: 0; }
+      .spx-grid td.spx-act { padding: 3px 6px; white-space: nowrap; text-align: right; }
+      .spx-grid td.spx-act > * { vertical-align: middle; }
+      .spx-grid td.spx-rs { background: var(--info-bg); }
+      .spx-grid td.spx-nosup { box-shadow: inset 0 0 0 1px var(--warn); }
+      .spx-grid .spx-cell { font: inherit; font-size: 13px; width: 100%; height: 37px; border: 0; border-radius: 0; background: transparent; color: var(--text); padding: 0 5px; min-width: 0; text-overflow: ellipsis; box-shadow: none; }
+      .spx-grid .spx-cell:focus { outline: 2px solid var(--info); outline-offset: -2px; }
+      .spx-grid .spx-cell[aria-label="Popis dielu"] { font-weight: 700; }
+      .spx-grid.spx-ed td.spx-in:hover { background: var(--panel-2); }
+      .spx-grid tr.spx-gr td { background: var(--panel-2); padding: 6px 8px; height: auto; }
+      .spx-grid tr.spx-rej td { opacity: .8; }
+      .spx-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .spx-dim { color: var(--text-dim); }
+      .spx-grid .spill { padding: 2px 6px; font-size: 12px; }
+      .spx-ck { width: 20px; height: 20px; accent-color: var(--info); margin: 0; vertical-align: middle; }
+      .spx-b { min-height: 32px !important; font-size: 13px !important; padding: 2px 10px !important; }
+      .spx-grin { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+      .spx-orders { display: flex; flex-direction: column; gap: 10px; }
+      .spx-order { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+      .spx-order-h { background: var(--panel-2); padding: 8px 12px; }
+      .spx-prog { width: 110px; height: 7px; border-radius: 4px; background: var(--border); overflow: hidden; display: inline-block; }
+      .spx-prog i { display: block; height: 7px; background: var(--ok); }
+      .spx-orow { display: grid; grid-template-columns: minmax(0, 2fr) 70px minmax(0, 1.4fr) minmax(0, 1.2fr) 210px; gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--border); font-size: 14px; }
+      .spx-oa { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+      .spx-gr { background: var(--panel-2); border-radius: 8px; padding: 6px 10px; margin: 8px 0 4px; }
+      .spx-cards { display: flex; flex-direction: column; gap: 8px; }
+      .spx-card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+      .spx-card-h { display: flex; gap: 10px; align-items: center; } .spx-card-h b { flex: 1; min-width: 0; }
+      .spx-card-a { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 6px; }
+      .spx-card.spx-rej { opacity: .85; }
+      .spx-all { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+      .spx-toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--text); color: var(--panel); border-radius: 10px; padding: 10px 16px; display: flex; gap: 14px; align-items: center; z-index: 1000; max-width: calc(100vw - 32px); font-size: 14px; }
+      .spx-toast button { background: none; border: 0; color: inherit; font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; min-height: 32px; }
+      .spx-rl { display: grid; grid-template-columns: 26px minmax(0, 1fr) 80px 96px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+      .spx-rl-h { font-size: 12px; color: var(--text-dim); font-weight: 600; padding-top: 0; }
+      .spx-rl input[type=number] { width: 100%; text-align: right; }
+      .spx-rl input[type=number] { min-height: 44px; }
+      .spx-ckw { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -12px -9px; cursor: pointer; } /* ciele 44 px, vizuálne ostáva 20 px */
+      .spx-rl-n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+      @media (max-width: 720px) { /* 1.1.29 (D5): telefón — názov dielu max 2 riadky, Prišlo úzke, hlavné tlačidlo na jeden riadok */
+        .spx-rl { grid-template-columns: 26px minmax(0, 1fr) auto 64px; gap: 8px; }
+        .job-form-foot > .btn.spx-allin { flex: 1 1 100%; min-height: 44px; } /* Všetko prišlo nad Zrušiť | Potvrdiť dodanie */
       }
-      @media (hover: hover) {
-        .jobs-table.sp-fixed th { position: relative; top: auto !important; }
-        .sp-fixed .sp-cp { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); opacity: 0; background: var(--panel) !important; }
-        .sp-fixed th:hover .sp-cp, .sp-fixed .sp-cp:focus-visible { opacity: 1; }
+      .spx-rl input.spx-part { border-color: var(--warn); background: var(--warn-bg); }
+      @media (max-width: 900px) {
+        .spx-step { padding: 10px; } /* 1.1.29 S-14: všetky 3 kroky na obrazovke aj na tablete a telefóne */
+        .spx-b, .spx-oa .kebab-btn, .spx-card-a .kebab-btn, .spx-toast button { min-height: 44px !important; min-width: 44px; } /* dotykové ciele (S-16) */
+        .spx-hit { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -10px 0 -10px -12px; flex: none; }
+        .spx-orow { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+        .spx-orow .spx-ou, .spx-orow .spx-os { grid-column: 1 / 2; font-size: 13px; }
+        .spx-orow .spx-oa { grid-column: 1 / -1; }
       }
+      @media (max-width: 600px) {
+        .spx-step { padding: 8px 6px; } .spx-step b { font-size: 22px; } .spx-step-t { font-size: 13px; line-height: 1.2; } .spx-step small { display: none; }
+      }
+      /* Nová požiadavka ako Excel */
+      .spn-top { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+      .spn-wrap { overflow-x: auto; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 12px; }
+      @media (min-width: 901px) {
+        .spn-grid { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 14px; }
+        .ftable.spn-grid th { background: var(--panel-2); border: 1px solid var(--border); border-top: 0; text-align: left; padding: 6px; font-size: 13px; white-space: nowrap; }
+        .spn-grid td, .ftable.spn-grid td { border: 1px solid var(--border); padding: 0; height: 36px; vertical-align: middle; }
+        .spn-grid tr > :first-child { border-left: 0; } .spn-grid tr > :last-child { border-right: 0; }
+        .modal-panel .spn-grid td input { font: inherit; width: 100%; height: 35px; min-height: 0; border: 0; border-radius: 0; background: transparent; color: var(--text); padding: 0 6px; min-width: 0; box-shadow: none; }
+        .spn-grid td input:focus { outline: 2px solid var(--info); outline-offset: -2px; }
+        .spn-grid .spn-rn { width: 32px; background: var(--panel-2); color: var(--text-dim); text-align: center; font-size: 12px; }
+        .spn-grid .spn-x { width: 40px; text-align: center; }
+      }
+      .spn-grid td.spn-bad { background: var(--danger-bg); }
+      .spn-grid td.spn-warn { background: var(--warn-bg); }
+      .spn-msg { border-radius: 8px; padding: 6px 10px; font-size: 14px; margin-bottom: 8px; }
+      .spn-msg-err { background: var(--danger-bg); color: var(--danger-text); }
+      .spn-msg-warn { background: var(--warn-bg); color: var(--warn); }
       .jobs-table tr.row-problem td { background: var(--danger-bg); }
       .jobs-table tr.row-warn td { background: var(--warn-row-bg); } /* po termíne = jantárová ako štítok (k36) */
       .jobs-table .btn { min-height: 36px; font-size: 14px; }
@@ -45481,7 +45928,7 @@ function GlobalStyle() {
         .job-form-cols .seg.seg-3 > button + button { border-top: 1px solid var(--border); }
       }
       /* Pole pri fokuse (klávesnica) sa doscrolluje nad ukotvenú lištu, nie pod ňu. */
-      :is(.modal-overlay, .modal-panel, .side-body):has(.job-form-foot:not(.ff-confirm)) { scroll-padding-bottom: 140px; }
+      :is(.modal-overlay, .modal-panel, .side-body):has(.job-form-foot:not(.ff-confirm)) { scroll-padding: var(--ff-top, 0px) 0 var(--ff-bot, 140px); }
       .modal-overlay:has(.ask-dlg) { z-index: 320 !important; } /* potvrdenie (askConfirm) aj nad celoobrazovkovým protokolom (200) */
       .job-form-foot { position: sticky; bottom: -20px; z-index: 5; margin: 0 -20px -20px; padding: 12px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--panel-2); border-top: 1px solid var(--border); border-radius: 0 0 10px 10px; }
       .job-form-foot .btn { min-height: 44px; font-size: 14px; }
@@ -45642,6 +46089,7 @@ function GlobalStyle() {
       .modal-panel.pf:has(.ff-tried) .pf-st.miss { border-color: var(--danger); color: var(--danger-text); }
       .modal-panel.pf:has(.ff-tried) .pf-st.miss .pf-n { background: var(--danger); color: #fff; }
       .modal-panel.pf .fstep { scroll-margin-top: 130px; }
+      @supports selector(:has(a)) { .modal-panel.pf .fstep { scroll-margin-top: 0; } } /* 1.1.29: odsadenie už dáva scroll-padding okna (--ff-top), nech sa nesčíta */
       @media (max-width: 374px) { .pf-steps { gap: 2px; } .pf-st { font-size: 11px; gap: 2px; padding: 0 3px; } .pf-n { width: 14px; height: 14px; font-size: 10px; } } /* telefón 360: všetky 4 časti bez posúvania */
       .fsum.pf-facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
       .fsum.pf-facts > div { padding: 6px 10px; }
@@ -46440,6 +46888,10 @@ function GlobalStyle() {
         .job-form-cols > fieldset { padding: 14px 12px 4px; }
         .job-form-foot { margin: 0 -12px -12px; bottom: -12px; padding: 10px 12px calc(24px + env(safe-area-inset-bottom)); border-radius: 0; flex-wrap: wrap; }
         .job-form-foot .miss-pill { order: -1; flex: 1 1 100%; }
+        /* 1.1.29: „Chýba…“ v ráme protokolu/kontroly jeden riadok + Ukázať vpravo (päta 229 → ~140 px) */
+        .job-form-foot .miss-pill.pf-miss { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .job-form-foot .pf-miss .miss-list { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .job-form-foot .pf-miss .miss-show { flex: none; }
         .job-form-foot .ff-btns { flex: 1 1 0; margin-left: 0; flex-wrap: nowrap; }
         .job-form-foot .ff-btns .btn, .job-form-foot > .btn { flex: 1; min-height: 52px; font-size: 15px; }
         .job-form-foot .ff-btns:has(> .btn:nth-child(3)) { flex-direction: column-reverse; align-items: stretch; flex: 1 1 100%; } /* tri voľby (import strojov) pod sebou, hlavná hore (k65 dizajn D7) */
@@ -46626,6 +47078,102 @@ function GlobalStyle() {
         .plan-bar select { flex: 1 1 100%; min-width: 0 !important; }
         .plan-bar:has(> div > label) select { flex: 1 1 120px; }
       }
+      /* 1.1.29 jednotný pás filtrov (FilterBar) a hlavička obrazovky (nadpis · akcie vpravo) */
+      .ph { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; margin: 0 0 10px; min-height: 44px; }
+      .ph > .page-h1 { margin: 0; outline: none; }
+      .ph-sub { font-size: 13px; color: var(--text-dim); }
+      .ph-sub:empty, .ph-acts:empty { display: none; }
+      .ph-acts { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+      .ph-acts > .seg { flex: none; }
+      .fbar { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; min-width: 0; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 6px 8px; margin-bottom: 12px; }
+      .fbar > .list-search-box { flex: 0 4 280px; min-width: 150px !important; } /* miesto uberá najprv hľadanie, pilulky sa skracujú až potom */
+      .fbar > .list-search-box input { background: var(--panel); }
+      .fb-inl.fb-flt, .fb-wide.fb-flt { display: contents; }
+      .fb-mid { display: none; }
+      .fb-lbl { font-size: 13px; font-weight: 600; color: var(--text-dim); flex: none; }
+      .fb-sep { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--border); flex: none; }
+      .fb-clear-w { margin-left: auto; flex: none; }
+      .fb-clear { border: 0; background: transparent; color: var(--accent-dark); /* 1.1.29 (D3): na sivom páse kontrast ≥ 4,5 : 1 */ font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; padding: 0 6px; min-height: 36px; white-space: nowrap; }
+      /* Depo v páse: sivá dráha, vybrané biele „vystúpené“ (nie čierne) */
+      .fbar .depo-seg-wrap { flex: none; display: flex; }
+      .fbar .seg[aria-label="Depo"] { background: var(--border); border: 0; border-radius: var(--r-md); padding: 3px; gap: 2px; }
+      .fbar .seg[aria-label="Depo"] > button { border: 0 !important; background: transparent; color: var(--text-dim); border-radius: 6px; padding: 0 10px; font-weight: 600; }
+      @media not (pointer: coarse) { .fbar .seg[aria-label="Depo"] > button { min-height: 32px; height: 32px; } }
+      .fbar .seg[aria-label="Depo"] > button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+      /* Pilulky: neaktívna prerušovaný okraj a sivý text, aktívna modrá s hodnotou */
+      .fpill, .fbar select, .mf-body .fb-depo-sel, .cal-depo-pill > select { display: inline-flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; max-width: 320px; height: 36px; min-height: 36px; padding: 0 12px; border: 1px dashed var(--control-line); border-radius: var(--r-pill); background-color: transparent; color: var(--text-dim); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .fbar select, .cal-depo-pill > select { padding-right: 26px; -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 15px) 52%, calc(100% - 10px) 52%; background-size: 5px 5px; background-repeat: no-repeat; }
+      .fpill.on, :is(.fbar, .cal-depo-pill) select:has(option:checked:not([value=""])) { border: 1px solid var(--info); background-color: var(--info-bg); color: var(--info); font-weight: 600; }
+      @media (pointer: coarse) { .fpill, .fbar select, .cal-depo-pill > select { height: 44px; min-height: 44px; } } /* dotykový cieľ ≥ 44 px (T N2) */
+      .fpill:not(:has(.fpill-v)) { flex-shrink: 0; } /* pilulka bez hodnoty (Ďalšie / Rýchle filtre) sa neskracuje — uberá sa z dlhých hodnôt */
+      .fbar .fb-depo-sel { flex-shrink: 0; }
+      .fpill-l { flex: none; }
+      .fpill-v { font-weight: 700; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+      .fpill-c { flex: none; font-size: 12px; margin-left: 2px; }
+      @media (hover: hover) and (pointer: fine) { .fpill:not(.on):hover, .fbar select:not(:has(option:checked:not([value=""]))):hover { border-color: var(--text); color: var(--text); } }
+      .fpill-pop { position: fixed; z-index: 450; min-width: 220px; max-width: calc(100vw - 32px); max-height: 60vh; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+      .fpill-pop .fchips, .fpill-pop .seg { display: flex !important; flex-direction: column; align-items: stretch; gap: 2px; background: none; border: 0; padding: 0; width: auto !important; }
+      .fpill-pop :is(.fchip, .seg > button) { justify-content: flex-start; border: 0 !important; border-radius: 6px !important; background: transparent !important; color: var(--text) !important; min-height: 40px; padding: 0 10px; text-align: left; font-weight: 400; box-shadow: none !important; }
+      .fpill-pop :is(.fchip:not(.on), .seg > button:not(.on))::before { content: ""; display: inline-block; width: 1.1em; }
+      .fpill-pop :is(.fchip.on, .seg > button.on) { color: var(--info) !important; font-weight: 700; }
+      .fpill-pop :is(.fchip, .seg > button):hover { background: var(--panel-2) !important; }
+      .fpill-pop .seg-n { margin-left: auto; padding-left: 12px; }
+      .fpill-pop > :is(select, .fpill) { max-width: none; width: 100%; }
+      .fpill-pop .depo-seg-wrap, .fpill-pop .fb-flt { display: contents; }
+      @media (max-width: 1279px) and (min-width: 820px) {
+        .app-shell .fbar .fb-wide { display: none !important; }
+        .app-shell .fbar .fb-mid { display: contents; }
+      }
+      @media (max-width: 819px) {
+        .app-shell .fbar { padding: 6px; gap: 6px; }
+        .app-shell .fbar:not(.fb-nosheet) > :not(.list-search-box):not(.mf-btn):not(.cal-pv-wrap) { display: none !important; }
+        .app-shell .fbar.fb-nosheet { flex-wrap: wrap; }
+        .app-shell .fbar > .list-search-box { flex: 1 1 auto; min-width: 0 !important; width: auto !important; }
+        .app-shell .fbar .mf-btn { display: inline-flex !important; align-items: center; gap: 6px; height: 44px; padding: 0 12px; border: 1px dashed var(--control-line); border-radius: var(--r-pill); background: transparent; color: var(--text-dim); font: inherit; font-weight: 600; font-size: 15px; flex: 0 0 auto; white-space: nowrap; }
+        .app-shell .fbar .mf-btn:has(.mf-n) { border: 1px solid var(--info); background: var(--info-bg); color: var(--info); }
+        .ph > .page-h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        .ph { min-height: 0; margin: 0; }
+        .ph:has(.ph-acts:not(:empty)) { margin-bottom: 8px; }
+        .ph-sub { display: none; }
+        .app-shell .ph-acts { flex-wrap: nowrap; max-width: 100%; }
+      }
+      .mf-body .fb-clear { align-self: center; }
+      .ph-acts .tb-mode { margin: 0; }
+      .app-shell .fbar > .list-search-box .list-search-mobile-trigger { display: none !important; } /* pole Hľadať v páse vždy otvorené (nie lupa) */
+      .app-shell .fbar > .list-search-box .list-search-input-wrap { display: block !important; width: 100%; }
+      .app-shell .fbar > .list-search-box { width: auto !important; }
+      .app-shell .ph-acts > .seg { width: auto !important; flex: 0 1 auto !important; }
+      .app-shell .ph-acts > .seg > button { flex: 0 0 auto !important; padding: 0 12px; }
+      .fbar > .fb-inl .m-only-flex { display: none !important; }
+      .fbar > label.fpill { cursor: pointer; }
+      .fbar label.fpill input { margin: 0 4px 0 0; }
+      @media (max-width: 720px) { .app-shell .stroje-m > .fbar { order: 1; } }
+      /* Kalendár a Plán servisu (1.1.29): lišta na PC v tom istom sivom páse — Hľadať · Depo · Technik vľavo, priblíženie a mesiac vpravo (mobil bez zmeny) */
+      :is(.cal-bar, .plan-bar) .seg[aria-label="Depo"] { background: var(--border); border: 0; border-radius: var(--r-md); padding: 3px; gap: 2px; }
+      :is(.cal-bar, .plan-bar) .seg[aria-label="Depo"] > button { border: 0 !important; background: transparent; color: var(--text-dim); border-radius: 6px; font-weight: 600; }
+      :is(.cal-bar, .plan-bar) .seg[aria-label="Depo"] > button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+      @media (min-width: 1001px) {
+        .app-shell :is(.cal-bar, .plan-bar) { background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 6px 8px; flex-wrap: nowrap !important; }
+        .app-shell :is(.cal-bar, .plan-bar) > div:first-child { flex: 1 1 auto; flex-wrap: nowrap !important; gap: 8px !important; min-width: 0; }
+        .app-shell .cal-bar > div:first-child > .list-search-box { order: -1; }
+        .app-shell .cal-bar > div:first-child > .gantt-zoom { margin-left: auto; }
+        .app-shell .cal-bar > .cal-month { margin: 0 !important; }
+        .app-shell .plan-bar > div:first-child :is(label, .btn) { white-space: nowrap; }
+        .app-shell .cal-bar .list-search-box input { background: var(--panel); }
+        .app-shell .plan-bar select[aria-label="Technik"] { min-width: 0 !important; max-width: 280px; height: 36px !important; border: 1px dashed var(--control-line) !important; border-radius: var(--r-pill) !important; background-color: transparent !important; color: var(--text-dim); padding: 0 12px !important; }
+        .app-shell .plan-bar select[aria-label="Technik"]:has(option:checked:not([value=""])) { border: 1px solid var(--info) !important; background-color: var(--info-bg) !important; color: var(--info); font-weight: 600; }
+      }
+      .cal-depo-pill { display: none; }
+      @media (min-width: 1001px) and (max-width: 1359px) {
+        .app-shell :is(.cal-bar, .plan-bar) .seg[aria-label="Depo"] { display: none !important; }
+        .app-shell :is(.cal-bar, .plan-bar) .cal-depo-pill { display: contents; }
+      }
+      .mf-body .fpill, .mf-body select { max-width: none; width: 100%; justify-content: flex-start; }
+      .mf-body .fpill .fpill-c { margin-left: auto; }
+      .fbar .mf-n, .mf-sheet .mf-n { background: var(--info); color: var(--panel); border-radius: 10px; padding: 0 6px; font-size: 12px; line-height: 18px; }
+      .mf-sheet .mf-body { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+      .mf-sheet .mf-body > *, .mf-sheet .mf-body select { width: 100% !important; max-width: none !important; margin: 0 !important; }
+      .mf-sheet .mf-body > :is(.fpill-pop, .obch-multi-pop) { width: auto !important; max-width: calc(100vw - 32px) !important; } /* menu pilulky v paneli nesmie presiahnuť okraj (F9) */
       /* Kalendár na mobile na výšku v JEDNOM riadku (1.1.15, Rado 5. 12.: 1b 2a): [depo ▾] [‹ Dec 2026 ›] [lupa] [⚙]; zväčšenie a legenda v ⚙. */
       .cal-gear-mob, .cal-m-short { display: none !important; }
       /* Spoločná mobilná lišta zoznamov (1.1.15): depo výber, Filtre panel, skrátený popis */
@@ -46664,6 +47212,7 @@ function GlobalStyle() {
         .app-shell .prepr-m { display: flex; flex-direction: column; }
         .app-shell .prepr-m > * { order: 4; }
         .app-shell .prepr-m > .prepr-bar { order: 1; }
+        .app-shell .prepr-m > .prepr-stick { z-index: auto; } /* položka flexu so z-index = vlastná vrstva pod spodnou lištou → panel Filtre by bol pod ňou (1.1.29, P1) */
         .app-shell .prepr-m > .panel:has(.qs-tiles) { order: 2; }
         .app-shell .prepr-m > .self-tr { order: 3; }
         .app-shell .self-tr:not(.open) .self-tr-b { display: none !important; }

@@ -84,6 +84,16 @@ describe("ukladanie — zlúčenie s čerstvým záznamom", () => {
     const mine = { id: "j1", a: 5, b: 1 }; // ja som zmenil a
     expect(mergeOnFresh(fresh, mine, base, () => {})).toEqual({ id: "j1", a: 5, b: 2 });
   });
+  it("čiastočné dodanie dielu dvoma dispečermi naraz sa sčíta (1.1.29 S-02)", () => {
+    const base = { id: "d", pocetKusov: "3", dodaneKs: null };
+    const a = mergeOnFresh({ ...base, dodaneKs: 1, dodaneBy: "A" }, { ...base, dodaneKs: 1, dodaneBy: "B" }, base, () => { throw new Error("konflikt"); });
+    expect(a.dodaneKs).toBe(2); expect(a.dodaneAt).toBeUndefined();
+    const full = mergeOnFresh({ ...base, dodaneKs: 2 }, { ...base, dodaneKs: 1, dodaneBy: "B" }, base, () => {});
+    expect(full.dodaneKs).toBe(3); expect(full.dodaneAt).toBeTruthy(); expect(full.dodaneBy).toBe("B");
+    const done = mergeOnFresh({ ...base, dodaneKs: 3, dodaneAt: "T1", dodaneBy: "A" }, { ...base, dodaneKs: 1, dodaneBy: "B" }, base, () => {});
+    expect([done.dodaneKs, done.dodaneAt, done.dodaneBy]).toEqual([3, "T1", "A"]);
+    expect(mergeOnFresh({ ...base, dodaneKs: 1 }, { ...base, dodaneKs: 1 }, { ...base, dodaneKs: 1 }, () => {}).dodaneKs).toBe(1); // bez mojej zmeny
+  });
   it("nový záznam a zmazaný záznam", () => {
     expect(mergeOnFresh(null, { id: "x" }, null, () => {})).toEqual({ id: "x" });
     expect(mergeOnFresh(null, { id: "x", a: 1 }, { id: "x" }, () => {})).toBe(null);
