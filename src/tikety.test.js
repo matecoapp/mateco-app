@@ -75,6 +75,6 @@ describe("zvonček: servisné protokoly len na Dnes (1.1.28 tikety)", () => {
     expect(dnesCoveredRoles("Protokol o vrátení vypísaný")).toBe(null);
     expect(dnesCoveredRoles("Stroj opravený")).toBe(null);
     expect([...dnesCoveredRoles("Zákazník žiada o predĺženie")].sort()).toEqual(["admin", "dispecer_pozicovne", "veduci_pozicovne"]);
-    expect(dnesCoveredRoles("Nové poškodenie").has("veduci_technik_ba")).toBe(false);
+    expect(dnesCoveredRoles("Nové poškodenie")).toBe(null); // 1.1.29.2 (Rado 14. 12.): nové poškodenie znova do zvončeka aj push
   });
 });

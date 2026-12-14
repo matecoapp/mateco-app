@@ -46,13 +46,16 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.29.1";
+const APP_VERSION = "1.1.29.2";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 // „Čo je nové“: posledných 10 verzií (1.1.27, Rado 9. 12.); staršie zápisy sú v plan/CHANGELOG-archiv.js.
 const CHANGELOG = [
+  { v: "1.1.29.2", items: [
+    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Nové poškodenie (aj z portálu a bez sériového čísla) a „Zákazník nahlásil problém so strojom“ znova prichádza do zvončeka aj ako upozornenie do mobilu a PC — na Dnes ostáva." },
+  ] },
   { v: "1.1.29.1", items: [
     { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Zmena checkera depa už nepresunie jeho kontroly na dnes: budúca kontrola ostane na svojom dni, kontrola z minulosti ide na najbližší pracovný deň (nie na víkend ani sviatok)." },
     { roles: ["dispecer_servisu", "veduci_servisu", "technik", "veduci_technik_ba", "admin"], text: "Plán servisu › Prehľad najbližších 5 dní: jednotný pás filtrov — Hľadať (technik, stroj, firma), Depo, Technik, Zrušiť filtre." },
@@ -192,27 +195,6 @@ const CHANGELOG = [
     { roles: ["fakturant_pozicovna",  "admin"], text: "ERP podklady pri pomalom načítaní ukazujú „Načítavam…“; „Spracovať vybrané“ sa pýta len raz." },
     { roles: ["obchodnik"], text: "Po schválení rezervácie na viac kusov príde jedno súhrnné upozornenie so všetkými strojmi." },
     { roles: ["sofer",  "externy_sofer",  "dispecer_pozicovne",  "veduci_pozicovne",  "obchodnik",  "admin"], text: "Tlač protokolu o vrátení a portál ukazujú pri čistote neutrálne „Umytie: áno/nie“ (umytie sa fakturuje ako doteraz)." },
-  ] },
-  { v: "1.1.21", items: [
-    { roles: ["technik", "veduci_technik_ba"], text: "Dnes: pri úlohe dvoch technikov je v riadku „Spolu s: meno“ kolegu. Riadok má nadpis „Servis · stroj · firma“ a popis najviac na 2 riadky; po ťuknutí je „Vypísať protokol“ veľké červené tlačidlo a karta sa dá zbaliť (Zbaliť)." },
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Kontrola stroja: kým nie je checklist vyplnený, návrh triedy je len text (nie zvolená dlaždica). Na telefóne ostáva hore lišta s číslom stroja, napr. „S-130 · pred vývozom“ (aj v protokole šoféra)." },
-    { roles: ["sofer", "externy_sofer", "admin"], text: "Protokol na telefóne: horná lišta ukazuje stroj (napr. „S-141 · odovzdanie“) aj pri posúvaní. Externý šofér má História a Výkaz mojich prepráv vedľa seba." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Servisné tikety na telefóne: ťuk kamkoľvek na kartu (›) otvorí detail tiketu." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "dispecer_pozicovne", "admin"], text: "Plán servisu na telefóne sa otvorí na „Prehľad najbližších 5 dní“ (úloha s vypísaným protokolom má ✓ protokol, prípadne „čaká na diely“); skok na konkrétny deň otvorí Kalendár. Mesiac sa píše „dec. 2026“, šípky mesiaca a písmo v mriežke sú väčšie." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Dnes: v Na uzavretie a Bez termínu je dlhý popis tiketu skrátený ako v Nepridelených (celý v detaile)." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "obchodnik", "admin"], text: "Dnes: Končia / po konci má nadpis „stroj · zákazník“. Graf Flotila na 14 dní je jedno tlačidlo do Kalendára a pod ním je rozpis dňa s najmenej voľnými strojmi." },
-    { roles: ["dispecer_pozicovne", "obchodnik", "admin"], text: "Zákazky na telefóne: pri „Moje“ ukazuje Filtre číslo 1 a v lište je čip „Len moje ✕“ — ťuk zobrazí všetky zákazky." },
-    { text: "Telefón: výber depa už pri ťuknutí nepriblíži stránku, karta po ťuknutí neostane podfarbená, zvonček skracuje dlhé správy na 3 riadky a ✓ je pri každej neprečítanej, posuvné pásy filtrov majú na konci jemné stmavnutie. Nová verzia platformy sa pri otvorení načíta sama, ak nič nerozpisujete." },
-    { roles: ["admin"], text: "maSKot je na telefóne v ponuke Viac (úchytka na okraji už neprekrýva karty)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Karta servisného tiketu › Protokoly: text protokolu je na celú šírku, tlačidlá pod ním. Na telefóne sú „Vyradiť zo zákazky“ a „Zmazať“ v ponuke ⋯." },
-    { roles: ["fakturant_pozicovna", "admin"], text: "ERP podklady na PC: Mesačná fakturácia aj Ukončené prenájmy sa zmestia na obrazovku vrátane stĺpca Stav. „Čaká na vyskladnenie“ je v stĺpci Stav, štítok „Čaká na naskladnenie“ je kratší." },
-    { text: "Filter v hlavičke stĺpca sa zavrie klávesom Esc alebo klikom mimo a dá sa ovládať klávesnicou." },
-    { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba", "admin"], text: "História 7 dní: riadky vyzerajú ako karty so šípkou ›, pri externej zákazke je kód stroja, číslo protokolu sa nezalamuje, súčet dňa je „3 prepravy“ alebo „3,5 h“." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Servisné tikety: poznámka dispečera je sivá a má najviac 2 riadky, celá je v bublinke. Počty na záložkách sú nenápadné, výrazné je len číslo v menu. Dnes ukazuje zvolené depo („všetky depá“)." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Karta zákazky: kontrola „Nevykonaná — stroj odišiel bez kontroly“ je žlté upozornenie. Poznámka a e-mail sú na celú šírku. Pred vývozom sa zákazka ruší cez ⋯ › „Zrušiť zákazku“. „Ukončiť zákazku“ je už len v päte." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne", "obchodnik"], text: "Zákazky: poznámka má jeden riadok (celá v bublinke), Obdobie je vždy v tvare D. M. RRRR." },
-    { roles: ["admin", "dispecer_pozicovne", "veduci_pozicovne"], text: "Prepravy › Mail šoférom: depo bez šoféra je text „bez šoféra“, nie vypnuté tlačidlo." },
-    { roles: ["admin"], text: "Ľavé menu naznačí na spodnom okraji, že pokračuje. Stav platformy ukazuje čas nočných úloh v čase Bratislavy. Hromadný mail správne rozlišuje jedného a viac zamestnancov bez mailu." },
   ] },
 ];
 const _verNum = (v) => [...String(v || "0").split("."), "0", "0", "0", "0"].slice(0, 4).reduce((n, x) => n * 10000 + (Number(x) || 0), 0); // 1.1.29.1: vždy 4 časti (1.1.29 < 1.1.29.1 < 1.1.30)
@@ -1745,7 +1727,7 @@ function photoDuty(job, hp, phase, assignments, handoverProtocols) {
   if (!departureInspection(job, assignments, handoverProtocols)) return "protokol";
   return "checker"; // neprítomný zákazník pri odovzdaní už fotky nevyžaduje — stačí kontrola checkera (dispečing, Rado 3. 12.; DB step150)
 }
-export const _testFoto = { photoDuty, departureInspection, inspectionPair, isJobInspection }; // src/fotenie.test.js
+export const _testFoto = { photoDuty, departureInspection, inspectionPair, isJobInspection, jobInspectionDate, checkerInspectionDate }; // src/fotenie.test.js
 export const _testServis = { colleagueDoneProtocol, ticketCloseReady, ticketNavCounts, techsByDepo, ticketFlowState, mkTicketFlow }; // src/servis.test.js
 // Prehľad „Chýba fotodokumentácia“ (A6): zákazky za 30 dní bez povinných 8 záberov pri odchode / návrate podľa photoDuty —
 // kto ich mal urobiť; známe výnimky (papierový protokol, import) s dôvodom. Otvorená kontrola po vrátení ešte nechýba (čaká).
@@ -41975,9 +41957,9 @@ export const DNES_ONLY = {
   // Protokoly šoférov a kontroly checkerov (požičovňa) sa nemenia.
   "Protokol odoslaný — servis pravdepodobne ukončený": "srvp", "Diely dodané — naplánujte zásah": "srv",
   "Protokol k revízii odoslaný": "srvp", "Protokol k úradnej skúške odoslaný": "srvp", "Protokol vypísaný mimo zákazky — pravdepodobne ju rieši": "srvp",
-  "Nové poškodenie": "srv", "Nová externá zákazka": "srv", "Nové poškodenie (z portálu)": "srv", "Nové poškodenie — chýba sériové číslo": "srv",
+  "Nová externá zákazka": "srv", // „Nové poškodenie“ (aj z portálu, bez S/N) a „Zákazník nahlásil problém“ znova do zvončeka aj push (1.1.29.2, Rado 14. 12.: c)
   // „Preprava / Prepravy / Prevoz bez šoféra“ ostávajú vo zvončeku — Dnes ukazuje len do najbližšieho pracovného dňa (kolo 1.1.4, T1) "Nesúlad depa pri zvoze": "poz", "Končí prenájom": "poz",
-  "Zákazník nahlásil problém so strojom": "srv", "Zákazník žiada skrátiť prenájom": "poz", "Zákazník žiada o predĺženie": "poz", "Zákazník žiada o zmenu termínu": "poz",
+  "Zákazník žiada skrátiť prenájom": "poz", "Zákazník žiada o predĺženie": "poz", "Zákazník žiada o zmenu termínu": "poz",
   "Nová požiadavka na náhradné diely": "srv", "Výdaj dielov na kontrolu": "srv", "Výdaj dielov na fakturáciu": "srv", "Nové meranie VTZ EZ na spracovanie": "srv",
   "Nezáväzná rezervácia dlho nevybavená": "poz", // pripomienky a podnety obchodníka (tlačidlo) a Problém s prepravou od šoféra ostávajú vo zvončeku
   // „Protokol o prevzatí / vrátení vypísaný“ dispečingu znova do zvončeka aj push (1.1.8, Rado 4. 12.: 1b).
