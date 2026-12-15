@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
+import { createStorageSigner } from "./ulozisko.js";
 // Texty protokolu (SK zhodné s App.jsx, EN preklad) — spoločný modul s platformou.
 import {
   HANDOVER_CHECKLIST_ITEMS, HANDOVER_CHECKLIST_ITEMS_EN, checklistItems, SHOT_LABEL_EN, MONTHS_EN, HANDOVER_LEGAL_RULES, HANDOVER_LEGAL_RULES_EN,
@@ -16,6 +17,14 @@ const supabase = createClient(
   import.meta.env.VITE_SUPABASE_ANON_KEY,
   { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "mateco-portal" } }
 );
+// Úložisko je súkromné (1.1.30.2): fotky a podpisy tejto zákazky podpíše len s platným tokenom portálu (step176, RLS cez request.headers).
+// Vlastný klient len pre úložisko — hlavička x-portal-token nejde k RPC portálu, tie fungujú ako doteraz aj keby ju server odmietol.
+const ulozisko = createStorageSigner(createClient(
+  import.meta.env.VITE_SUPABASE_URL,
+  import.meta.env.VITE_SUPABASE_ANON_KEY,
+  { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "mateco-portal-ulozisko" },
+    global: { headers: { "x-portal-token": (new URLSearchParams(window.location.search).get("portal") || "").match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0]?.toLowerCase() || "" } } }
+), import.meta.env.VITE_SUPABASE_URL);
 
 const LANG_KEY = "mateco-portal-lang";
 // Prvé otvorenie podľa jazykov prehliadača (sk/cs → SK, inak EN), potom platí voľba zákazníka.
@@ -639,6 +648,7 @@ export default function CustomerPortal({ token }) {
   const [state, setState] = useState("loading"); // loading | ok | invalid | error
   const [data, setData] = useState(null);
   useEffect(() => { document.body.style.margin = "0"; }, []); // bez bieleho rámika okolo hlavičky
+  useEffect(() => ulozisko.watchDom(), []); // fotky a podpisy cez dočasné odkazy (súkromné úložisko)
   const [lang, setLangState] = useState(initialLang);
   const en = lang === "en";
   const t = (sk, eng) => (en ? eng : sk);
@@ -957,8 +967,7 @@ export default function CustomerPortal({ token }) {
                       const w = window.open("", "_blank");
                       if (!w) return;
                       w.opener = null; // noopener by vrátilo null a nedalo by sa doň písať
-                      w.document.write(buildOfficialProtocolHtml(data, en));
-                      w.document.close();
+                      ulozisko.signHtml(buildOfficialProtocolHtml(data, en)).then((html) => { w.document.write(html); w.document.close(); });
                     }}
                     style={{ ...BTN, width: "auto", minHeight: 44, fontSize: 14, border: "1px solid #CFCFCF", color: "#1A1A1A" }}
                   >

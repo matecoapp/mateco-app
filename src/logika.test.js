@@ -154,10 +154,10 @@ describe("štatistiky", () => {
     expect(statBuckets("2026-01-01", "2026-10-20")).toHaveLength(10);
     expect(monthEndISO("2028-02-10")).toBe("2028-02-29");
   });
-  it("fond technika: víkendy, sviatky, dovolenka a PN", () => {
+  it("fond technika: víkendy, sviatky, dovolenka a neprítomnosť", () => { // 1.1.30.2: PN zrušená
     // október 2026: 22 pracovných dní (28. 10. nie je deň pracovného pokoja)
     expect(techFond("t1", "2026-10-01", "2026-10-31", [])).toEqual({ days: 22, hours: 176 });
-    const a = [{ technicianId: "t1", kind: "dovolenka", date: "2026-10-05" }, { technicianId: "t1", kind: "pn", date: "2026-10-06" },
+    const a = [{ technicianId: "t1", kind: "dovolenka", date: "2026-10-05" }, { technicianId: "t1", kind: "nepritomnost", date: "2026-10-06" },
       { technicianId: "t1", kind: "dovolenka", date: "2026-10-10" }, { technicianId: "t2", kind: "dovolenka", date: "2026-10-07" }, { technicianId: "t1", kind: "pohotovost", date: "2026-10-08" }];
     expect(techFond("t1", "2026-10-01", "2026-10-31", a).hours).toBe(160); // sobota 10. 10. a cudzí/pohotovosť sa neodrátajú
     expect(techFond("t1", "2026-12-21", "2026-12-31", []).days).toBe(7); // 24. a 25. 12. sviatky (26. je sobota)
