@@ -3,7 +3,7 @@
 import { describe, it, expect } from "vitest";
 import { _test, _testK59, _testK60a, _testK61a, _testSofer } from "./App.jsx";
 
-const { isRealISODate, rangesOverlap, jobFrom, jobTo, addDaysISO, parseImportDate, daysBetween, effectiveStatus, mergeOnFresh, mergeNotify, _verNum, passwordProblem, authErrorSk, fmtDate } = _test;
+const { isRealISODate, rangesOverlap, jobFrom, jobTo, addDaysISO, parseImportDate, daysBetween, effectiveStatus, mergeOnFresh, mergeNotify, _verNum, passwordProblem, authErrorSk, fmtDate, driverDayLoad, dayLoadText, dayLoadMemo } = _test;
 
 describe("dátumy", () => {
   it("rozpozná neexistujúci dátum", () => {
@@ -50,6 +50,30 @@ describe("import CSV — dátumy", () => {
     expect(parseImportDate("zajtra")).toBe("");
     expect(parseImportDate("2026")).toBe("2026-01-01");
   });
+  it("1.1.30: Excel sériové číslo, dvojciferný rok, UTC čas → bratislavský deň", () => {
+    expect(parseImportDate("45678")).toBe("2025-01-21"); // =DATE(2025;1;21) v Exceli
+    expect(parseImportDate(45658)).toBe("2025-01-01");
+    expect(parseImportDate("46022,5")).toBe("2025-12-31");
+    expect(parseImportDate("12345")).toBe("");
+    expect(parseImportDate("1. 1. 26")).toBe("2026-01-01");
+    expect(parseImportDate("31.12.26")).toBe("2026-12-31");
+    expect(parseImportDate("30.2.26")).toBe("");
+    expect(parseImportDate("2026-11-03T23:30:00Z")).toBe("2026-11-04");
+    expect(parseImportDate("2026-07-03T22:30:00.000Z")).toBe("2026-07-04");
+    expect(parseImportDate("2026-07-03T21:30:00Z")).toBe("2026-07-03");
+    expect(parseImportDate("2026-11-03T23:30:00+01:00")).toBe("2026-11-03");
+    // 1.1.30 P-09: medzera namiesto „T“ (export z SQL/Power BI)
+    expect(parseImportDate("2026-11-03 23:30Z")).toBe("2026-11-04");
+    expect(parseImportDate("2026-11-03 23:30:00+00:00")).toBe("2026-11-04");
+    expect(parseImportDate("2026-11-03 8:00")).toBe("2026-11-03");
+  });
+  it("dvojciferný rok: 70–99 = 19xx, inak 20xx (1.1.30 P-10)", () => {
+    expect(parseImportDate("31.12.99")).toBe("1999-12-31");
+    expect(parseImportDate("1.5.98")).toBe("1998-05-01");
+    expect(parseImportDate("1.1.70")).toBe("1970-01-01");
+    expect(parseImportDate("1.1.69")).toBe("2069-01-01");
+    expect(parseImportDate("1. 1. 26")).toBe("2026-01-01");
+  });
 });
 
 describe("kalendár — kolízie zákaziek", () => {
@@ -93,6 +117,14 @@ describe("ukladanie — zlúčenie s čerstvým záznamom", () => {
     const done = mergeOnFresh({ ...base, dodaneKs: 3, dodaneAt: "T1", dodaneBy: "A" }, { ...base, dodaneKs: 1, dodaneBy: "B" }, base, () => {});
     expect([done.dodaneKs, done.dodaneAt, done.dodaneBy]).toEqual([3, "T1", "A"]);
     expect(mergeOnFresh({ ...base, dodaneKs: 1 }, { ...base, dodaneKs: 1 }, { ...base, dodaneKs: 1 }, () => {}).dodaneKs).toBe(1); // bez mojej zmeny
+  });
+  it("decisions tiketu: platforma a dispečer naraz — oba záznamy, bez konfliktu (1.1.30 kontrola, bod 5)", () => {
+    const old = { at: "2026-12-14T08:00:00Z", by: "A", action: "priradit" };
+    const base = { id: "t", stav: "", decisions: [old] };
+    const auto = { at: "2026-12-14T09:00:01Z", by: "platforma", action: "caka_diely" }, mine = { at: "2026-12-14T09:00:00Z", by: "D", action: "diely" };
+    const out = mergeOnFresh({ ...base, stav: "caka_diely", decisions: [old, auto] }, { ...base, stav: "caka_diely", decisions: [old, mine] }, base, () => { throw new Error("konflikt"); });
+    expect(out.decisions).toEqual([old, mine, auto]);
+    expect(out.stav).toBe("caka_diely");
   });
   it("nový záznam a zmazaný záznam", () => {
     expect(mergeOnFresh(null, { id: "x" }, null, () => {})).toEqual({ id: "x" });
@@ -427,5 +459,56 @@ describe("externý šofér — ŠPZ z dnešného protokolu (1.1.22)", () => {
     expect(lastPlateToday(hps, jobs, "e1", "2026-12-08")).toBe("BB 222BB");
     expect(lastPlateToday(hps, jobs, "e1", "2026-12-09")).toBe("");
     expect(lastPlateToday(hps, jobs, "", "2026-12-08")).toBe("");
+  });
+});
+
+describe("1.1.30: hmotnosť prepráv šoféra v deň", () => {
+  const machines = { m1: { id: "m1", type: "GS-1930" }, m2: { id: "m2", type: "Kĺbová 16 m" }, m3: { id: "m3", type: "Bez hmotnosti" } };
+  const models = [{ name: "GS 1930", weight: "8200" }, { name: "Kĺbová 16 m", weight: "11200" }, { name: "Bez hmotnosti", weight: "" }];
+  const vehicles = [{ id: "v1", assignedEmployeeId: "s1", nosnostKg: 18000 }];
+  const jobs = [
+    { id: "j1", machineId: "m1", driverId: "s1", departureDate: "2026-12-15" },
+    { id: "j2", machineId: "m2", driverId: "s1", startDate: "2026-12-15" },
+    { id: "j3", machineId: "m3", driverId: "s1", departureDate: "2026-12-15" },
+    { id: "j4", machineId: "m2", driverId: "s1", departureDate: "2026-12-15", selfPickup: true },
+    { id: "j5", machineId: "m2", driverId: "s1", departureDate: "2026-12-15", notRealized: true },
+    { id: "j6", machineId: "m1", returnDriverId: "s1", endDate: "2026-12-15", pickupDate: "2026-12-15", status: "completed" },
+    { id: "j7", machineId: "m2", returnDriverId: "s1", endDate: "2026-12-15", status: "active" }, // neukončená — zvoz ešte nie je v zozname (P-01)
+  ];
+  it("vývozy a zvozy zvlášť, model bez hmotnosti chýba, preťaženie", () => {
+    const v = driverDayLoad(jobs, "s1", "2026-12-15", "vyvoz", machines, models, vehicles);
+    expect(v).toEqual({ count: 3, kg: 19400, cap: 18000, over: 1400, missing: ["Bez hmotnosti"], noModel: [] });
+    expect(dayLoadText("vyvoz", v)).toBe("Vývozy: 19,4\u00a0t z 18\u00a0t — preťaženie 1,4\u00a0t (chýba hmotnosť: Bez hmotnosti)");
+    const z = driverDayLoad(jobs, "s1", "2026-12-15", "zvoz", machines, models, vehicles);
+    expect(z).toMatchObject({ count: 1, kg: 8200, cap: 18000, over: 0 });
+  });
+  it("Prepravy: index + pamäť dávajú to isté; nosnosť z auta s vyplnenou nosnosťou (kontrola 1.1.30)", () => {
+    const veh2 = [{ id: "v0", assignedEmployeeId: "s1" }, ...vehicles];
+    const f = dayLoadMemo(jobs, machines, models, veh2);
+    expect(f("s1", "2026-12-15")).toEqual({ vyvoz: driverDayLoad(jobs, "s1", "2026-12-15", "vyvoz", machines, models, veh2), zvoz: driverDayLoad(jobs, "s1", "2026-12-15", "zvoz", machines, models, veh2) });
+    expect(f("s1", "2026-12-15").vyvoz.cap).toBe(18000);
+    expect(dayLoadMemo(jobs, machines, models, veh2)).toBe(f);
+    expect(f("s1", "2026-12-16").vyvoz.count).toBe(0);
+  });
+  it("šofér bez auta (externý) — súčet bez nosnosti", () => {
+    const l = driverDayLoad([{ id: "x", machineId: "m2", driverId: "e1", departureDate: "2026-12-15" }], "e1", "2026-12-15", "vyvoz", machines, models, vehicles);
+    expect(l).toMatchObject({ kg: 11200, cap: null, over: 0 });
+    expect(dayLoadText("vyvoz", l)).toBe("Vývozy: 11,2\u00a0t");
+  });
+  it("stroj bez modelu (externý) — chýba hmotnosť a noModel (P-07)", () => {
+    const l = driverDayLoad([{ id: "x", machineId: "ext", machineDisplayName: "Externá plošina XY", driverId: "s1", departureDate: "2026-12-15" }], "s1", "2026-12-15", "vyvoz", machines, models, vehicles);
+    expect(l).toMatchObject({ missing: ["Externá plošina XY"], noModel: ["Externá plošina XY"] });
+  });
+});
+describe("1.1.30 F-06: import dátumu z Postgresu a s bodkou na konci", () => {
+  it("pásmo +00 / +0100 a koncová bodka", () => {
+    expect(parseImportDate("2026-12-09 23:30:00+00")).toBe("2026-12-10"); // 23:30 UTC = 00:30 v Bratislave
+    expect(parseImportDate("2026-12-09 10:00:00+00")).toBe("2026-12-09");
+    expect(parseImportDate("2026-12-09T23:30:00+0100")).toBe("2026-12-09");
+    expect(parseImportDate("2026-12-09T23:30:00+01:00")).toBe("2026-12-09");
+    expect(parseImportDate("9.12.2026.")).toBe("2026-12-09");
+    expect(parseImportDate("9. 12. 2026.")).toBe("2026-12-09");
+    expect(parseImportDate("2026.")).toBe("2026-01-01");
+    expect(parseImportDate("31.9.2026.")).toBe("");
   });
 });

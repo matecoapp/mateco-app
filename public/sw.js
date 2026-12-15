@@ -12,9 +12,8 @@
 // ticho bežala tá stará verzia, čo o žiadnych zmenách nevie. Toto zaisťuje,
 // že sa nová verzia ujme hneď.
 //
-// CACHE_VERSION sa bumpuje ručne spolu s APP_VERSION v App.jsx (pri každom
-// vydaní appky) — inak by appka po vydaní novej verzie zostala niekomu
-// natrvalo zaseknutá na starej cache aj keď má signál.
+// CACHE_VERSION dosadí zostavenie (vite.config.js, swCacheVersion) podľa obsahu
+// zostavy — pri každej novej verzii sa zmení sama (1.1.30). Hodnota tu je len pre vývoj.
 const CACHE_VERSION = "mateco-appshell-v6";
 
 self.addEventListener("install", (event) => {
@@ -25,7 +24,7 @@ self.addEventListener("install", (event) => {
   // Spolu s ňou aj jej súbory (JS/CSS) — prvé načítanie prebehne ešte pred
   // service workerom, takže by inak v cache chýbali a offline štart by zlyhal.
   event.waitUntil(
-    fetch(self.registration.scope)
+    fetch(self.registration.scope, { cache: "no-cache" }) // nie stará stránka z HTTP cache prehliadača (1.1.30)
       .then(async (res) => {
         const cache = await caches.open(CACHE_VERSION);
         const html = await res.clone().text();
@@ -165,7 +164,9 @@ self.addEventListener("fetch", (event) => {
 
   event.respondWith(
     caches.match(isNav ? key : req).then((cached) => {
-      const fresh = fetch(req)
+      // Stránka vždy priamo zo servera (revalidácia), nie z HTTP cache prehliadača — inak by do 10 min po nasadení
+      // telefón otvoril starú stránku a myslel si, že je aktuálny (1.1.30, T-2).
+      const fresh = fetch(req, isNav ? { cache: "no-cache" } : undefined)
         .then((res) => {
           // Len úspešné odpovede (404/503 sa neuložia a neponúknu namiesto živej).
           if (res.ok) {
@@ -176,6 +177,8 @@ self.addEventListener("fetch", (event) => {
               if (htmlCopy) pruneOldAssets(cache, await htmlCopy.text()).catch(() => {});
             });
           }
+          // 404/5xx (napr. súbor staršej verzie už na serveri nie je) nesmie vyhrať nad uloženou kópiou (1.1.30, T-1).
+          if (!res.ok && res.type !== "opaqueredirect" && cached) throw new Error(`HTTP ${res.status}`);
           return res;
         });
       const networkFetch = fresh.catch(() => cached || (req.mode === "navigate" ? caches.match(self.registration.scope) : undefined));

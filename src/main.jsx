@@ -39,8 +39,17 @@ if (portalToken) {
   document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute("content", "mateco zákazka");
 }
 
+// Platforma sa vykreslila — poistka v index.html (biela obrazovka) už nič neurobí (1.1.30).
+function Started({ children }) {
+  React.useEffect(() => {
+    window.__matecoStarted = true;
+    try { sessionStorage.removeItem("mateco-boot-retry"); } catch { /* súkromné okno */ }
+  }, []);
+  return children;
+}
+
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    {portalToken ? <CustomerPortal token={portalToken} /> : <App />}
+    <Started>{portalToken ? <CustomerPortal token={portalToken} /> : <App />}</Started>
   </React.StrictMode>
 );

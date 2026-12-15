@@ -29,6 +29,57 @@
   <body>
     <!-- Text hneď pri otvorení (slabý signál: zákaznícky portál sťahuje celú platformu) — React ho prepíše. -->
     <div id="root"><p role="status" style="text-align:center;padding:56px 16px;margin:0;color:#5A5A5A;font:15px Arial,sans-serif">Načítavam… / Loading…</p></div>
+    <!-- 1.1.30 (incident 14. 12.): poistka proti bielej obrazovke. Ak sa platforma nespustí (súbor sa stiahol, ale nič sa
+         nevykreslilo, alebo chyba načítania), raz obnoviť s ?_v= (service worker potom čaká na novú verziu zo siete);
+         pri druhom zlyhaní hláška s tlačidlom. Počítadlo v sessionStorage — nikdy sa neobnovuje dokola. -->
+    <script>
+      (function () {
+        var K = "mateco-boot-retry", n = 0, t0 = Date.now(), over = false, slow = false;
+        try { n = +sessionStorage.getItem(K) || 0; } catch (e) { n = 9; }
+        function sinceLoaded() { // ms od stiahnutia hlavného súboru; -1 = ešte sa sťahuje (pomalá sieť — nechať dobehnúť, 1.1.30 T-9)
+          var s = document.querySelector("script[type=module][src]");
+          if (!s || !window.performance || !performance.getEntriesByName) return Date.now() - t0;
+          var e = performance.getEntriesByName(s.src)[0];
+          return e ? performance.now() - e.responseEnd : -1;
+        }
+        function box(msg) {
+          var r = document.getElementById("root");
+          if (!r) return;
+          // 1.1.30 (D-06): systémové písmo, tmavý režim podľa systému
+          r.innerHTML = '<style>@media (prefers-color-scheme: dark) { html, body { background: #1b1d20; } .boot-fail { color: #c9c9c9 !important; } }</style><div class="boot-fail" role="alert" style="text-align:center;padding:56px 16px;font:16px system-ui,-apple-system,\'Segoe UI\',Roboto,sans-serif;color:#5A5A5A"><p style="margin:0 0 16px">' + msg + '</p><button type="button" style="min-height:48px;padding:0 24px;font:600 16px system-ui,-apple-system,\'Segoe UI\',Roboto,sans-serif;color:#fff;background:#E30613;border:0;border-radius:8px;cursor:pointer">Obnoviť</button></div>';
+          r.querySelector("button").onclick = function () { reload(true); };
+        }
+        function show() { box("Platformu sa nepodarilo načítať."); }
+        function reload(manual) {
+          try { sessionStorage.setItem(K, manual ? 0 : n + 1); } catch (e) { if (!manual) return show(); }
+          var u = new URL(location.href);
+          u.searchParams.set("_v", "boot-" + Date.now());
+          location.replace(u.href);
+        }
+        // ver: súbor platformy na serveri nie je (nová verzia) — len vtedy text „novú verziu“
+        function fail(ver) {
+          if (over || window.__matecoStarted) return;
+          over = true;
+          if (n < 1) { var p = document.querySelector("#root p"); if (p && ver) p.textContent = "Načítavam novú verziu…"; reload(false); } else show();
+        }
+        function check() {
+          if (over || window.__matecoStarted) return;
+          var t = sinceLoaded();
+          if (t >= 8000) return fail(false); // stiahnutý, ale 8 s sa nespustil
+          // Sťahuje sa vyše minúty: neprerušiť (začalo by odznova), len ponúknuť Obnoviť; platforma po stiahnutí nabehne sama.
+          if (t < 0 && !slow && Date.now() - t0 >= 60000) { slow = true; box("Načítavanie trvá dlhšie (slabý signál)…"); }
+          setTimeout(check, 1000);
+        }
+        setTimeout(check, 8000);
+        // Chyba pred spustením: súbor platformy sa nenačítal, alebo spadol hneď pri štarte.
+        window.addEventListener("error", function (e) {
+          if (window.__matecoStarted) return;
+          var el = e.target;
+          if (el && el !== window && !(el.tagName === "SCRIPT" || (el.tagName === "LINK" && el.rel === "modulepreload"))) return; // obrázok, písmo — nevadí
+          setTimeout(function () { fail(el && el !== window); }, 3000);
+        }, true);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -15,11 +15,22 @@ describe("techDayTasks", () => {
     const r = techDayTasks({ ...base, assignments: a });
     expect([r.late.length, r.todays.length, r.events.length, n(r)]).toEqual([1, 1, 1, 3]);
   });
-  it("tiket vyriešený alebo čaká na diely sa neráta; kontrola po vrátení mešká až po lehote", () => {
-    const a = [{ id: "s1", technicianId: "t1", date: T, damageId: "d1" }, { id: "s2", technicianId: "t1", date: T, damageId: "d2" },
+  it("tiket vyriešený alebo čaká na diely sa neráta (aj dnešná úloha); kontrola po vrátení mešká až po lehote", () => {
+    // 1.1.30 (Rado 5b): dnešná aj meškajúca úloha tiketu „Čaká na diely“ zmizne z Dnes technika (upozornenie posiela server)
+    const a = [{ id: "s1", technicianId: "t1", date: T, damageId: "d1" }, { id: "s2", technicianId: "t1", date: T, damageId: "d2" }, { id: "s3", technicianId: "t1", date: Y, damageId: "d2" },
       { id: "k1", technicianId: "t1", date: Y, kind: "kontrolaStroja", phase: "vratenie", jobId: "j1" }];
     const r = techDayTasks({ ...base, assignments: a, damages: [{ id: "d1", resolved: true }, { id: "d2", stav: "caka_diely" }] });
-    expect([r.late.length, r.todays.length]).toEqual([0, 1]); // k1 v lehote = dnes
+    expect([r.late.length, r.todays.map((x) => x.id).sort()]).toEqual([0, ["k1"]]); // k1 v lehote = dnes
+  });
+  it("čaká na diely: odložené len úlohy zo zoznamu servera; nové / preplánované pridelenie počas čakania ostáva (1.1.30, Rado 5b)", () => {
+    const at = "2026-12-09T08:00:00Z";
+    const a = [{ id: "o1", technicianId: "t1", date: T, damageId: "d1" }, { id: "o2", technicianId: "t1", date: T, damageId: "d1" },
+      { id: "n1", technicianId: "t1", date: T, damageId: "d1", createdAt: "2026-12-09T09:00:00Z" },
+      { id: "m1", technicianId: "t1", date: T, damageId: "d2", createdAt: "2026-12-09T07:00:00Z" }, { id: "m2", technicianId: "t1", date: T, damageId: "d2", createdAt: "2026-12-09T09:00:00Z" }];
+    const damages = [{ id: "d1", stav: "caka_diely", stavAt: at, dielyOdlozene: [{ id: "o1", date: T, tech: "t1" }, { id: "o2", date: Y, tech: "t1" }] },
+      { id: "d2", stav: "caka_diely", stavAt: at }]; // o2 preplánovaná na dnes; d2 bez zoznamu (ručne) → podľa createdAt
+    const r = techDayTasks({ ...base, assignments: a, damages });
+    expect(r.todays.map((x) => x.id).sort()).toEqual(["m2", "n1", "o2"]);
   });
   it("spoločná kontrola za dve zákazky: kontrola pred vývozom sa neráta zvlášť", () => {
     const jobs = [{ id: "jr", machineId: "m" }, { id: "jd", machineId: "m", startDate: N }];
