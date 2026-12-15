@@ -52,6 +52,65 @@ jobs:
           google-chrome --headless=new --no-sandbox --disable-gpu --virtual-time-budget=10000 --dump-dom http://localhost:4173/ > dom.html
           grep -q "Prihlásiť sa" dom.html || { echo "::error::Platforma sa po zostavení nespustila — nenasadzuje sa."; exit 1; }
 
+      # 1.1.30 (incident 14. 12.): telefón so starou verziou v cache (service worker) môže na slabom signáli
+      # otvoriť starú stránku — jej súbory /assets/ musia na serveri ostať, inak biela obrazovka (404).
+      # Preto sa do novej zostavy prenesú súbory /assets/ aktuálne nasadenej stránky a predošlých nasadení
+      # (zoznam assets-history.json, posledných 10 nasadení). Nové súbory sa neprepisujú.
+      # Keď nasadená stránka nie je dostupná, len upozornenie — nasadenie pokračuje.
+      - name: Zistenie adresy nasadenej stránky
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Ponechanie súborov predošlých verzií (telefóny so starou verziou v cache)
+        env:
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+          NEW_VERSION: ${{ github.sha }}
+        run: |
+          node --input-type=module - <<'EOF'
+          import fs from "node:fs";
+          const base = (process.env.PAGES_URL || "").replace(/\/?$/, "/");
+          const DIR = "dist/assets/", KEEP = 10;
+          const get = async (p, bust) => {
+            const r = await fetch(base + p + (bust ? `?t=${Date.now()}` : ""), { signal: AbortSignal.timeout(60000) });
+            if (!r.ok) throw new Error(`${p}: ${r.status}`);
+            return r;
+          };
+          const own = fs.readdirSync(DIR);
+          const seen = new Set(own);
+          let copied = 0, missing = 0;
+          // Súbor + všetko, na čo odkazuje (chunky a CSS v JS/CSS: "./x-hash.js", "assets/x-hash.css"); nedostupné sa vynechajú.
+          async function closure(names) {
+            const all = new Set(), queue = [...names];
+            while (queue.length) {
+              const f = queue.shift();
+              if (!/^[\w.-]+$/.test(f) || all.has(f)) continue;
+              all.add(f);
+              if (seen.has(f)) continue;
+              seen.add(f);
+              try {
+                const buf = Buffer.from(await (await get("assets/" + f)).arrayBuffer());
+                fs.writeFileSync(DIR + f, buf, { flag: "wx" });
+                copied++;
+                if (/\.(js|css)$/.test(f)) for (const m of buf.toString("utf8").matchAll(/(?:\.\/|assets\/)([\w.-]+-[\w-]{8}\.(?:js|css|woff2?|png|svg|jpe?g|webp))(?![\w.])/g)) queue.push(m[1]);
+              } catch (e) { missing++; all.delete(f); console.log(`  nedostupné: ${f} (${e.message})`); }
+            }
+            return [...all];
+          }
+          let hist = [];
+          try { hist = (await (await get("assets-history.json", true)).json()).filter((h) => h && Array.isArray(h.files)); }
+          catch (e) { console.log(`Zoznam predošlých nasadení nie je (${e.message}) — prvé nasadenie s ním.`); }
+          try {
+            const v = String((await (await get("version.json", true)).json()).v || "");
+            const html = await (await get("index.html", true)).text();
+            const files = await closure([...html.matchAll(/assets\/([\w.-]+)/g)].map((m) => m[1]));
+            if (hist[0]?.v !== v) hist.unshift({ v, files });
+          } catch (e) { console.log(`::warning::Nasadená stránka sa nedala načítať (${e.message}) — súbory predošlej verzie sa neprenesú.`); }
+          hist = hist.slice(0, KEEP - 1);
+          for (const h of hist) h.files = await closure(h.files);
+          fs.writeFileSync("dist/assets-history.json", JSON.stringify([{ v: process.env.NEW_VERSION, files: own }, ...hist]));
+          console.log(`Prenesené súbory predošlých verzií: ${copied}, nedostupné: ${missing}, nasadení v zozname: ${hist.length}.`);
+          EOF
+
       - name: Príprava na GitHub Pages
         uses: actions/upload-pages-artifact@v3
         with:
