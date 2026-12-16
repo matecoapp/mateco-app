@@ -80,7 +80,7 @@ describe("Stav platformy — čas nočných úloh (1.1.21, K7)", () => {
   it("hodinové, minútové a neznáme zápisy", () => {
     expect(cronHuman("* * * * *", zima)).toBe("každú minútu");
     expect(cronHuman("7 * * * *", zima)).toBe("každú hodinu (7. minúta)");
-    expect(cronHuman("*/5 * * * *", zima)).toBe("*/5 * * * *");
+    expect(cronHuman("*/5 * * * *", zima)).toBe("každých 5 minút"); // 1.1.31 (prieskum K6)
     expect(cronHuman("0 23 * * 1-5", zima)).toBe("0 23 * * 1-5"); // v Bratislave už ďalší deň
     expect(cronHuman("0 3 1 * *", zima)).toBe("0 3 1 * *");
   });

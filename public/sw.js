@@ -204,3 +204,134 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
+
+// --- Odoslanie fronty po zavretí platformy (Background Sync, Chrome Android; 1.1.31) ---
+// Platforma pri čakajúcej fronte zaregistruje sync „mateco-outbox“. Prehliadač ho spustí po návrate signálu
+// aj keď je platforma zavretá. Posiela sa len to, čo je bezpečné bez platformy:
+// nový záznam (v DB ešte nie je) alebo zmena záznamu, ktorý sa medzitým v DB nezmenil (podmienený zápis);
+// všetko ostatné (zlúčenie s cudzou zmenou, zmazanie, odmietnutie, zákazky, ostatné druhy) ostáva pre platformu.
+// iPhone (Safari) Background Sync nemá — platforma to tam nezaregistruje a fronta odíde po otvorení ako doteraz.
+const idb = (store, mode, fn) => new Promise((resolve, reject) => {
+  const req = indexedDB.open("mateco_offline", 1);
+  req.onupgradeneeded = () => { const db = req.result; ["tables", "outbox"].forEach((s) => db.objectStoreNames.contains(s) || db.createObjectStore(s)); };
+  req.onerror = () => reject(req.error);
+  req.onsuccess = () => {
+    const tx = req.result.transaction(store, mode);
+    const out = fn(tx.objectStore(store));
+    tx.oncomplete = () => resolve(out?.result);
+    tx.onerror = () => reject(tx.error);
+  };
+});
+const idbGet = (store, key) => idb(store, "readonly", (s) => s.get(key));
+const idbPut = (store, key, v) => idb(store, "readwrite", (s) => s.put(v, key));
+const idbDel = (store, key) => idb(store, "readwrite", (s) => s.delete(key));
+const idbEntries = (store) => idb(store, "readonly", (s) => {
+  const out = { result: [] };
+  s.openCursor().onsuccess = (e) => { const c = e.target.result; if (c) { out.result.push([c.key, c.value]); c.continue(); } };
+  return out;
+});
+const stable = (v) => Array.isArray(v) ? "[" + v.map(stable).join(",") + "]"
+  : v && typeof v === "object" ? "{" + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ":" + stable(v[k])).join(",") + "}" : JSON.stringify(v ?? null);
+const SIG_FIELDS = { handoverProtocols: ["handoverCustomerSignature", "handoverDriverSignature", "returnCustomerSignature", "returnDriverSignature"], partHandovers: ["customerSignature", "handerSignature"], protocolLogs: ["technicianSignature", "customerSignature"] };
+
+// Prihlásenie: reláciu ukladá platforma do IndexedDB (tables/session, pri odhlásení sa maže).
+// Vypršaný token sa obnoví najviac raz od posledného otvorenia platformy: platforma má v zariadení starší
+// obnovovací token a server ho po jednej obnove ešte prijme (rodič aktívneho tokenu) — po dvoch by reláciu zrušil.
+async function swSession(cfg) {
+  const s = await idbGet("tables", "session");
+  if (!s?.access_token) return null;
+  if ((s.expires_at || 0) * 1000 > Date.now() + 60000) return s;
+  if (s._bySw || !s.refresh_token) return null;
+  const r = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: { apikey: cfg.key, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
+  if (!r.ok) return null;
+  const n = await r.json();
+  const next = { ...s, ...n, expires_at: n.expires_at || Math.floor(Date.now() / 1000) + (n.expires_in || 3600), _bySw: true };
+  await idbPut("tables", "session", next);
+  return next;
+}
+let _swFlushRun = null;
+async function swFlush() {
+  const cfg = await idbGet("tables", "swConfig");
+  if (!cfg?.url || !cfg.key) return;
+  const sess = await swSession(cfg);
+  if (!sess) return;
+  const H = { apikey: cfg.key, Authorization: `Bearer ${sess.access_token}` };
+  const rest = (path, init = {}) => fetch(`${cfg.url}/rest/v1/${path}`, { ...init, headers: { ...H, "Content-Type": "application/json", ...(init.headers || {}) } });
+  const upload = async (bucket, path, blob, type) => {
+    const r = await fetch(`${cfg.url}/storage/v1/object/${bucket}/${path}`, { method: "POST", headers: { ...H, "Content-Type": type }, body: blob });
+    if (r.ok) return true;
+    const t = await r.text().catch(() => "");
+    return r.status === 409 || /already exists|Duplicate/i.test(t); // predošlý pokus už prešiel
+  };
+  const pub = (bucket, path) => `${cfg.url}/storage/v1/object/public/${bucket}/${path}`;
+  const toBlob = (dataUrl) => fetch(dataUrl).then((r) => r.blob());
+  let netFail = false;
+  const swap = new Map(); // base64 → odkaz do úložiska
+  const all = await idbEntries("outbox");
+  // 1) fotky do úložiska
+  for (const [, it] of all) {
+    if (it?.kind !== "photoMigration") continue;
+    try { if (await upload("inspections", `${it.pathPrefix}/${it.photoId}.jpg`, await toBlob(it.oldValue), "image/jpeg")) swap.set(it.oldValue, pub("inspections", `${it.pathPrefix}/${it.photoId}.jpg`)); } catch { netFail = true; }
+  }
+  const swapAll = (o) => { let j = JSON.stringify(o); for (const [b, u] of swap) j = j.split(JSON.stringify(b).slice(1, -1)).join(u); return JSON.parse(j); };
+  // 2) záznamy: protokoly prvé, čo na niečo čaká, až za tým (ako vo fronte platformy)
+  const rank = ([, x]) => (x?.table === "handoverProtocols" ? 0 : x?.item?.afterProtocol ? 2 : 1);
+  // len fronta prihláseného účtu (iný účet na zdieľanom zariadení ju pošle sám; kontrola 1.1.31 D3)
+  for (const [key, it] of all.filter(([, x]) => x?.table && x.item?.id && !x.kind && !x.deleted && !x.rejectedNotified && x.table !== "jobs" && (!x.uid || x.uid === sess.user?.id)).sort((a, b) => rank(a) - rank(b))) {
+    try {
+      if (it.item.afterProtocol && (await idbGet("outbox", it.item.afterProtocol))) continue;
+      let item = swapAll(it.item);
+      for (const f of SIG_FIELDS[it.table] || []) { // podpis do úložiska (ten istý názov ako v platforme — podľa obsahu)
+        const v = item[f];
+        if (typeof v !== "string" || !v.startsWith("data:image/png;base64,") || it.base?.[f] === v) continue;
+        const hash = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+        if (!(await upload("protocols", `podpisy/${hash}.png`, await toBlob(v), "image/png"))) throw new Error("podpis");
+        item = { ...item, [f]: pub("protocols", `podpisy/${hash}.png`) };
+      }
+      if (JSON.stringify(item).includes("data:image/")) continue; // fotka, čo ešte nie je v úložisku — počká na platformu
+      const r = await rest(`${it.table}?id=eq.${encodeURIComponent(it.item.id)}&select=id,data,updated_at`);
+      if (!r.ok) { netFail = netFail || r.status >= 500; continue; }
+      const [row] = await r.json();
+      const now = new Date().toISOString();
+      let w;
+      if (!row && !it.base) w = await rest(it.table, { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ id: it.item.id, data: item, updated_at: now }) });
+      else if (row && it.base && stable({ ...row.data, id: row.id, _rev: 0 }) === stable({ ...it.base, _rev: 0 })) {
+        w = await rest(`${it.table}?id=eq.${encodeURIComponent(it.item.id)}&updated_at=eq.${encodeURIComponent(row.updated_at)}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ data: item, updated_at: now }) });
+        if (w.ok && !(await w.clone().json()).length) continue; // medzitým zmenený — rozhodne platforma
+      } else continue; // treba zlúčiť s cudzou zmenou — platforma
+      if (!w.ok) { netFail = netFail || w.status >= 500; continue; } // odmietnutie rieši platforma (hlásenie človeku)
+      const still = await idbGet("outbox", key);
+      if (still && JSON.stringify(still.item) === JSON.stringify(it.item)) await idbDel("outbox", key);
+      if (it.table === "protocolLogs") await idbDel("outbox", `protocol:${it.item.id}`);
+    } catch { netFail = true; }
+  }
+  // 3) odkazy na fotky v už uložených záznamoch (base64 → odkaz), podmienene ako v platforme
+  const byRec = new Map();
+  for (const [key, it] of all) if (it?.kind === "photoMigration" && swap.has(it.oldValue)) { const k = `${it.table}:${it.recordId}`; byRec.set(k, [...(byRec.get(k) || []), [key, it]]); }
+  for (const [k, list] of byRec) {
+    try {
+      if (await idbGet("outbox", k)) continue; // záznam ešte čaká vo fronte
+      const [, { table, recordId }] = list[0];
+      const r = await rest(`${table}?id=eq.${encodeURIComponent(recordId)}&select=id,data,updated_at`);
+      if (!r.ok) continue;
+      const [row] = await r.json();
+      if (!row) continue;
+      const data = swapAll(row.data);
+      if (JSON.stringify(data) !== JSON.stringify(row.data)) {
+        const w = await rest(`${table}?id=eq.${encodeURIComponent(recordId)}&updated_at=eq.${encodeURIComponent(row.updated_at)}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ data, updated_at: new Date().toISOString() }) });
+        if (!w.ok || !(await w.json()).length) continue;
+      }
+      for (const [key] of list) await idbDel("outbox", key);
+    } catch { netFail = true; }
+  }
+  if (netFail) throw new Error("fronta: sieť"); // prehliadač skúsi sync znova neskôr
+}
+self.addEventListener("sync", (event) => {
+  if (event.tag !== "mateco-outbox") return;
+  event.waitUntil(clients.matchAll({ type: "window" }).then((wins) => {
+    // Otvorená platforma (viditeľná) odošle sama — nepretekať sa s ňou.
+    if (wins.some((c) => c.visibilityState === "visible" && c.url.startsWith(self.registration.scope) && !c.url.includes("portal="))) return;
+    if (!_swFlushRun) _swFlushRun = swFlush().finally(() => { _swFlushRun = null; });
+    return _swFlushRun;
+  }));
+});

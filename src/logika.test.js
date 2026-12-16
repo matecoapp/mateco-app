@@ -232,8 +232,9 @@ describe("rozhodnutia 24. 10.", () => {
     expect(g.map((x) => _test._verNum(x.v))).toEqual([...g.map((x) => _test._verNum(x.v))].sort((a, b) => b - a));
     expect(g.every((x) => _test._verNum(x.v) > _test._verNum("1.1.17") && x.items.length)).toBe(true);
     expect(g.flatMap((x) => x.items).some((t) => /„Pripravené na nakládku“/.test(t))).toBe(true);
-    expect(g.flatMap((x) => x.items).some((t) => /Hromadný mail zamestnancom/.test(t))).toBe(false);
-    expect(_test.whatsNewFor("admin", "1.1.17").flatMap((x) => x.items).some((t) => /Hromadný mail zamestnancom/.test(t))).toBe(true);
+    // 1.1.31: staršie zápisy sú v archíve — test na položke len pre admina z aktuálnych verzií
+    expect(g.flatMap((x) => x.items).some((t) => /Nový používateľ/.test(t))).toBe(false);
+    expect(_test.whatsNewFor("admin", "1.1.17").flatMap((x) => x.items).some((t) => /Nový používateľ/.test(t))).toBe(true);
   });
   it("„Čo je nové“ — v platforme je posledných 10 verzií (1.1.27)", () => {
     const all = _test.whatsNewFor("admin", "0");
@@ -246,7 +247,7 @@ describe("rozhodnutia 24. 10.", () => {
   });
   it("„Čo je nové“ — fakturant požičovne nedostane položky len pre obchodníka", () => {
     const fp = _test.whatsNewFor("fakturant_pozicovna", "1.1.17").flatMap((x) => x.items);
-    expect(fp.some((t) => /ERP podklady › Ukončené prenájmy/.test(t))).toBe(true);
+    expect(fp.some((t) => /ERP podklady/.test(t))).toBe(true); // 1.1.31: staršie zápisy v archíve
     expect(fp.some((t) => /namiesto Moje \/ Všetky je v lište výber „Obchodník/.test(t))).toBe(false);
   });
 });

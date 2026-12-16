@@ -3,6 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- 1.1.31: CSP len so zákazmi, ktoré platforma nepoužíva (pluginy <object>, cudzí <base>, odoslanie formulára inam).
+         Skripty, štýly, obrázky a pripojenia sa NEOBMEDZUJÚ — nič z platformy (ani protokol v iframe, tlač, fotky) sa tým nezablokuje
+         (incident 14. 12.: obmedzujúca CSP z 1.1.29 je odložená). Porušenie hlási platforma do Sentry. -->
+    <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'" />
     <title>mateco — Interná platforma</title>
     <!-- Odkaz zákazníckeho portálu (?portal=…) má hneď pri otvorení názov portálu, nie internej platformy (1.0.877). -->
     <script>if (/[?&]portal=/.test(location.search)) { var l = ""; try { l = localStorage.getItem("mateco-portal-lang") || ""; } catch (e) {} var L = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ""]; var sk = l ? l === "sk" : L.some(function (x) { return /^(sk|cs)\b/i.test(x || ""); }); document.title = sk ? "mateco — zákaznícky portál" : "mateco — customer portal"; }</script>
