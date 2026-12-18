@@ -23,26 +23,30 @@ self.addEventListener("install", (event) => {
   // štarte cez URL s iným query stringom (napr. "?notif=..." z notifikácie).
   // Spolu s ňou aj jej súbory (JS/CSS) — prvé načítanie prebehne ešte pred
   // service workerom, takže by inak v cache chýbali a offline štart by zlyhal.
-  event.waitUntil(
-    fetch(self.registration.scope, { cache: "no-cache" }) // nie stará stránka z HTTP cache prehliadača (1.1.30)
-      .then(async (res) => {
-        const cache = await caches.open(CACHE_VERSION);
-        const html = await res.clone().text();
-        await cache.put(self.registration.scope, res);
-        const urls = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css|png|svg|ico|webmanifest))"/g)]
-          .map((m) => new URL(m[1], self.registration.scope).href)
-          .filter((u) => u.startsWith(self.location.origin));
-        await Promise.all(urls.map((u) => fetch(u).then((r) => (r.ok ? cache.put(u, r) : null)).catch(() => {})));
-        // Písmo z platformy (fonts/barlow.css → *.woff2) — aby aj prvý štart bez signálu mal Barlow.
-        const fontCss = urls.find((u) => u.endsWith("/fonts/barlow.css"));
-        if (fontCss) {
-          const css = await (await caches.match(fontCss))?.text() || "";
-          const files = [...css.matchAll(/url\(([^)]+\.woff2)\)/g)].map((m) => new URL(m[1].replace(/['"]/g, ""), fontCss).href);
-          await Promise.all(files.map((u) => fetch(u).then((r) => (r.ok ? cache.put(u, r) : null)).catch(() => {})));
-        }
-      })
-      .catch(() => {})
-  );
+  // 1.1.32 (T-1): stránka a jej JS/CSS sa musia stiahnuť celé, inak inštalácia zlyhá — ostane starý service worker aj jeho cache
+  // a prehliadač skúsi aktualizáciu neskôr (slabý signál nesmie nechať telefón bez spustiteľnej platformy). Obrázky a písma sú nepovinné.
+  event.waitUntil((async () => {
+    const res = await fetch(self.registration.scope, { cache: "no-cache" }); // nie stará stránka z HTTP cache prehliadača (1.1.30)
+    if (!res.ok) throw new Error(`stránka HTTP ${res.status}`);
+    const html = await res.clone().text();
+    const cache = await caches.open(CACHE_VERSION);
+    const urls = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css|png|svg|ico|webmanifest))"/g)]
+      .map((m) => new URL(m[1], self.registration.scope).href)
+      .filter((u) => u.startsWith(self.location.origin));
+    const must = (u) => /\.(?:js|css)$/.test(u);
+    await Promise.all(urls.map((u) => fetch(u).then((r) => {
+      if (r.ok) return cache.put(u, r);
+      if (must(u)) throw new Error(`${u} HTTP ${r.status}`);
+    }, (e) => { if (must(u)) throw e; })));
+    await cache.put(self.registration.scope, res); // stránka až po jej súboroch — cache so stránkou = úplná (activate)
+    // Písmo z platformy (fonts/barlow.css → *.woff2) — aby aj prvý štart bez signálu mal Barlow.
+    const fontCss = urls.find((u) => u.endsWith("/fonts/barlow.css"));
+    if (fontCss) {
+      const css = await (await caches.match(fontCss))?.text() || "";
+      const files = [...css.matchAll(/url\(([^)]+\.woff2)\)/g)].map((m) => new URL(m[1].replace(/['"]/g, ""), fontCss).href);
+      await Promise.all(files.map((u) => fetch(u).then((r) => (r.ok ? cache.put(u, r) : null)).catch(() => {})));
+    }
+  })().catch(async (e) => { await caches.delete(CACHE_VERSION); throw e; }));
 });
 // Staré súbory predošlých verzií (/assets/…) — po načítaní novej stránky ostanú len tie, ktoré používa.
 async function pruneOldAssets(cache, html) {
@@ -54,7 +58,9 @@ async function pruneOldAssets(cache, html) {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then(async (names) => {
-      const old = names.filter((n) => n !== CACHE_VERSION);
+      // Stará cache sa zmaže, až keď je nová úplná (má stránku — install ju ukladá až po JS/CSS; 1.1.32 T-1).
+      const ready = names.includes(CACHE_VERSION) && !!(await (await caches.open(CACHE_VERSION)).match(self.registration.scope));
+      const old = ready ? names.filter((n) => n !== CACHE_VERSION) : [];
       await clients.claim();
       // Stará appshell cache z predošlej verzie sa zahodí — nech sa nehromadí
       // a nech nová appka vždy vie, že jediná platná cache je CACHE_VERSION.

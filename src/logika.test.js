@@ -1,7 +1,7 @@
 // Automatické testy výpočtovej logiky platformy (npm test). Na GitHube bežia pred
 // každým nasadením — keď niečo zlyhá, nová verzia sa nenasadí.
 import { describe, it, expect } from "vitest";
-import { _test, _testK59, _testK60a, _testK61a, _testSofer } from "./App.jsx";
+import { _test, _testK59, _testK60a, _testK61a, _testSofer, _testK132 } from "./App.jsx";
 
 const { isRealISODate, rangesOverlap, jobFrom, jobTo, addDaysISO, parseImportDate, daysBetween, effectiveStatus, mergeOnFresh, mergeNotify, _verNum, passwordProblem, authErrorSk, fmtDate, driverDayLoad, dayLoadText, dayLoadMemo } = _test;
 
@@ -231,7 +231,8 @@ describe("rozhodnutia 24. 10.", () => {
     expect(g.length).toBeGreaterThan(0);
     expect(g.map((x) => _test._verNum(x.v))).toEqual([...g.map((x) => _test._verNum(x.v))].sort((a, b) => b - a));
     expect(g.every((x) => _test._verNum(x.v) > _test._verNum("1.1.17") && x.items.length)).toBe(true);
-    expect(g.flatMap((x) => x.items).some((t) => /„Pripravené na nakládku“/.test(t))).toBe(true);
+    // 1.1.32: 1.1.26 („Pripravené na nakládku“) vypadla z posledných 10 verzií — položka technika z 1.1.31
+    expect(g.flatMap((x) => x.items).some((t) => /Kontrola stroja s nálezom a nový servisný tiket/.test(t))).toBe(true);
     // 1.1.31: staršie zápisy sú v archíve — test na položke len pre admina z aktuálnych verzií
     expect(g.flatMap((x) => x.items).some((t) => /Nový používateľ/.test(t))).toBe(false);
     expect(_test.whatsNewFor("admin", "1.1.17").flatMap((x) => x.items).some((t) => /Nový používateľ/.test(t))).toBe(true);
@@ -306,6 +307,21 @@ describe("čítanie CSV pri importoch", () => {
     const { default: Papa } = await import("papaparse");
     const csv = Papa.unparse([{ "Sériové číslo": "-123", Model: "=SUM(A1)", Depo: "@x", Pozn: "+421", Iné: "'bez" }], { delimiter: ";", escapeFormulae: true });
     expect(parseImportCsvText(csv).rows[0]).toEqual({ __line: 2, "Sériové číslo": "-123", Model: "=SUM(A1)", Depo: "@x", Pozn: "+421", Iné: "'bez" });
+  });
+  it("1.1.32 X-1: apostrof aj pri viacriadkovej bunke a po medzerách; spätný import ho zloží", async () => {
+    const { default: Papa } = await import("papaparse");
+    const { CSV_FORMULA } = _testK132;
+    const v = { a: '=HYPERLINK("http://zle","klik")\nďalší riadok', b: "  =1+1", c: "\t@x", d: "+421\n900", e: "text\n=nie", f: "-5", g: "ok" };
+    const csv = Papa.unparse([v], { delimiter: ";", escapeFormulae: CSV_FORMULA });
+    const row = Papa.parse(csv, { header: true, delimiter: ";" }).data[0];
+    expect(row.a.startsWith("'=")).toBe(true);
+    expect(row.b).toBe("'  =1+1");
+    expect(row.c).toBe("'\t@x");
+    expect(row.d).toBe("'+421\n900");
+    expect(row.e).toBe("text\n=nie");
+    expect(row.f).toBe("'-5");
+    expect(row.g).toBe("ok");
+    expect(parseImportCsvText(csv).rows[0]).toEqual({ __line: 2, ...v });
   });
   it("návod nad hlavičkou preskočí, čísla riadkov ostanú podľa súboru", () => {
     const r = parseImportCsvText("Import zákazníkov;;\r\nSúbor musí byť CSV;;\r\nNázov firmy;Číslo odberateľa;IČO\r\nA s.r.o.;100;1\r\n");
@@ -511,5 +527,27 @@ describe("1.1.30 F-06: import dátumu z Postgresu a s bodkou na konci", () => {
     expect(parseImportDate("9. 12. 2026.")).toBe("2026-12-09");
     expect(parseImportDate("2026.")).toBe("2026-01-01");
     expect(parseImportDate("31.9.2026.")).toBe("");
+  });
+});
+
+// 1.1.32 opravy (K-1, K-2): podozrivý dátum práce v protokole, stav kaucie podľa zaplatenej sumy.
+describe("1.1.32 opravy", () => {
+  const { kauciaState, protoDayOdd } = _testK132;
+  it("stav kaucie podľa sumy voči aktuálnej kaucii", () => {
+    expect(kauciaState({ kaucia: "3000", kauciaZaplatena: true, kauciaZaplatenaSuma: 2000 })).toBe("ciastocne");
+    expect(kauciaState({ kaucia: "400", kauciaZaplatena: false, kauciaZaplatenaSuma: 500 })).toBe("zaplatena");
+    expect(kauciaState({ kaucia: "2 000 €", kauciaZaplatena: true })).toBe("zaplatena"); // staré bez sumy
+    expect(kauciaState({ kaucia: "podľa dohody", kauciaZaplatena: true, kauciaZaplatenaSuma: 10 })).toBe("zaplatena");
+    expect(kauciaState({ kaucia: "500", kauciaZaplatenaSuma: null })).toBe("nezaplatena");
+    expect(kauciaState({ kaucia: "" })).toBe("bez");
+  });
+  it("dátum práce v budúcnosti alebo > 90 dní pred odoslaním", () => {
+    const p = (jobDate) => ({ jobDate, createdAt: "2026-12-17T09:00:00Z" });
+    expect(protoDayOdd(p("2026-12-17"))).toBe(false);
+    expect(protoDayOdd(p("2026-09-18"))).toBe(false); // 90 dní
+    expect(protoDayOdd(p("2026-09-17"))).toBe(true);
+    expect(protoDayOdd(p("2027-01-16"))).toBe(true);
+    expect(protoDayOdd(p("2025-12-15"))).toBe(true);
+    expect(protoDayOdd({ createdAt: "2026-12-17T09:00:00Z" })).toBe(false);
   });
 });

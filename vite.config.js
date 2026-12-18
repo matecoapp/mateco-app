@@ -7,19 +7,22 @@ import { join } from "node:path";
 // 1.1.30: CACHE_VERSION v dist/sw.js podľa obsahu zostavy (JS, CSS, index.html) —
 // nová verzia platformy = nová cache bez ručného prepisovania sw.js.
 function swCacheVersion() {
-  let outDir = "dist";
+  let outDir = "dist", root = ".";
   return {
     name: "mateco-sw-cache-version",
     apply: "build",
-    configResolved(c) { outDir = c.build.outDir; },
+    configResolved(c) { outDir = c.build.outDir; root = c.root; },
     writeBundle(_, bundle) {
       const f = join(outDir, "sw.js");
       if (!existsSync(f)) return;
       const hash = createHash("sha256");
       for (const k of Object.keys(bundle).sort()) hash.update(k).update(bundle[k].code ?? bundle[k].source ?? ""); // aj index.html (inline skripty)
       const h = hash.digest("hex").slice(0, 10);
+      // 1.1.32: aj APP_VERSION z App.jsx — v prehliadači (Application › Cache) vidno, ktorá verzia je uložená
+      const ver = readFileSync(join(root, "src/App.jsx"), "utf8").match(/^const APP_VERSION = "([^"]+)"/m)?.[1];
+      if (!ver) throw new Error("App.jsx: APP_VERSION sa nenašla");
       const src = readFileSync(f, "utf8");
-      const out = src.replace(/const CACHE_VERSION = "[^"]*"/, `const CACHE_VERSION = "mateco-appshell-${h}"`);
+      const out = src.replace(/const CACHE_VERSION = "[^"]*"/, `const CACHE_VERSION = "mateco-appshell-${ver}-${h}"`);
       if (out === src) throw new Error("sw.js: CACHE_VERSION sa nenašla");
       writeFileSync(f, out);
     },
