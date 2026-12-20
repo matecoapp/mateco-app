@@ -551,3 +551,20 @@ describe("1.1.32 opravy", () => {
     expect(protoDayOdd({ createdAt: "2026-12-17T09:00:00Z" })).toBe(false);
   });
 });
+
+describe("Doplniť stroj: nezhoda miesta len podľa mesta (1.1.33, 3b)", () => {
+  const { inyMesto } = _testK132;
+  it("rovnaké mesto, iný zápis adresy — bez upozornenia", () => {
+    expect(inyMesto("Bratislava", "Bratislava, Mlynské nivy 5")).toBe(false);
+    expect(inyMesto("Mlynské nivy 5, 821 09 Bratislava", "bratislava")).toBe(false);
+    expect(inyMesto("Zilina", "Žilina")).toBe(false);
+    expect(inyMesto("Bratislava - Ružinov", "Bratislava")).toBe(false);
+  });
+  it("iné mesto — upozorní", () => {
+    expect(inyMesto("Bratislava", "Žilina, Hlinkova 3")).toBe(true);
+    expect(inyMesto("Hlavná 1, 040 01 Košice", "Prešov")).toBe(true);
+  });
+  it("mesto sa nedá zistiť — neupozorní", () => {
+    expect(inyMesto("12", "Bratislava")).toBe(false);
+  });
+});

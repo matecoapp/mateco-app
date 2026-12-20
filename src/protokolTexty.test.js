@@ -61,6 +61,18 @@ describe("umytie pri vrátení neutrálne (1.1.22)", () => {
   });
 });
 
+describe("bod 1 pri zvoze: Kontrola na depe (1.1.33)", () => {
+  it("značka a poznámka len pri novom zvoze", () => {
+    expect(T.washMark("returnStatus", 0, { returnStatus: "depo" }, false)).toBe("Kontrola na depe");
+    expect(T.washMark("returnStatus", 0, { returnStatus: "depo" }, true)).toBe("Inspection at depot");
+    expect(T.washMark("returnStatus", 0, { returnStatus: "problem", returnDepot: true }, false)).toBe(null);
+    expect(T.washMark("handoverStatus", 0, { handoverStatus: "ok", returnStatus: "depo" }, false)).toBe(null);
+    expect(T.returnDepotNote([{ returnStatus: "depo", returnDepot: true }], false)).toMatch(/^Technický stav stroja sa posudzuje pri kontrole na depe mateco\./);
+    expect(T.returnDepotNote([{ returnStatus: "problem", returnDepot: true }], true)).toMatch(/^The technical condition/);
+    expect(T.returnDepotNote([{ returnStatus: "ok" }], false)).toBe("");
+  });
+});
+
 describe("bod 7 náplne (1.1.22)", () => {
   it("starý protokol pôvodný text, nový bez nafty", () => {
     expect(T.checklistItems({}, false)[6]).toBe("Stav náplní (olej, elektrolyt, nafta)");

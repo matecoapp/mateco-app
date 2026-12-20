@@ -123,8 +123,16 @@ export function paperProtocolLine(ret, date, by, to, en) {
 // Pri vrátení je bod 2 „Čistota stroja“ vždy „Potrebné umytie“ (fakturuje sa) — tlač a portál ho ukážu neutrálne
 // „Umytie: áno / nie“, nie ako červený ✗ (zákazník to bral ako výčitku; 1.1.22). Dáta ani poplatok sa nemenia.
 export const RETURN_WASH_NOTE_SK = "Potrebné umytie";
+// 1.1.33 (Rado 18. 12., bod 9): bod 1 „Technický stav“ pri zvoze predvolene „Kontrola na depe“ (returnStatus "depo") — tiež neutrálne.
+export const RETURN_DEPOT_SK = "Kontrola na depe";
+export const RETURN_DEPOT_EN = "Inspection at depot";
+export const RETURN_DEPOT_NOTE_SK = "Technický stav stroja sa posudzuje pri kontrole na depe mateco. Prípadné poškodenia sa zdokumentujú pri tejto kontrole.";
+export const RETURN_DEPOT_NOTE_EN = "The technical condition of the machine is assessed during the inspection at the mateco depot. Any damage will be documented during this inspection.";
+// Poznámka pod checklistom vrátenia — len protokoly vrátené po 1.1.33 (bod 1 má príznak returnDepot), staré bez zmeny.
+export const returnDepotNote = (checklist, en) => (checklist?.[0]?.returnDepot ? (en ? RETURN_DEPOT_NOTE_EN : RETURN_DEPOT_NOTE_SK) : "");
 export function washMark(statusKey, i, item, en) {
   const s = item?.returnStatus;
+  if (statusKey === "returnStatus" && i === 0 && s === "depo") return en ? RETURN_DEPOT_EN : RETURN_DEPOT_SK;
   if (statusKey !== "returnStatus" || i !== 1 || (s !== "problem" && s !== "ok")) return null;
   return `${en ? "Washing" : "Umytie"}: ${s === "problem" ? (en ? "yes" : "áno") : en ? "no" : "nie"}`;
 }

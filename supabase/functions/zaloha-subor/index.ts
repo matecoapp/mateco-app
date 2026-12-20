@@ -4,7 +4,8 @@
 // → 200 application/octet-stream (binárny PGP, rozšifruje sa ako .gpg) · 403 zlý token · 404 súbor nie je.
 // Token a existenciu súboru overí databáza (public.backup_file_key); súbor sa stiahne kľúčom služby (SUPABASE_SERVICE_ROLE_KEY má funkcia sama).
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
-import * as openpgp from "npm:openpgp@5.11.2";
+// Prehliadačová verzia OpenPGP (čistý JS) — npm verzia v Supabase Edge Runtime padá pri RSA šifrovaní (node crypto.publicEncrypt: „invalid utf-8 sequence“), 17. 12. 2026.
+import * as openpgp from "https://cdn.jsdelivr.net/npm/openpgp@5.11.2/dist/openpgp.min.mjs";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 

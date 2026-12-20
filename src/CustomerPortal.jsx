@@ -4,7 +4,7 @@ import { createStorageSigner } from "./ulozisko.js";
 // Texty protokolu (SK zhodné s App.jsx, EN preklad) — spoločný modul s platformou.
 import {
   HANDOVER_CHECKLIST_ITEMS, HANDOVER_CHECKLIST_ITEMS_EN, checklistItems, SHOT_LABEL_EN, MONTHS_EN, HANDOVER_LEGAL_RULES, HANDOVER_LEGAL_RULES_EN,
-  HANDOVER_VOP_NOTE, HANDOVER_VOP_NOTE_EN, HANDOVER_TRANSLATION_NOTE_EN, PRIVACY_URL, PRIVACY_URL_EN, protokolT, paperProtocolLine, washMark, RETURN_WASH_NOTE_SK, checkerRefuelLine,
+  HANDOVER_VOP_NOTE, HANDOVER_VOP_NOTE_EN, HANDOVER_TRANSLATION_NOTE_EN, PRIVACY_URL, PRIVACY_URL_EN, protokolT, paperProtocolLine, washMark, RETURN_WASH_NOTE_SK, checkerRefuelLine, returnDepotNote,
 } from "./protokolTexty.js";
 
 // Samostatná, ľahká stránka bez prihlásenia — zámerne NEIMPORTUJE App.jsx (obrovský
@@ -190,7 +190,7 @@ function buildOfficialProtocolHtml(data, en) {
       <div class="colhead">${L("VRÁTENIE")} ${data.returnDone ? `(${data.returnDate ? fd(data.returnDate) : "—"})` : ""}</div>
       ${data.returnDone && data.returnPaper ? paperBlock(true) + refuelNote
         : data.returnDone
-        ? `${checklistCol("returnStatus", "returnNote")}${driverNoteBlock(data.returnDriverNote)}${refuelNote}
+        ? `${checklistCol("returnStatus", "returnNote")}${returnDepotNote(data.checklist, en) ? `<div class="dnote">${esc(returnDepotNote(data.checklist, en))}</div>` : ""}${driverNoteBlock(data.returnDriverNote)}${refuelNote}
       <div class="sigs">
         ${data.returnCustomerAbsent ? absentBlock(data.returnCustomerConfirm, data.returnAbsentAt, data.returnDriverName) : sigBlock(data.returnCustomerSignature, L("Za nájomcu"), data.returnCustomerName)}
         ${sigBlock(data.returnDriverSignature, L("Za prenajímateľa"), data.returnDriverName)}
@@ -378,6 +378,7 @@ function ProtocolPhase({ title, date, statusKey, noteKey, checklist, checklistV,
           );
         })}
       </div>
+      {statusKey === "returnStatus" && returnDepotNote(checklist, en) && <div style={{ fontSize: 13, color: "#3A3A3A", marginBottom: 10 }}>{returnDepotNote(checklist, en)}</div>}{/* bod 1 pri zvoze (1.1.33) — ako tlač */}
       {noteEl}
       <div style={{ display: "flex", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0, border: "1px solid #e0e0e0", borderRadius: 6, padding: 6 }}>
