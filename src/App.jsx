@@ -63,6 +63,7 @@ const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css
 const CHANGELOG = [
   { v: "1.1.33.1", items: [
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Prepravy › Rýchly prehľad: pod tabuľkou „Ďalšie dni s prepravami“ — klik na deň (napr. po sviatkoch) ho pridá do prehľadu aj do „Mail šoférom po depách“; ďalší deň vyberiete cez „iný dátum“. Opätovným klikom ho odoberiete." },
+    { roles: ["technik", "veduci_technik_ba", "veduci_servisu", "dispecer_servisu", "admin"], text: "Kontrola po vrátení: termín „Uzavrie sa ako nevykonaná po …“ sa počíta od dňa vrátenia stroja a ranný presun ho už neposúva (sviatky a víkendy sa nerátajú)." },
   ] },
   { v: "1.1.33", items: [
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "obchodnik", "admin"], text: "Nová karta zákazky: na Prehľade je tabuľka priebehu — Vývoz a Zvoz, stĺpce Protokol šoféra, Kontrola checkera a Sklad v ERP. Pri každom kroku stav (hotové, čaká, problém), kto a kedy, a pri nehotovom kroku krátko prečo stojí a kto je na rade." },
@@ -43079,7 +43080,15 @@ function techDayTasks({ assignments, allAssignments, damages, jobs, handoverProt
   // Tiket „Čaká na diely“ odloží len meškajúcu úlohu; dnešná / budúca ostáva (1.1.30: diel sa schváli aj počas naplánovaného zásahu).
   const isWork = (a) => (a.kind === "kontrolaStroja" || !a.kind) && open(a) && !pairDepIds.has(a.id) && !(a.damageId && (damageById[a.damageId]?.resolved || partsParked(a, damageById[a.damageId])));
   // Kontrola po vrátení: lehota 3 pracovné dni (step167d) — dovtedy nie je „mešká“, potom sa uzavrie ako nevykonaná (1.1.27).
-  const lehotaEnd = (a) => { let d = a.date; for (let i = 0; i < 3; i++) d = nextWorkdayISO(d); return d; };
+  // 1.1.33.1 (Rado 22. 12.): lehota od SKUTOČNÉHO vrátenia ako DB (step167d), nie od dátumu úlohy — ranný presun ho každý deň posúva
+  // a termín „uzavrie sa po …“ by utekal (28. 12. → 29. 12.). Kým stroj nie je vrátený, DB kontrolu neuzatvára — od dátumu úlohy.
+  const lehotaEnd = (a) => {
+    const hp = (handoverProtocols || []).find((h) => h.jobId === a.jobId && h.returnDone);
+    const j = jobById[a.jobId];
+    let d = hp ? [String(hp.returnDate || j?.pickupDate || j?.endDate || a.date).slice(0, 10), hp.returnDoneAt ? baDayOf(hp.returnDoneAt) : ""].sort().pop() : a.date;
+    for (let i = 0; i < 3; i++) d = nextWorkdayISO(d);
+    return d;
+  };
   const inLehota = (a) => a.kind === "kontrolaStroja" && a.phase === "vratenie" && !!a.date && today <= lehotaEnd(a);
   const late = mine.filter((a) => a.date < today && isWork(a) && !inLehota(a)).sort(byKeys("date", "createdAt"));
   const todays = mine.filter((a) => (a.date === today || (a.date < today && inLehota(a))) && isWork(a)).sort(byKeys("date", "createdAt"));
