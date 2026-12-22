@@ -54,13 +54,16 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.33";
+const APP_VERSION = "1.1.33.1";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 // „Čo je nové“: posledných 10 verzií (1.1.27, Rado 9. 12.); staršie zápisy sú v plan/CHANGELOG-archiv.js.
 const CHANGELOG = [
+  { v: "1.1.33.1", items: [
+    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Prepravy › Rýchly prehľad: pod tabuľkou „Ďalšie dni s prepravami“ — klik na deň (napr. po sviatkoch) ho pridá do prehľadu aj do „Mail šoférom po depách“; ďalší deň vyberiete cez „iný dátum“. Opätovným klikom ho odoberiete." },
+  ] },
   { v: "1.1.33", items: [
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "fakturant_pozicovna", "obchodnik", "admin"], text: "Nová karta zákazky: na Prehľade je tabuľka priebehu — Vývoz a Zvoz, stĺpce Protokol šoféra, Kontrola checkera a Sklad v ERP. Pri každom kroku stav (hotové, čaká, problém), kto a kedy, a pri nehotovom kroku krátko prečo stojí a kto je na rade." },
     { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Karta zákazky: šoféra na vývoz a zvoz vyberáte priamo v tabuľke priebehu, dispečera v údajoch Prenájom (časť Upraviť priamo zmizla). Vyskladniť a Naskladniť sú v tabuľke; keď je naskladnenie na rade, je to hlavné tlačidlo dole." },
@@ -197,38 +200,6 @@ const CHANGELOG = [
     { roles: ["technik", "veduci_technik_ba", "sofer", "externy_sofer"], text: "Kontrola a protokol: ťuk na „Chýba…“ skočí rovno na chýbajúci výber (aj na telefóne na šírku); päta „Chýba“ na telefóne je nižšia. Šofér: „Hotové X z Y“ ráta dnešný vývoz aj po ukončení zákazky." },
     { roles: ["veduci_technik_ba"], text: "Ťuk na riadok „Technici dnes (BA, NR)“ otvorí Plán servisu." },
     { roles: null, text: "Bezpečnosť: platforma smie posielať údaje len na svoje servery (Supabase, počasie, Power Automate) — prípadný podstrčený kód nemôže odoslať prihlásenie inam." },
-  ] },
-  { v: "1.1.28", items: [
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Protokol cudzieho stroja (externý stroj bez tiketu) už nechodí do zvončeka — je na Dnes › Na posúdenie. „Založiť externú zákazku“ ju predvyplní z protokolu a protokol k nej priradí; ak už je otvorená externá zákazka s rovnakým sériovým číslom, tlačidlo je „Priradiť k externej zákazke“. V ⋯ je Priradiť k inej externej zákazke a Bez tiketu ✓." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes › „Na posúdenie“ — jedna skupina namiesto Na uzavretie, Na kontrolu a Bez termínu. Riadok ukazuje výsledok protokolu farebne, vetu z protokolu a jedno tlačidlo: Uzavrieť / Naplánovať ďalší zásah / Objednať diely / Rozhodnúť. Ostatné voľby sú v ⋯. Klik na riadok otvorí protokol vedľa rozhodnutia. „Vzaté na vedomie“ je zrušené — rozhodnutie je zároveň potvrdenie." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Objednať diely potvrdí požiadavku na diely z protokolu a tiket čaká na diely (skupina Čaká). Keď sklad označí diely „Dodané“, tiket sa vráti do Na posúdenie s „Naplánovať ďalší zásah (diely prišli)“. Rozhodnúť pri závažnej poruche ponúka: naplánovať zásah, externý servis alebo vyradiť stroj z prenájmu (upozorní vedúceho požičovne)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Protokol vypísaný mimo tiketu je tiež na Dnes › Na posúdenie. „Bez tiketu ✓“ ho ponechá v Ostatných protokoloch stroja, „Priradiť k tiketu“ ho dá k otvorenému tiketu stroja, „Založiť tiket“ je v ⋯." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Jedno okno „Uzavrieť“ pre všetky druhy tiketov. Výsledok aj poznámka sú predvyplnené z protokolu a okno ukazuje, kto a kedy uzatvára. Podľa druhu tiketu pribudne: časti revízie ZZ/EZ, dátum a nasledujúci termín úradnej skúšky, uvoľnenie stroja do prenájmu, príprava na predaj, „Uzavrieť a poslať na fakturáciu“ pri externej zákazke." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "fakturant_servis", "technik", "admin"], text: "Jeden štítok stavu tiketu všade (Dnes, zoznam, karta, Revízie, karta stroja): Nový › Naplánovaný › Na posúdenie › Čaká › Uzavretý, dôvod vedľa štítku. Na karte tiketu je nová záložka História (rozhodnutia, protokoly, dodané diely, pridelenia)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "veduci_technik_ba", "admin"], text: "Servisné tikety › prepínač Zoznam / Tabuľa. Stĺpce podľa stavu s počtom a tým, kto je na ťahu, meškanie je červené. Na telefóne sa stĺpec vyberá čipmi." },
-    { roles: ["veduci_technik_ba"], text: "Dnes › Na posúdenie pre tikety depa BA a NR — naplánovanie ďalšieho zásahu. Uzatvára dispečing." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "veduci_technik_ba"], text: "Servisné protokoly už nechodia do zvončeka — sú len na Dnes. Upozornenia požičovne sa nemenia." },
-    { roles: ["sofer", "externy_sofer", "admin"], text: "Dnes šoféra: hlavička v jednom riadku (Dnes · dátum · depo), počasie v jednom riadku aj s varovaním pred vetrom, pás „Hotové 0 z 4“. Karta Ďalšia má stroj, zákazníka, adresu a kontakt a hneď pod nimi Vyplniť protokol — na telefóne bez posúvania; Navigovať, Zavolať a Dispečer sú v jednom riadku." },
-    { roles: ["sofer", "externy_sofer", "admin"], text: "Protokol pri vývoze aj zvoze: jedna hlavička „Odovzdanie · S-143“ so zákazníkom, údaje stroja v jednom štvorčeku, hore lišta „Kontrola · Fotky · Zásady · Podpisy“ (ťuk skočí na časť, hotová má fajku). Päta hovorí, čo chýba, a každá položka skočí priamo na pole. Tlačidlo sa volá „Uložiť a odoslať protokol“." },
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Dnes checkera a technika: pri všetkých úlohách (Ďalej dnes aj na ďalší deň) je najprv model a potom sériové číslo stroja, ako u šoféra." },
-    { roles: ["technik", "veduci_technik_ba", "admin"], text: "Dnes technika: jedno číslo dňa — hlavička, Môj týždeň aj číslo pri Dnes v menu rátajú to isté. Pod Môj týždeň je rozpis „Máte 9 úloh: 3 kontroly · 3 servis · 3 prevozy“, úlohy sú v skupinách s farebným pruhom a meškajúce sú hore so štítkom „mešká 2 dni“." },
-    { roles: ["technik", "veduci_technik_ba", "veduci_servisu", "dispecer_servisu", "admin"], text: "Kontrola stroja má rovnakú hlavičku a lištu krokov ako protokol šoféra. Po vrátení je pri každom zábere fotka šoféra zo zvozu; ťuk na záber otvorí porovnanie vedľa seba (šofér u zákazníka / vy v depe) s tlačidlami Odfotiť znova a Poškodenie. Keď šofér nefotil, žltý pás ukáže dôvod." },
-    { roles: ["technik", "veduci_technik_ba", "dispecer_servisu", "veduci_servisu", "admin"], text: "Karta stroja › Časová os ukazuje aj prevozy medzi depami (len na čítanie): kto stroj pripravil na nakládku a kto ho prevzal v depe, s časom, poznámkou a fotkami. Porucha nahlásená v deň prevozu má štítok „v deň prevozu Bratislava → Zvolen“. V servisnom protokole je krížik vpravo hore." },
-    { roles: null, text: "Karta stroja: stav jednou vetou vo farebnom páse pod názvom — u zákazníka do kedy a číslo zákazky, čaká na vývoz alebo zvoz, v servise, určený na predaj alebo v depe voľný od kedy. Zákazka aj tiket sa dajú ťuknúť. Časová os má filter Všetko / Prenájom / Servis / Prevozy." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Dnes požičovne: najprv čo treba vyriešiť a Prepravy dnes so stavom (Pripravené, Čaká na checkera, Na zákazke, Prevezené), ťuk na riadok otvorí kartu. Flotila na 14 dní je úzky pás dole, celý graf cez Rozbaliť. Pri Prepravách dnes je „ostáva 4 z 7“ — koľko ešte ostáva aj koľko je dnes spolu." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Dnes servisu: Nepridelené tikety od najstaršieho, výstražný trojuholník len pri tom, čo naozaj mešká, druh tiketu malými písmenami. Technici dnes s popisom („0 úloh · voľný“) a tlačidlom Plán. V riadku tiketu je biele „Prideliť“." },
-    { roles: null, text: "Tlačidlá: biele majú viditeľný okraj, „⋯“ vyzerá všade rovnako, nebezpečné akcie sú v ⋯ dole a červené, potvrdenie má „Späť“. Pätka karty zákazky, stroja, tiketu a prevozu má jedno poradie s hlavným tlačidlom vpravo. Jednotné texty (Prideliť, Uzavrieť tiket, Uložiť kontrolu, Otvoriť)." },
-    { roles: null, text: "Dátum sa všade zadáva v tvare 9. 12. 2026 (pole + kalendár), aj na telefóne s anglickým prehliadačom." },
-    { roles: null, text: "Karta sa po uložení poznámky alebo kontaktu zavrie bez otázky „Zavrieť okno?“." },
-    { roles: null, text: "Zákazky, Prepravy, Servisné tikety, Revízie, Náhradné diely, Modely strojov, Zamestnanci, Autá a Audit log majú pri posúvaní hľadanie, filtre a hlavičku stĺpcov stále hore; klik na riadok otvorí kartu. Náhradné diely a Modely sú v menšom okne ako karty." },
-    { roles: ["obchodnik", "dispecer_pozicovne", "veduci_pozicovne", "dispecer_servisu", "veduci_servisu", "technik", "admin"], text: "Rozpísaná nová zákazka, úprava zákazky, rezervácia, žiadosť aj nahlásenie poruchy sa ukladajú samy v tomto zariadení (aj keď sa uloženie nepodarí). Pri zavretí „Pokračovať neskôr“ alebo „Zahodiť“, pri ďalšom otvorení „Máte rozpísanú … z 14:05“; na Dnes je skupina „Rozpísané“." },
-    { roles: ["obchodnik", "veduci_pozicovne", "admin"], text: "Asistentka obchodníka: vedúci požičovne nastaví na jej karte, koho zastupuje. Vo filtri obchodníka si vyberie viacerých („Obchodník: ja + 2“) a vidí ich zákazky, tikety, riadky na Dnes („za …“) aj ich nevybavené upozornenia (aj „Vybaviť všetky za …“). Rezerváciu a žiadosť zakladá „V mene obchodníka“ s „v zastúpení“." },
-    { roles: ["obchodnik", "admin"], text: "Pri odoslaní rovnakej žiadosti o zákazku (zákazník, model, dátum) platforma upozorní „Takúto žiadosť ste už poslali dnes o 10:14“." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Revízie pred koncom prenájmu: ZZ, EZ a ÚS toho istého stroja sú v jednom riadku." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Sklad v ERP: vyskladniť má dispečer depa, odkiaľ stroj odchádza, a dispečer zákazky; naskladniť navyše aj dispečer depa, kam sa stroj vrátil. Pri dovolenke aj zástup. Odklikne jeden a úloha zmizne všetkým. Tlačidlá sa volajú Vyskladniť a Naskladniť, pri hotovom je meno a dátum." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Zákazka z importu z pôvodného systému: „Vyskladnené v ERP“ sa nedá omylom vrátiť späť (stroj bol vydaný už v pôvodnom systéme)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Karta stroja › „Nesledovať revíziu EZ“: ak má stroj otvorený tiket revízie s protokolom (napr. demontáž zásuvky na dieselovom stroji), platforma ponúkne presunúť protokol medzi Ostatné protokoly — tiket potom nečaká na uzavretie ZZ." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Plán servisu: klik na nepridelený tiket pod kalendárom otvorí jeho detail (aj na telefóne)." },
   ] },
 ];
 const _verNum = (v) => [...String(v || "0").split("."), "0", "0", "0", "0"].slice(0, 4).reduce((n, x) => n * 10000 + (Number(x) || 0), 0); // 1.1.29.1: vždy 4 časti (1.1.29 < 1.1.29.1 < 1.1.30)
@@ -22846,7 +22817,9 @@ function TransportsOverview({ dayLoadOf, loadEdit, onStockMark, canStock, dnes, 
   // a hľadania, čo sú nižšie nad zoznamom (filter na šoféra ostáva samostatný,
   // ten sa už rieši cez summaryDriverIds).
   // Dni prehľadu: dnes + 2 najbližšie pracovné dni; sobota/nedeľa len ak je na ňu preprava.
-  const summaryDays = useMemo(() => {
+  // 1.1.33.1 (Rado 22. 12.): dispečer si pridá ďalší deň (po sviatkoch) do Rýchleho prehľadu a mailu šoférom.
+  const [extraDays, setExtraDays] = useState([]);
+  const baseSummaryDays = useMemo(() => {
     const days = [today];
     let d = today;
     let work = 0;
@@ -22858,6 +22831,14 @@ function TransportsOverview({ dayLoadOf, loadEdit, onStockMark, canStock, dnes, 
     }
     return days;
   }, [transports, today, depoFilter, search]);
+  const summaryDays = useMemo(() => [...new Set([...baseSummaryDays, ...extraDays.filter((d) => d >= today)])].sort(), [baseSummaryDays, extraDays, today]);
+  // Ďalšie budúce dni s prepravami (mimo základných dní) — ponuka „Ďalšie dni s prepravami“
+  const laterDays = useMemo(() => {
+    const last = baseSummaryDays[baseSummaryDays.length - 1];
+    const cnt = {};
+    transports.forEach((t) => { if (t.date > last && !t.self && matchesDepoAndSearch(t)) cnt[t.date] = (cnt[t.date] || 0) + 1; });
+    return Object.keys(cnt).sort().map((d) => ({ d, n: cnt[d] }));
+  }, [transports, baseSummaryDays, depoFilter, search]);
   const summary = useMemo(() => {
     const map = {};
     transports.forEach((t) => {
@@ -23124,10 +23105,10 @@ function TransportsOverview({ dayLoadOf, loadEdit, onStockMark, canStock, dnes, 
       </FilterBar>
       </div>
 
-      {summaryDriverIds.length > 0 && (
+      {(summaryDriverIds.length > 0 || laterDays.length > 0 || extraDays.length > 0) && (
         <div className="panel" style={{ padding: 14, marginBottom: 14, overflowX: "auto" }}>
           <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".06em", color: "var(--text-dim)", marginBottom: 8 }}>
-            Rýchly prehľad — dnes a 2 pracovné dni{effectiveDriverFilter ? " (len vybraný šofér)" : ""} · ↑ vývoz · ↓ zvoz
+            Rýchly prehľad — dnes a 2 pracovné dni{extraDays.some((d) => d >= today && !baseSummaryDays.includes(d)) ? " + vybrané dni" : ""}{effectiveDriverFilter ? " (len vybraný šofér)" : ""} · ↑ vývoz · ↓ zvoz
           </div>
           {/* Mobil: 3 dlaždice (dnes a 2 pracovné dni) namiesto tabuľky, ktorej stĺpce sa nezmestia. */}
           <div className="qs-tiles">
@@ -23228,6 +23209,22 @@ function TransportsOverview({ dayLoadOf, loadEdit, onStockMark, canStock, dnes, 
               })}
             </tbody>
           </table>
+          {(laterDays.length > 0 || extraDays.length > 0) && ( /* 1.1.33.1: ďalšie dni s prepravami — pridať do prehľadu a mailu šoférom */
+            <div className="qs-more" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 10 }}>
+              <span style={{ fontSize: 13, color: "var(--text-dim)" }}>Ďalšie dni s prepravami:</span>
+              {[...new Set([...laterDays.map((x) => x.d), ...extraDays.filter((d) => d >= today && !baseSummaryDays.includes(d))])].sort().map((d) => {
+                const on = extraDays.includes(d); const n = laterDays.find((x) => x.d === d)?.n || 0;
+                return <button key={d} type="button" className={`btn ${on ? "btn-outline" : "btn-ghost"} qs-day`} aria-pressed={on}
+                  title={on ? "Odobrať z prehľadu" : "Pridať do prehľadu a mailu šoférom"}
+                  onClick={() => setExtraDays((xs) => (on ? xs.filter((x) => x !== d) : [...xs, d]))}>
+                  {dayHead(d)}{n ? ` (${n})` : ""}{on ? <span aria-hidden="true"> ✕</span> : null}
+                </button>;
+              })}
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text-dim)" }}>iný dátum
+                <input type="date" id="qs-extra-day" min={today} value="" onChange={(e) => { const v = e.target.value; if (v && v >= today) setExtraDays((xs) => (xs.includes(v) ? xs : [...xs, v])); }} style={{ minHeight: 36 }} />
+              </label>
+            </div>
+          )}
           {can(user, "transport_assign_driver") && getTransportSendIds && (() => {
             // Mail po depách (Rado 3. 12., 1.1.1): jeden mail za depo a deň — všetci šoféri depa + checkeri, text rozdelený po šoféroch.
             const depoOf = (t) => (t.type === "vyvoz" ? t.from : t.to) || "—";
