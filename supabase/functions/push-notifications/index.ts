@@ -172,7 +172,8 @@ Deno.serve(async (req) => {
     Object.entries(ROLE_PERM_ALIAS).forEach(([r, parent]) => { if (roles.includes(parent) && !roles.includes(r)) roles.push(r); });
     // Aktívny = nie výslovne deaktivovaný (ako zvonček a DB is_active_employee).
     const activeProfiles = () => supabase.from("profiles").select("id, name, role, active, notificationPrefs").or("active.is.null,active.eq.true");
-    const queries = [activeProfiles().eq("role", "admin")];
+    // onlyUser (step190, pripomienka overovacej aplikácie): len adresát, nie všetci admini
+    const queries = notif.onlyUser && notif.userId ? [] : [activeProfiles().eq("role", "admin")];
     if (roles.length > 0) queries.push(activeProfiles().in("role", roles));
     if (notif.userId) queries.push(activeProfiles().eq("id", notif.userId));
     // Podľa mena len staré upozornenia bez userId — meno si človek volí sám (menovec by dostal cudzí push).

@@ -1,0 +1,58 @@
+// Zatvorené dni (1.1.34, Rado 23. 12.): lehota kontroly po vrátení bez zatvorených dní depa (ako DB private.workdays_between s depom, step192).
+import { describe, it, expect, afterEach } from "vitest";
+import { _testZatvorene, _testDnes } from "./App.jsx";
+
+const { setClosedDays, depoClosed, nextWorkdayISO, workdaysAfter, inspectionLehota, fmtDayRange } = _testZatvorene;
+const CZ = { id: "c1", from: "2026-12-28", to: "2026-12-31", depos: [], reason: "Celozávodná dovolenka" };
+const job = { id: "j1", fromDepo: "Zvolen", returnDepo: "Zvolen" };
+const hp = { jobId: "j1", returnDone: true, returnDate: "2026-12-23" };
+const a = { id: "k1", kind: "kontrolaStroja", phase: "vratenie", jobId: "j1", date: "2026-12-23", technicianId: "t1" };
+afterEach(() => setClosedDays([]));
+
+describe("zatvorené dni — lehota", () => {
+  it("bez zatvorenia: 3 pracovné dni (sviatky 24.–26. 12. sa nerátajú)", () => {
+    expect(inspectionLehota(a, hp, job).end).toBe("2026-12-30");
+    expect(workdaysAfter("2026-12-23", "2027-01-05", "Zvolen")).toBe(6);
+  });
+  it("celozávodná dovolenka 28.–31. 12. lehotu predĺži za Nový rok a víkend", () => {
+    setClosedDays([CZ]);
+    const l = inspectionLehota(a, hp, job);
+    expect(l.end).toBe("2027-01-07"); // 4., 5., 7. 1. (6. 1. Traja králi)
+    expect(l.closes).toBe("2027-01-08");
+    expect(l.closedText).toBe("28.–31. 12. zatvorené");
+    expect(workdaysAfter("2026-12-23", "2027-01-05", "Zvolen")).toBe(2);
+    expect(nextWorkdayISO("2026-12-23", "Zvolen")).toBe("2027-01-04");
+    expect(nextWorkdayISO("2026-12-23")).toBe("2026-12-28"); // bez depa ako doteraz
+  });
+  it("len vybrané depá; deň, keď checker depa pracuje, sa ráta", () => {
+    setClosedDays([{ ...CZ, depos: ["Nitra"] }]);
+    expect(depoClosed("Zvolen", "2026-12-29")).toBe(false);
+    expect(inspectionLehota(a, hp, job).end).toBe("2026-12-30");
+    setClosedDays([{ ...CZ, working: [{ technicianId: "t1", date: "2026-12-29", checkerDepos: ["Zvolen"] }] }]);
+    expect(depoClosed("Zvolen", "2026-12-29")).toBe(false);
+    expect(depoClosed("Nitra", "2026-12-29")).toBe(true);
+    expect(inspectionLehota(a, hp, job).end).toBe("2027-01-05"); // 29. 12., 4. 1., 5. 1.
+  });
+  it("3. kolo: výnimka v jednom z dvoch prekrývajúcich sa zatvorení otvorí deň (R3-4)", () => {
+    setClosedDays([{ ...CZ, id: "A", working: [{ technicianId: "t1", date: "2026-12-29", checkerDepos: ["Zvolen"] }] }, { ...CZ, id: "B", depos: ["Zvolen"] }]);
+    expect(depoClosed("Zvolen", "2026-12-29")).toBe(false);
+    expect(depoClosed("Zvolen", "2026-12-30")).toBe(true);
+  });
+  it("3. kolo: kontrola presunutá výnimkou na neskorší deň sa uzavrie až po ňom (A3-03)", () => {
+    setClosedDays([{ ...CZ, working: [{ technicianId: "t1", date: "2026-12-29", checkerDepos: ["Zvolen"] }] }]);
+    const k = { ...a, date: "2026-12-29" }, h = { ...hp, returnDate: "2026-12-18" };
+    const l = inspectionLehota(k, h, job);
+    expect(l.end).toBe("2026-12-23");
+    expect(l.closes).toBe("2027-01-04"); // nie 28./29. 12. — server uzatvára len kontroly s dátumom pred dneškom
+  });
+  it("Dnes technika: „uzavrie sa po“ podľa lehoty so zatvorenými dňami", () => {
+    setClosedDays([CZ]);
+    const r = _testDnes.techDayTasks({ assignments: [a], myId: "t1", today: "2026-12-23", tomorrow: "2026-12-24", hasServiceProtocol: () => false, damages: [], jobs: [job], handoverProtocols: [hp] });
+    expect(r.lehotaEnd(a)).toBe("2027-01-07");
+  });
+  it("obdobie textom", () => {
+    expect(fmtDayRange("2026-12-28", "2026-12-31")).toBe("28.–31. 12.");
+    expect(fmtDayRange("2026-12-30", "2027-01-02")).toBe("30. 12.–2. 1.");
+    expect(fmtDayRange("2027-01-05", "2027-01-05")).toBe("5. 1.");
+  });
+});

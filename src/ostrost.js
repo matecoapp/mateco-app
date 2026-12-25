@@ -37,3 +37,29 @@ export async function blobSharpness(blob) {
   };
   return Promise.race([calc(), new Promise((r) => setTimeout(r, 1500, null))]).catch(() => null);
 }
+
+// 1.1.34 (bod 13): snímka z videa (iPhone/Safari, záložná cesta) — n snímok po ~gap ms, vráti canvas najostrejšej.
+// first = už nakreslená prvá snímka (okamih stlačenia). V pamäti najviac 2 plné snímky; celé najviac ~maxMs.
+export async function sharpestFrame(video, first, { n = 4, gap = 120, maxMs = 800 } = {}) {
+  const t0 = performance.now();
+  const sm = document.createElement("canvas");
+  const score = (c) => {
+    const k = 320 / Math.max(c.width, c.height); sm.width = Math.max(3, Math.round(c.width * k)); sm.height = Math.max(3, Math.round(c.height * k));
+    const x = sm.getContext("2d", { willReadFrequently: true }); x.drawImage(c, 0, 0, sm.width, sm.height);
+    return sharpness(x.getImageData(0, 0, sm.width, sm.height).data, sm.width, sm.height) ?? -1; // bez detailu = najhoršia, ale stále použiteľná
+  };
+  const nextFrame = () => new Promise((r) => { const to = setTimeout(r, gap + 80); video.requestVideoFrameCallback?.(() => { clearTimeout(to); r(); }); });
+  let best = first, bestS = score(first), cur = document.createElement("canvas");
+  const scores = [bestS];
+  for (let i = 1; i < n && performance.now() - t0 < maxMs; i++) {
+    await new Promise((r) => setTimeout(r, gap));
+    await nextFrame();
+    cur.width = video.videoWidth || first.width; cur.height = video.videoHeight || first.height;
+    cur.getContext("2d").drawImage(video, 0, 0, cur.width, cur.height);
+    const s = score(cur); scores.push(s);
+    if (s > bestS) [best, cur, bestS] = [cur, best, s]; // horšia sa prepíše ďalšou snímkou (aj first — volajúci berie vrátený canvas)
+  }
+  window.__burst = { n: scores.length, scores, best: scores.indexOf(bestS), ms: Math.round(performance.now() - t0) }; // pre e2e test a ladenie na telefóne
+  for (const c of [cur, sm]) c.width = c.height = 0; // Safari: pamäť canvasov (4K) uvoľniť hneď, nie až pri GC (R-6)
+  return best;
+}

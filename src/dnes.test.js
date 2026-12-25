@@ -40,4 +40,13 @@ describe("techDayTasks", () => {
     expect(r.pairDepIds.has("kd")).toBe(true);
     expect(n(r)).toBe(1);
   });
+  it("1.1.33.1: lehota kontroly po vrátení od dátumu vrátenia, nie od posunutého dátumu úlohy (sviatky sa nerátajú)", () => {
+    // vrátené 21. 12. 2026; ranný presun 22. 12. posunul dátum úlohy na 22. 12. — lehota ostáva 28. 12. (22., 23., 28.)
+    const a = [{ id: "k1", technicianId: "t1", kind: "kontrolaStroja", phase: "vratenie", jobId: "j1", date: "2026-12-22" }];
+    const r = techDayTasks({ ...base, today: "2026-12-22", tomorrow: "2026-12-23", assignments: a, jobs: [{ id: "j1", endDate: "2026-12-21" }],
+      handoverProtocols: [{ jobId: "j1", returnDone: true, returnDate: "2026-12-21" }] });
+    expect(r.lehotaEnd(a[0])).toBe("2026-12-28");
+    // stroj ešte nevrátený — od dátumu úlohy (DB ju neuzatvára)
+    expect(techDayTasks({ ...base, today: "2026-12-22", assignments: a, jobs: [{ id: "j1" }] }).lehotaEnd(a[0])).toBe("2026-12-29");
+  });
 });
