@@ -56,3 +56,27 @@ describe("zatvorené dni — lehota", () => {
     expect(fmtDayRange("2027-01-05", "2027-01-05")).toBe("5. 1.");
   });
 });
+
+// 1.1.34.1 (Rado 28. 12.): „Neprítomný technik bez zástupu“ — celozávodná dovolenka nežiada zástup pri kontrolách checkera
+describe("planProblems a celozávodná dovolenka", () => {
+  const { planProblems } = _testZatvorene;
+  const T = "2026-12-28";
+  const k = (id, tech, date) => ({ id, technicianId: tech, date, kind: "kontrolaStroja", machineId: "m1" });
+  const noProto = () => false;
+  it("kontrola checkera s celozávodnou dovolenkou sa nehlási", () => {
+    const a = [{ id: "cz1", technicianId: "t1", date: "2026-12-31", kind: "dovolenka", closureId: "c1" }, k("k1", "t1", "2026-12-31")];
+    expect(planProblems(a, {}, [], T, noProto).away.map((x) => x.id)).toEqual([]);
+  });
+  it("kontrola pri vlastnej dovolenke sa hlási ďalej", () => {
+    const a = [{ id: "d1", technicianId: "t1", date: "2026-12-31", kind: "dovolenka" }, k("k1", "t1", "2026-12-31")];
+    expect(planProblems(a, {}, [], T, noProto).away.map((x) => x.id)).toEqual(["k1"]);
+  });
+  it("kontrola pri PN v deň zatvorenia sa hlási", () => {
+    const a = [{ id: "cz1", technicianId: "t1", date: "2026-12-31", kind: "dovolenka", closureId: "c1" }, { id: "p1", technicianId: "t1", date: "2026-12-31", kind: "pn" }, k("k1", "t1", "2026-12-31")];
+    expect(planProblems(a, {}, [], T, noProto).away.map((x) => x.id)).toEqual(["k1"]);
+  });
+  it("úloha technika s celozávodnou dovolenkou sa hlási (treba preradiť)", () => {
+    const a = [{ id: "cz1", technicianId: "t1", date: "2026-12-31", kind: "dovolenka", closureId: "c1" }, { id: "u1", technicianId: "t1", date: "2026-12-31", machineId: "m1" }];
+    expect(planProblems(a, {}, [], T, noProto).away.map((x) => x.id)).toEqual(["u1"]);
+  });
+});

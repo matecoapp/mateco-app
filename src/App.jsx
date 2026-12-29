@@ -54,13 +54,16 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.34";
+const APP_VERSION = "1.1.34.1";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 // „Čo je nové“: posledných 10 verzií (1.1.27, Rado 9. 12.); staršie zápisy sú v plan/CHANGELOG-archiv.js.
 const CHANGELOG = [
+  { v: "1.1.34.1", items: [
+    { roles: ["veduci_servisu", "dispecer_servisu", "admin"], text: "Plán servisu: upozornenie „Neprítomný technik bez zástupu“ a číslo pri Pláne už neratajú kontroly checkera s celozávodnou dovolenkou — tie ranný presun sám presunie na prvý otvorený deň. Úlohy technikom na celozávodnej dovolenke hlási ďalej." },
+  ] },
   { v: "1.1.34", items: [
     { roles: null, text: "Moje poznámky: ikona zošita v hornej lište vedľa zvončeka — vlastný zoznam s políčkami na odškrtnutie (aj súkromné veci). Enter pridá, klik na text upraví, ✕ zmaže (5 s sa dá vrátiť), odškrtnuté sa schovajú do „Hotové“. Vidíte ich len vy, fungujú aj bez signálu a na širokej obrazovke sa dajú pripnúť vpravo ako zvonček (pripnutý je vždy jeden)." },
     { roles: null, text: "Overovacia aplikácia: kto ju ešte nemá, dostane 7, 3 a 1 deň pred termínom a v posledný deň pripomienku (zvonček aj push). Nastaviť si ju môžete kedykoľvek: ponuka účtu (vaše meno alebo iniciály vpravo hore) › Overovacia aplikácia." },
@@ -216,11 +219,6 @@ const CHANGELOG = [
   ] },
   { v: "1.1.29.2", items: [
     { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Nové poškodenie (aj z portálu a bez sériového čísla) a „Zákazník nahlásil problém so strojom“ znova prichádza do zvončeka aj ako upozornenie do mobilu a PC — na Dnes ostáva." },
-  ] },
-  { v: "1.1.29.1", items: [
-    { roles: ["dispecer_servisu", "veduci_servisu", "admin"], text: "Zmena checkera depa už nepresunie jeho kontroly na dnes: budúca kontrola ostane na svojom dni, kontrola z minulosti ide na najbližší pracovný deň (nie na víkend ani sviatok)." },
-    { roles: ["dispecer_servisu", "veduci_servisu", "technik", "veduci_technik_ba", "admin"], text: "Plán servisu › Prehľad najbližších 5 dní: jednotný pás filtrov — Hľadať (technik, stroj, firma), Depo, Technik, Zrušiť filtre." },
-    { roles: null, text: "Na PC sa pri posúvaní touchpadom už neodťahuje celá hlavička platformy." },
   ] },
 ];
 const _verNum = (v) => [...String(v || "0").split("."), "0", "0", "0", "0"].slice(0, 4).reduce((n, x) => n * 10000 + (Number(x) || 0), 0); // 1.1.29.1: vždy 4 časti (1.1.29 < 1.1.29.1 < 1.1.30)
@@ -2363,7 +2361,7 @@ function inspectionLehota(a, hp, job) {
   // A3-03: kontrola presunutá na neskorší deň (výnimka) sa uzavrie až po ňom
   return { end: d, depo, closes: nextWorkdayISO([d, String(a.date || "").slice(0, 10)].sort().pop(), depo), closed, returned: !!hp?.returnDone, closedText: closed.length ? `${fmtDayRange(closed[0], closed[closed.length - 1])} zatvorené` : "" };
 }
-export const _testZatvorene = { setClosedDays: (l) => { _closedDays = l || []; }, depoClosed, nextWorkdayISO, workdaysAfter, inspectionLehota, fmtDayRange };
+export const _testZatvorene = { planProblems, setClosedDays: (l) => { _closedDays = l || []; }, depoClosed, nextWorkdayISO, workdaysAfter, inspectionLehota, fmtDayRange };
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 // Spoločné zoradenie zoznamov (1.0.869): kľúče po poradí, pri zhode ďalší, nakoniec id (uid je náhodné); "-pole" = zostupne, [fn, -1] = zostupne; prázdne vždy na koniec.
 const _skColl = new Intl.Collator("sk", { numeric: true });
@@ -20177,8 +20175,10 @@ function planProblems(assignments, depoCheckers, technicians, today, hasServiceP
   const last = addDaysISO(today, PLAN_AWAY_DAYS - 1);
   const inRange = (a) => a.date && a.date >= today && a.date <= last;
   const awayKeys = new Set((assignments || []).filter((a) => inRange(a) && isAway(a)).map((a) => a.technicianId + "|" + a.date));
+  // 1.1.34.1 (Rado 28. 12.): celozávodná dovolenka nežiada zástup — kontroly checkera presunie ranný presun na prvý otvorený deň (step192)
+  const ownAwayKeys = new Set((assignments || []).filter((a) => inRange(a) && isAway(a) && !isClosureVacation(a)).map((a) => a.technicianId + "|" + a.date));
   const away = !awayKeys.size ? [] : (assignments || []).filter((a) => inRange(a) && !a.cancelledAt && awayKeys.has(a.technicianId + "|" + a.date)
-    && (a.kind === "kontrolaStroja" ? !a.resolved && !a.skipped : !a.kind && !hasServiceProtocol(a))).sort(byKeys("date", "createdAt"));
+    && (a.kind === "kontrolaStroja" ? !a.resolved && !a.skipped && ownAwayKeys.has(a.technicianId + "|" + a.date) : !a.kind && !hasServiceProtocol(a))).sort(byKeys("date", "createdAt"));
   return { depos, away, last };
 }
 // Účty čakajúce na rolu (aktívne, nezaradené) — nie účet archivovanej karty (archivácia ho tiež prepne na „nezaradený“).
