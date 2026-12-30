@@ -54,13 +54,16 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.34.1";
+const APP_VERSION = "1.1.34.2";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 // „Čo je nové“: posledných 10 verzií (1.1.27, Rado 9. 12.); staršie zápisy sú v plan/CHANGELOG-archiv.js.
 const CHANGELOG = [
+  { v: "1.1.34.2", items: [
+    { roles: ["veduci_servisu", "dispecer_servisu", "technik", "veduci_technik_ba", "admin"], text: "Plán servisu › Kalendár: od 3 servisných úloh a revízií v jeden deň sa zbalia do jedného štítku „Úlohy N · M✓“ (ako kontroly strojov) — klik otvorí okno dňa so všetkými úlohami. Úloha po termíne = červený okraj." },
+  ] },
   { v: "1.1.34.1", items: [
     { roles: ["veduci_servisu", "dispecer_servisu", "admin"], text: "Plán servisu: upozornenie „Neprítomný technik bez zástupu“ a číslo pri Pláne už neratajú kontroly checkera s celozávodnou dovolenkou — tie ranný presun sám presunie na prvý otvorený deň. Úlohy technikom na celozávodnej dovolenke hlási ďalej." },
   ] },
@@ -216,9 +219,6 @@ const CHANGELOG = [
     { roles: ["technik", "veduci_technik_ba"], text: "Kontrola checkera: keď sa platforma zavrie hneď po Uložiť kontrolu (aj bez signálu), kontrola sa nestratí — rozpracovaná ostane v telefóne, kým nie je uložená alebo vo fronte." },
     { roles: null, text: "Spoľahlivejší prechod na novú verziu: aj na slabom signáli sa platforma otvorí (nie prázdna obrazovka) a po prechode sa už nevracia na starú. Pomalé načítanie sa neprerušuje." },
     { roles: ["admin"], text: "Import CSV: dátum ako sériové číslo z Excelu (45678), dvojciferný rok (1. 1. 26) a čas v UTC sa prečíta správne (bratislavský deň)." },
-  ] },
-  { v: "1.1.29.2", items: [
-    { roles: ["dispecer_servisu", "veduci_servisu", "fakturant_servis", "admin"], text: "Nové poškodenie (aj z portálu a bez sériového čísla) a „Zákazník nahlásil problém so strojom“ znova prichádza do zvončeka aj ako upozornenie do mobilu a PC — na Dnes ostáva." },
   ] },
 ];
 const _verNum = (v) => [...String(v || "0").split("."), "0", "0", "0", "0"].slice(0, 4).reduce((n, x) => n * 10000 + (Number(x) || 0), 0); // 1.1.29.1: vždy 4 časti (1.1.29 < 1.1.29.1 < 1.1.30)
@@ -2361,7 +2361,7 @@ function inspectionLehota(a, hp, job) {
   // A3-03: kontrola presunutá na neskorší deň (výnimka) sa uzavrie až po ňom
   return { end: d, depo, closes: nextWorkdayISO([d, String(a.date || "").slice(0, 10)].sort().pop(), depo), closed, returned: !!hp?.returnDone, closedText: closed.length ? `${fmtDayRange(closed[0], closed[closed.length - 1])} zatvorené` : "" };
 }
-export const _testZatvorene = { planProblems, setClosedDays: (l) => { _closedDays = l || []; }, depoClosed, nextWorkdayISO, workdaysAfter, inspectionLehota, fmtDayRange };
+export const _testZatvorene = { planProblems, groupGanttCell, setClosedDays: (l) => { _closedDays = l || []; }, depoClosed, nextWorkdayISO, workdaysAfter, inspectionLehota, fmtDayRange };
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 // Spoločné zoradenie zoznamov (1.0.869): kľúče po poradí, pri zhode ďalší, nakoniec id (uid je náhodné); "-pole" = zostupne, [fn, -1] = zostupne; prázdne vždy na koniec.
 const _skColl = new Intl.Collator("sk", { numeric: true });
@@ -20166,6 +20166,15 @@ function ticketNavCounts(user, damages, saleTickets, mkCloseReady, machineById) 
   c.predaj = (can(user, "sale_decide") ? (saleTickets || []).filter((d) => d.saleStatus === "ziadost").length : 0)
     + (asg.poskodenie ? (saleTickets || []).filter((d) => d.saleStatus === "aktivny" && !d.resolved && !damageHasTech(d) && damageInDeposOf(user, d, machineById) && !(closeReady && closeReady(d))).length : 0);
   return c;
+}
+// Kalendár Plánu servisu: od 3 kontrol stroja / od 3 servisných úloh (bez kind) v bunke → jeden štítok, nech sa riadok neroztiahne (1.1.34.2 aj úlohy).
+function groupGanttCell(list, key) {
+  const checks = list.filter((a) => a.kind === "kontrolaStroja");
+  const tasks = list.filter((a) => !a.kind);
+  const gc = checks.length >= 3, gt = tasks.length >= 3;
+  if (!gc && !gt) return list;
+  return [...list.filter((a) => !(gc && a.kind === "kontrolaStroja") && !(gt && !a.kind)),
+    ...(gt ? [{ id: "tasks-" + key, __tasks: tasks }] : []), ...(gc ? [{ id: "checks-" + key, __checks: checks }] : [])];
 }
 // Plán servisu: depá bez checkera (červené v pláne) a úlohy/kontroly neprítomného technika (dovolenka/PN) bez zástupu
 // v najbližších 7 dňoch — tie isté, ktoré plán značí „technik je na dovolenke/PN, úlohu presuňte“.
@@ -40459,11 +40468,20 @@ function TechnicianPlanner({ onOpenDamage, onEventHours, hasServiceProtocol, onA
                         />
                       ) : (
                         // 3+ kontrol stroja v jednej bunke → jeden štítok „🔍 počet“ (klik = zoznam), nech sa riadok neroztiahne.
-                        (() => {
-                          const checks = dayAssignments.filter((a) => a.kind === "kontrolaStroja");
-                          if (checks.length < 3) return dayAssignments; // aj počas rýchlej udalosti ostane zbalené (fix11) — klik na štítok je vtedy klik na bunku
-                          return [...dayAssignments.filter((a) => a.kind !== "kontrolaStroja"), { id: "checks-" + t.id + iso, __checks: checks }];
-                        })().map((a) => {
+                        // 1.1.34.2 (Rado 29. 12.): aj servisné úlohy a revízie (hotové aj nehotové) od 3 v bunke → jeden štítok „Úlohy N · M✓“ (klik = okno dňa).
+                        groupGanttCell(dayAssignments, t.id + iso).map((a) => {
+                          if (a.__tasks) {
+                            const done = a.__tasks.filter((x) => hasServiceProtocol?.(x)).length;
+                            const late = a.__tasks.some((x) => !hasServiceProtocol?.(x) && x.date < today);
+                            return (
+                              <div key={a.id} className="gantt-cell" data-tasks={a.__tasks.length} onClick={() => handleClick()}
+                                title={`Servisné úlohy (${done}/${a.__tasks.length} hotové): ${a.__tasks.map((x) => machineById[x.machineId]?.code || x.stroj || "—").join(", ")}`}
+                                style={{ height: 22, borderRadius: 4, background: "var(--info)", color: "#fff", fontSize: 12, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", cursor: "pointer", padding: "0 4px",
+                                  opacity: done === a.__tasks.length ? 0.6 : 1, outline: late ? "2px solid var(--danger)" : undefined }}>
+                                Úlohy {a.__tasks.length} · {done}✓
+                              </div>
+                            );
+                          }
                           if (a.__checks) {
                             const done = a.__checks.filter((x) => x.resolved || x.skipped).length;
                             const late = a.__checks.some((x) => !x.resolved && !x.skipped && x.date < today);

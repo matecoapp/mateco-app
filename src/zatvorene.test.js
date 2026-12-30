@@ -80,3 +80,25 @@ describe("planProblems a celozávodná dovolenka", () => {
     expect(planProblems(a, {}, [], T, noProto).away.map((x) => x.id)).toEqual(["u1"]);
   });
 });
+
+// 1.1.34.2 (Rado 29. 12.): Kalendár — od 3 servisných úloh (hotové aj nehotové) v bunke jeden štítok, ako kontroly
+describe("groupGanttCell", () => {
+  const { groupGanttCell } = _testZatvorene;
+  const u = (id) => ({ id, machineId: "m" + id });
+  const k = (id) => ({ id, kind: "kontrolaStroja" });
+  it("1–2 úlohy ostanú jednotlivo", () => {
+    expect(groupGanttCell([u("a"), u("b"), { id: "p", kind: "pohotovost" }], "x").map((x) => x.id)).toEqual(["a", "b", "p"]);
+  });
+  it("3 úlohy → jeden štítok, pohotovosť a dovolenka ostanú", () => {
+    const r = groupGanttCell([{ id: "p", kind: "pohotovost" }, u("a"), u("b"), u("c"), { id: "d", kind: "dovolenka", closureId: "c1" }], "x");
+    expect(r.map((x) => x.id)).toEqual(["p", "d", "tasks-x"]);
+    expect(r[2].__tasks.map((x) => x.id)).toEqual(["a", "b", "c"]);
+  });
+  it("úlohy aj kontroly sa zbalia každé zvlášť", () => {
+    const r = groupGanttCell([u("a"), u("b"), u("c"), k("k1"), k("k2"), k("k3")], "x");
+    expect(r.map((x) => x.id)).toEqual(["tasks-x", "checks-x"]);
+  });
+  it("2 kontroly a 3 úlohy: kontroly jednotlivo", () => {
+    expect(groupGanttCell([k("k1"), u("a"), u("b"), k("k2"), u("c")], "x").map((x) => x.id)).toEqual(["k1", "k2", "tasks-x"]);
+  });
+});
