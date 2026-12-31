@@ -54,13 +54,16 @@ const MACHINE_CATEGORY_OPTIONS = [
   "Materiálová",
 ];
 // Verzia platformy zobrazená v hlavičke — s každou zmenou platformy sa zvýši o +1 (napr. 1.0.187).
-const APP_VERSION = "1.1.34.3";
+const APP_VERSION = "1.1.34.4";
 // Písmo Barlow priamo z platformy (public/fonts) — nič sa nesťahuje z Googlu. Absolútna adresa aj pre tlač a okno protokolu.
 const FONT_CSS_URL = typeof document !== "undefined" ? new URL("fonts/barlow.css", document.baseURI).href : "fonts/barlow.css";
 // „Čo je nové“ — po aktualizácii sa každému raz ukáže, čo sa týka jeho roly (roles: null = všetkým).
 // Pri ďalšej verzii stačí pridať záznam navrch; staršie záznamy netreba mazať (ukážu sa len tým, čo ich nevideli).
 // „Čo je nové“: posledných 10 verzií (1.1.27, Rado 9. 12.); staršie zápisy sú v plan/CHANGELOG-archiv.js.
 const CHANGELOG = [
+  { v: "1.1.34.4", items: [
+    { roles: ["veduci_servisu", "dispecer_servisu", "admin"], text: "Dnes › Čaká: pri každom tikete stavový štítok ako v zozname tiketov („Čaká · na diely“, „Čaká · na dokument o ÚS“, „Čaká · externý servis“)." },
+  ] },
   { v: "1.1.34.3", items: [
     { roles: ["veduci_servisu", "dispecer_servisu", "admin"], text: "Úradná skúška: pri uzavretí tiketu políčko „Dokument o ÚS od inšpekcie prišiel“. Bez neho sa dátum ÚS a ďalší termín zapíšu na kartu stroja hneď a tiket ostane v stave „Čaká na dokument o ÚS“ (Dnes › Čaká, tabuľa tiketov). Po príchode dokumentu stačí na tikete „Dokument o ÚS prišiel“." },
   ] },
@@ -192,13 +195,6 @@ const CHANGELOG = [
     { roles: ["admin"], text: "Audit log: zmeny v Blackliste a súhrn automatického mazania. Uchovávanie údajov: zákazky, protokoly, rezervácie, servisné tikety, výdaj dielov a pohotovosti a udalosti sa mažú 10 rokov po konci roka, v ktorom skončili; dovolenky a neprítomnosti po 1 roku. AI asistent maSKot je vypnutý." },
     { roles: ["technik", "veduci_technik_ba", "veduci_servisu", "dispecer_servisu", "admin"], text: "Servisný protokol používa písmo priamo z platformy, nič sa nesťahuje z Googlu." },
     { roles: ["sofer", "externy_sofer", "technik", "veduci_technik_ba"], text: "Fotoaparát platformy: kým sa záber fotí, ukáže sa „Fotím… držte telefón“ a po zábere telefón krátko zavibruje. Ak je fotka rozmazaná (telefón sa pohol), platforma ju ukáže a ponúkne „Odfotiť znova“ alebo „Ponechať“." },
-  ] },
-  { v: "1.1.30.1", items: [
-    { roles: ["sofer", "externy_sofer", "admin"], text: "Dnes: poznámka dispečingu zo zákazky je priamo na preprave v žltom rámiku „Poznámka dispečingu“ — celá, bez rozkliknutia, pri vývoze aj zvoze." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Prepravy: poznámka zo zákazky v riadku prepravy (1 riadok, celá v bubline). Mail šoférovi na deň a mail po depách majú pod prepravou riadok „Poznámka: …“." },
-    { roles: ["dispecer_pozicovne", "veduci_pozicovne", "admin"], text: "Upraviť zákazku: pri kontakte na zákazke aj pri každom ďalšom kontakte je tlačidlo Upraviť. Zaškrtnuté „Opraviť aj na karte zákazníka“ opraví kontakt aj na karte zákazníka (nový sa tam pridá) — zapíše sa pri uložení zákazky." },
-    { roles: ["veduci_pozicovne", "dispecer_pozicovne", "fakturant_pozicovna", "obchodnik", "admin"], text: "Rámcové zmluvy a Blacklist majú pás filtrov ako ostatné stránky: zoradiť (predvolene najnovšie pridané), obdobie pridania, stav a pri rámcových zmluvách aj kaucia. Voľba sa pamätá v tomto zariadení. Nový stĺpec Pridané (dátum a kto) a štítok NOVÉ pri záznamoch za posledných 7 dní." },
-    { roles: ["veduci_pozicovne", "fakturant_pozicovna", "obchodnik", "admin"], text: "Kaucia pri rámcovej zmluve sa dá označiť ako zaplatená s dátumom (vedúci požičovne, asistent prenájmu, fakturant požičovne, admin). Zelená = zaplatená, oranžová = nezaplatená, sivé = bez kaucie — v zozname aj na karte zákazníka. Zrušenie označenia je v Audit logu." },
   ] },
 ];
 const _verNum = (v) => [...String(v || "0").split("."), "0", "0", "0", "0"].slice(0, 4).reduce((n, x) => n * 10000 + (Number(x) || 0), 0); // 1.1.29.1: vždy 4 časti (1.1.29 < 1.1.29.1 < 1.1.30)
@@ -44463,7 +44459,7 @@ function TodayList({ title, rows: allRows, empty, total, limit, bare, countLabel
                 : <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 7px", borderRadius: 5, background: r.block ? "var(--panel)" : TONE_BG[r.tone], color: TONE[r.tone], whiteSpace: "nowrap" }}>{r.tag}</span>}
               {React.createElement(openA ? "button" : "div", { type: openA ? "button" : undefined, className: openA ? "row-main" : undefined, "aria-label": openA ? [r.tag, r.title].filter(Boolean).join(": ") : undefined, style: { flex: "1 1 200px", minWidth: 0, textAlign: "left" } }, <>
                 <span className={[r.block && "today-problem-title", r.clamp && "today-clamp2"].filter(Boolean).join(" ") || undefined} title={r.clamp ? r.title : undefined} style={{ display: r.clamp ? undefined : "block", fontWeight: 600, fontSize: 14, overflowWrap: "anywhere" }}>{nbDates(r.title)}</span>
-                {r.sub && <span style={{ display: "block", fontSize: 13, color: "var(--text-dim)", overflowWrap: "anywhere" }}>{nbDates(r.sub)}</span>}
+                {(r.pill || r.sub) && <span style={{ display: "block", fontSize: 13, color: "var(--text-dim)", overflowWrap: "anywhere" }}>{r.pill && <><span className="spill spill-wait" data-today-pill>{r.pill}</span>{r.sub ? " " : ""}</>}{r.sub && nbDates(r.sub)}</span>}
                 {r.load > 0 && <span className="today-load" aria-hidden="true"><span style={{ width: `${Math.min(100, r.load * 25)}%` }} /></span>}
               </>)}
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", maxWidth: "100%", alignItems: "center" }} onClick={(e) => { if (e.target.closest("a, button")) e.stopPropagation(); }}>
@@ -45075,7 +45071,8 @@ function todayOfficeModel({ isMyStock, obchF, formDrafts, onResumeFormDraft, onD
     if (showUndone) waiting.forEach((d) => { const f = flow(d);
       rows.push({ key: "caka-" + d.id, grp: "caka", tag: ticketKindTag(d), kind: ticketKind(d), tone: "info", noCount: true, // nikto nie je na ťahu — nerátá sa do čísla Dnes
         title: `${(d.type === "predaj" && machineById?.[d.saleMachineId]?.code) || extNoSerialLabel(d) || d.code || "bez stroja"} — ${oneLinePopis(d.popis || "—", 90)}`,
-        sub: [`Čaká ${f.reason}`, (d.decidedAt || d.stavAt) && `od ${fmtDate(baDayOf(d.decidedAt || d.stavAt))}`, d.customer || d.location].filter(Boolean).join(" · "),
+        pill: `Čaká · ${f.reason}`, // 1.1.34.4 (Rado 31. 12.): stavový štítok ako v zozname tiketov
+        sub: [(d.decidedAt || d.stavAt) && `od ${fmtDate(baDayOf(d.decidedAt || d.stavAt))}`, d.customer || d.location].filter(Boolean).join(" · "),
         actions: [d.waitFor === "dokument_us" && onUsDocArrived && can(user, ticketPermGroup(d).status) && { label: "Dokument o ÚS prišiel", onClick: () => onUsDocArrived(d) }, { label: "Otvoriť", onClick: () => onOpenDamage(d) }].filter(Boolean) }); });
     // Stroj s dvoma a viac otvorenými poruchami (ako „Porovnať a zlúčiť“ v detaile tiketu) — 1.1.17, Rado 23.
     if (isAdminUser(user) || ["dispecer_servisu", "veduci_servisu"].includes(user?.role)) {
