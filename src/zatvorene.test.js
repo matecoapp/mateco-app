@@ -1,6 +1,6 @@
 // Zatvorené dni (1.1.34, Rado 23. 12.): lehota kontroly po vrátení bez zatvorených dní depa (ako DB private.workdays_between s depom, step192).
 import { describe, it, expect, afterEach } from "vitest";
-import { _testZatvorene, _testDnes } from "./App.jsx";
+import { _testZatvorene, _testDnes, _testServis } from "./App.jsx";
 
 const { setClosedDays, depoClosed, nextWorkdayISO, workdaysAfter, inspectionLehota, fmtDayRange } = _testZatvorene;
 const CZ = { id: "c1", from: "2026-12-28", to: "2026-12-31", depos: [], reason: "Celozávodná dovolenka" };
@@ -100,5 +100,17 @@ describe("groupGanttCell", () => {
   });
   it("2 kontroly a 3 úlohy: kontroly jednotlivo", () => {
     expect(groupGanttCell([k("k1"), u("a"), u("b"), k("k2"), u("c")], "x").map((x) => x.id)).toEqual(["k1", "k2", "tasks-x"]);
+  });
+});
+
+// 1.1.34.3 (Rado 30. 12.): ÚS — tiket „Čaká na dokument o ÚS“ (dátum už na stroji), nejde späť na posúdenie
+describe("ÚS čaká na dokument", () => {
+  const { ticketFlowState } = _testServis;
+  it("tiket ÚS s waitFor dokument_us je Čaká: na dokument o ÚS", () => {
+    const d = { id: "u1", type: "uradnaSkuska", resolved: false, waitFor: "dokument_us", decidedAt: "2026-12-30T10:00:00Z" };
+    const p = { id: "p1", damageId: "u1", createdAt: "2026-12-29T09:00:00Z", status: "Dokončené" };
+    const f = ticketFlowState(d, { lastP: p, tasks: {}, today: "2026-12-30" });
+    expect(f.state).toBe("caka");
+    expect(f.reason).toBe("na dokument o ÚS");
   });
 });
